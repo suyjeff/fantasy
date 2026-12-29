@@ -92,6 +92,16 @@ const ROSTER_ONLY_KEYS = new Set(['gms_active', 'gp', 'gs', 'tm_def_snp', 'tm_of
 const ROSTER_ONLY_PREFIXES = ['pts_', 'pos_rank_', 'rank_']
 const isRosterOnly = (key: string) => ROSTER_ONLY_KEYS.has(key) || ROSTER_ONLY_PREFIXES.some((p) => key.startsWith(p))
 
+/** `test`, asked once of each key: a week has a few hundred, each on thousands of lines. */
+const byKey = (test: (key: string) => boolean) => {
+  const known = new Map<string, boolean>()
+  return (key: string): boolean => {
+    let is = known.get(key)
+    if (is === undefined) known.set(key, (is = test(key)))
+    return is
+  }
+}
+
 /** A player "played" if Sleeper logged a game for them or they posted a counting stat. */
 export const statLinePlayed = (stats: StatLine | undefined | null): boolean => {
   if (!stats) return false
@@ -106,6 +116,7 @@ export const statLinePlayed = (stats: StatLine | undefined | null): boolean => {
  * league's settings score reads the same number it would from the raw line.
  */
 const UNREAD_STAT = /^(pos_rank_|rank_|fan_pts_allow|h1_|q1_)|_(pct|lng|ypa|ypr|ypt|ypc|per_play)$|^(pts_(ppr|std|half_ppr|idp)|pass_rtg|gms_active|gs|tm_def_snp|tm_st_snp|def_snp|st_snp)$/
+const isUnreadStat = byKey((k) => UNREAD_STAT.test(k))
 
 /**
  * A week of stats cut to what the value model reads (src/data/loadLeague pointsFromStats, currentSeasonGames, and
@@ -123,7 +134,7 @@ export const trimWeekStats = (raw: WeekStats): WeekStats => {
     const line: StatLine = {}
     for (const k of Object.keys(s)) {
       const v = s[k]
-      if (v && (keepAll || !UNREAD_STAT.test(k))) line[k] = v
+      if (v && (keepAll || !isUnreadStat(k))) line[k] = v
     }
     out[id] = line
   }
@@ -144,6 +155,7 @@ export const trimSeasonGames = (raw: WeekStats): WeekStats => {
 
 /** Keys of a projection line nothing reads: average draft position, preseason. */
 const UNREAD_PROJ = /^(pos_)?adp_/
+const isUnreadProj = byKey((k) => UNREAD_PROJ.test(k))
 
 /**
  * A week of projection lines as every league reads them: players with nothing projected (most of the ~9,000 rows)
@@ -159,7 +171,7 @@ export const trimProjectionLines = (raw: WeekStats): WeekStats => {
     const line: StatLine = {}
     for (const k of Object.keys(s)) {
       const v = s[k]
-      if (UNREAD_PROJ.test(k) || v === undefined) continue
+      if (v === undefined || isUnreadProj(k)) continue
       line[k] = v
       // A total allowed fills its bucket (src/data/scoring deriveProjectionLine) even at zero.
       if (v || ((k === 'pts_allow' || k === 'yds_allow') && v != null)) any = true

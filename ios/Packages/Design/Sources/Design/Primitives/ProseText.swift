@@ -9,8 +9,9 @@ public struct ProseText: View {
 
   private let parts: [Part]
   private let said: String?
+  @Environment(\.theme) private var theme
+  @Environment(\.ground) private var ground
   @Environment(\.legibilityWeight) private var legibility
-  @Environment(\.designAccent) private var accent
 
   /// `spoken` replaces what VoiceOver would read when the words are short for something ("proj").
   public init(_ parts: [Part], spoken: String? = nil) {
@@ -19,28 +20,35 @@ public struct ProseText: View {
   }
 
   public var body: some View {
-    Text(written)
+    Text(set)
       .fixedSize(horizontal: false, vertical: true)
       .accessibilityLabel(said ?? spoken)
   }
 
-  private var written: AttributedString {
+  private var set: AttributedString {
     var all = AttributedString()
     for part in parts {
       switch part {
       case .words(let text):
         var run = AttributedString(text)
-        run.font = Font.role(.rowDetail, bold: legibility == .bold)
-        run.foregroundColor = Color.ink(.detail)
+        run.font = Font.role(.detail, bold: legibility == .bold)
+        run.foregroundColor = written(.detail)
         all.append(run)
       case .figure(let text, let tone):
         var run = AttributedString(text)
-        run.font = Font.role(.detailFigure, bold: legibility == .bold)
-        run.foregroundColor = tone.color(accent)
+        run.font = Font.role(.smallFigure, bold: legibility == .bold)
+        run.foregroundColor = written(tone.ink ?? .words)
         all.append(run)
       }
     }
     return all
+  }
+
+  /// A run takes a colour and no style, so what it is drawn on is worked out here.
+  private func written(_ ink: Ink) -> Color {
+    if ground == .hero { return (ink == .detail ? Ink.heroDetail : .onHero).color(in: theme) }
+    if ground == .rival { return (ink == .detail ? Ink.rivalDetail : .onRival).color(in: theme) }
+    return ink.color(in: theme)
   }
 
   private var spoken: String {
@@ -50,24 +58,5 @@ public struct ProseText: View {
       case .figure(let text, _): Spoken.figure(text)
       }
     }.joined()
-  }
-}
-
-/// A list of sentences with a hairline between them, so each reads as its own line of thought.
-public struct Sentences: View {
-  private let items: [[ProseText.Part]]
-
-  public init(_ items: [[ProseText.Part]]) {
-    self.items = items
-  }
-
-  public var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-        if index > 0 { Divider() }
-        ProseText(item).padding(.vertical, 8)
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }

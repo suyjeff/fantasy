@@ -21,9 +21,9 @@ struct AnyScreen: Sendable {
   }
 
   static let all: [AnyScreen] = [
-    .init(.week), .init(.matchup), .init(.game), .init(.widget), .init(.lineup), .init(.startSit), .init(.waivers),
+    .init(.week), .init(.pastWeek), .init(.matchup), .init(.game), .init(.plays), .init(.widget), .init(.lineup), .init(.startSit), .init(.waivers),
     .init(.freeAgents), .init(.streamers), .init(.waiver), .init(.roster), .init(.tradeIdeas), .init(.targets), .init(.deal),
-    .init(.editDeal), .init(.dealRoster), .init(.compare), .init(.power), .init(.standings), .init(.race), .init(.whatIf),
+    .init(.editDeal), .init(.dealRoster), .init(.compare), .init(.openTrade), .init(.shareTrade), .init(.power), .init(.standings), .init(.race), .init(.whatIf), .init(.playSeason), .init(.method),
     .init(.paths), .init(.bracket), .init(.roundRecap), .init(.reveal), .init(.team), .init(.players), .init(.search),
     .init(.player), .init(.settings),
   ]
@@ -127,7 +127,7 @@ extension JSON {
       }
     }
     #expect(refused.sorted() == [
-      "action", "basis", "clinch", "graded", "horizon", "key", "kind", "lean", "leverageState", "luck", "matchup", "mode",
+      "action", "basis", "clinch", "graded", "horizon", "key", "kind", "leverageState", "luck", "matchup", "mode",
       "oddsState", "own", "phase", "pick", "provider", "result", "risk", "scope", "search", "side", "sort", "state", "strength",
       "tier", "tone", "totalFrom", "unit", "why",
     ])

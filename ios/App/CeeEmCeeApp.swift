@@ -23,7 +23,7 @@ struct CeeEmCeeApp: App {
                     league
                 }
             }
-            .accent(.blue)
+            .themed(Theme(named: launch.theme) ?? app.theme)
             .launchContrast()
             .preferredColorScheme(launchAppearance)
         }
@@ -31,11 +31,12 @@ struct CeeEmCeeApp: App {
 
     @ViewBuilder private var league: some View {
         #if TEST_LEAGUES
-        if launch.timings { TimingsScreen() } else { RootView(app: app) }
+        if launch.timings { TimingsScreen() } else { root }
         #else
-        RootView(app: app)
+        root
         #endif
     }
+    private var root: some View { RootView(app: app).task { Feel.prepare() } }
 
     /// `-appearance dark` or `-appearance light` opens the app that way. Without it, the phone decides.
     private var launchAppearance: ColorScheme? {

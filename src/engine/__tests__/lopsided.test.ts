@@ -113,13 +113,13 @@ describe('standing', () => {
 describe('lopsided offers', () => {
   it('reads a star, a starter or a rostered bench player for nothing as one that would never happen', () => {
     const cases: [string, number, string][] = [
-      ['gibbs', -10, 'would never happen: Gibbs, the RB1, for nothing'],
-      ['london', -4, 'would never happen: London, a top-10 WR, for nothing'],
-      ['brown', -3, 'would never happen: Brown, their starting RB, for nothing'],
-      ['fannin', -0.1, 'would never happen: Fannin, their starting TE, for nothing'],
-      ['burrow', -0.1, 'would never happen: Burrow, their starting QB, for nothing'],
+      ['gibbs', -10, 'unrealistic: Gibbs, the RB1, for nothing'],
+      ['london', -4, 'unrealistic: London, a top-10 WR, for nothing'],
+      ['brown', -3, 'unrealistic: Brown, their starting RB, for nothing'],
+      ['fannin', -0.1, 'unrealistic: Fannin, their starting TE, for nothing'],
+      ['burrow', -0.1, 'unrealistic: Burrow, their starting QB, for nothing'],
       // The complaint: WR62 on their bench, no lineup cost to them, read "possible" at 59% before.
-      ['doubs', 0, 'would never happen: Doubs, WR62 depth, for nothing'],
+      ['doubs', 0, 'unrealistic: Doubs, WR62 depth, for nothing'],
     ]
     for (const [id, gain, text] of cases) {
       const r = read(idea([], [id], gain))
@@ -143,7 +143,7 @@ describe('lopsided offers', () => {
   it('reads a star for spare parts as nonsense, and for a lesser starter as lopsided', () => {
     const parts = read(idea(['samuel'], ['gibbs'], -9))
     expect(parts.tier).toBe('nonsense')
-    expect(parts.signals[0].text).toBe('would never happen: Gibbs, the RB1, for spare parts')
+    expect(parts.signals[0].text).toBe('unrealistic: Gibbs, the RB1, for bench players')
     const lesser = read(idea(['skattebo'], ['gibbs'], -8))
     expect(lesser.tier).toBe('lopsided')
     expect(lesser.signals[0].text).toBe('no manager takes this: Gibbs is the RB1 for little back')
@@ -154,7 +154,7 @@ describe('lopsided offers', () => {
   it('reads a starter for a cut candidate as nonsense', () => {
     const r = read(idea(['scrubby'], ['fannin'], -0.1))
     expect(r.tier).toBe('nonsense')
-    expect(r.signals[0].text).toBe('would never happen: Fannin, their starting TE, for a bench scrap')
+    expect(r.signals[0].text).toBe('unrealistic: Fannin, their starting TE, for a bench player')
   })
 
   it('reads a clear overpay as one, with odds that fall off steeply but stay above the lopsided tiers', () => {
@@ -189,7 +189,7 @@ describe('FAAB in a lopsided offer', () => {
       const r = read(idea([], ['gibbs'], -10 + 1.5, dollars))
       expect(r.tier, `$${dollars}`).toBe('nonsense')
       expect(r.index).toBeLessThanOrEqual(1)
-      expect(r.signals[0].text).toBe(`would never happen: Gibbs, the RB1, for $${dollars} FAAB`)
+      expect(r.signals[0].text).toBe(`unrealistic: Gibbs, the RB1, for $${dollars} FAAB`)
       // No amount of FAAB is offered as the fix.
       expect(r.faab).toBeNull()
     }

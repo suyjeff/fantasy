@@ -69,10 +69,10 @@ export type Lessons = {
 export { TARGET, gradedX, residualOf, RECENTER_V1, type ManagerTerms }
 export const GRADE_LABEL: Record<Grade, string> = { yes: 'Likely', maybe: 'Maybe', no: 'No way' }
 export const WHY_LABEL: Record<GradeWhy, string> = {
-  untouchable: "won't move him",
+  untouchable: "won’t move him",
   lopsided: 'too big an ask',
-  dormant: 'checked out',
-  fit: "doesn't need it",
+  dormant: 'inactive',
+  fit: "doesn’t need it",
 }
 
 export { ideaKey }
@@ -172,7 +172,7 @@ export const applyLessons = (
     if (p.dormant) {
       // The read may already have marked them checked out from the log: your mark says so too, but counts once.
       if (!read.dormant) x -= 1.5
-      signals.unshift({ text: 'you marked this manager as checked out', tone: 'neg' })
+      signals.unshift({ text: 'you marked this manager as inactive', tone: 'neg' })
     } else if (Math.abs(p.offset) >= 0.2) {
       const up = p.offset > 0
       signals.unshift({ text: `${up ? 'raised' : 'lowered'} by your ${p.n} guess${p.n === 1 ? '' : 'es'} about this team`, tone: up ? 'pos' : 'neg' })
@@ -181,7 +181,7 @@ export const applyLessons = (
   const kept = (lessons.untouchable[idea.partnerId] ?? []).filter((id) => idea.get.includes(id))
   if (kept.length) {
     x = Math.min(x, -4)
-    signals.unshift({ text: `you said they won't move ${kept.map(names).join(' or ')}`, tone: 'neg' })
+    signals.unshift({ text: `you said they won’t move ${kept.map(names).join(' or ')}`, tone: 'neg' })
   }
   const cap = lessons.askCap[idea.partnerId]
   if (cap != null && read.perceivedAsk != null && read.perceivedAsk >= cap * 0.9) {

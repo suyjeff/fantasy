@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixtureLeague, fixtureNow } from '@/__tests__/assistantFixture'
 import { availabilityReader } from '../availability'
-import { findItems, findPlayers, finderPool, matchScore, norm, readsAsQuestion, tabsOf, type Findable } from '../finder'
+import { findItems, findPlayers, finderPool, matchScore, norm, pageItems, readsAsQuestion, type Findable } from '../finder'
 import { newMemo, takeReplies, weekFrom } from '../liveSlate'
 import { checkLineup, lineupRowsOf, slotStrengths } from '../myTeam'
 import { freeAgents, playerIds, startableAt, valueToYou } from '../playerList'
@@ -38,8 +38,9 @@ describe('finder', () => {
   })
 
   it('drops the race once the bracket is set, and knows a question', () => {
-    expect(tabsOf('playoffs', true).map(([k]) => k)).toEqual(['bracket', 'history'])
-    expect(tabsOf('playoffs', false).map(([k]) => k)).toContain('race')
+    const tabs = (set: boolean) => pageItems(set).map((x) => x.page).filter((x) => x.startsWith('playoffs/'))
+    expect(tabs(true)).toEqual(['playoffs/bracket', 'playoffs/history'])
+    expect(tabs(false)).toContain('playoffs/race')
     expect([readsAsQuestion('who wins'), readsAsQuestion('trades'), readsAsQuestion('trade?')]).toEqual([true, false, true])
   })
 })

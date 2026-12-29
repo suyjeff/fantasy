@@ -1,3 +1,4 @@
+import { pool } from '@/shared/lib/pool'
 import { cached } from './sleeper'
 import type { PlayerMap } from './types'
 
@@ -155,24 +156,6 @@ const loadPlayerFeed = (espnId: string) =>
 const loadSiteFeed = () =>
   // Only articles that name a player can reach one, so the rest are not kept.
   cached<RawNews[]>('news:site', NEWS_TTL, async () => trimFeed(parseSiteNews(await getJson(`${BASE}/site/v2/sports/football/nfl/news?limit=50`)).filter((r) => r.espnIds.length), Date.now(), 25))
-
-/** Run `fn` over `xs`, at most `limit` at a time. Each result is its own (a failure becomes null). */
-const pool = async <T, R>(xs: T[], limit: number, fn: (x: T) => Promise<R>): Promise<(R | null)[]> => {
-  const out: (R | null)[] = new Array(xs.length).fill(null)
-  let next = 0
-  const worker = async () => {
-    while (next < xs.length) {
-      const i = next++
-      try {
-        out[i] = await fn(xs[i])
-      } catch {
-        out[i] = null
-      }
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, xs.length) }, worker))
-  return out
-}
 
 /**
  * Latest ESPN news for these Sleeper players, by Sleeper id. A player with no ESPN id, or whose request failed, is

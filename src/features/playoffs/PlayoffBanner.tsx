@@ -193,7 +193,7 @@ export const PlayoffHome = ({ p, onBracket }: { p: Playoffs; onBracket?: () => v
     (lastList.length ? (
       <MiniOdds label={p.losers?.toilet ? 'Last place' : 'To win it'} rows={lastList.map((t) => ({ t, p: p.bowl!.title[t] ?? 0 }))} me={me} />
     ) : favs.length ? (
-      <MiniOdds label="Title favourites" rows={favs.map((t) => ({ t, p: p.title(t) ?? 0 }))} me={me} />
+      <MiniOdds label="Title favorites" rows={favs.map((t) => ({ t, p: p.title(t) ?? 0 }))} me={me} />
     ) : null)
   const keys = (mineKeys.length > 0 || theirKeys.length > 0) && (game || bye)
   return (

@@ -15,6 +15,12 @@ public enum Figures {
     return (value > 0 ? "+" : "−") + fixed(abs(value))
   }
 
+  /// A place among others: 1st, 12th, 23rd.
+  public static func place(_ rank: Int) -> String {
+    let teen = (11...13).contains(rank % 100)
+    return "\(rank)" + (teen ? "th" : rank % 10 == 1 ? "st" : rank % 10 == 2 ? "nd" : rank % 10 == 3 ? "rd" : "th")
+  }
+
   private static func fixed(_ value: Double) -> String {
     String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value)
   }
@@ -37,8 +43,10 @@ public struct WeekValue: Identifiable, Hashable, Sendable {
 }
 
 public enum Initials {
-  /// The first letters of a name's first `count` words.
+  /// The first letters of a name's first `count` words, past any quotes. A sign on its own, as in "Quill & Sons", isn't one,
+  /// unless the name is nothing but signs.
   public static func of(_ name: String, count: Int = 2) -> String {
-    name.split(whereSeparator: \.isWhitespace).prefix(count).compactMap { $0.first.map { String($0).uppercased() } }.joined()
+    let letters = name.split(whereSeparator: \.isWhitespace).compactMap { $0.first { !($0.isPunctuation || $0.isASCII && $0.isSymbol) } }.prefix(count).map { String($0).uppercased() }.joined()
+    return letters.isEmpty ? name.first { !$0.isWhitespace }.map(String.init) ?? "" : letters
   }
 }

@@ -2,7 +2,7 @@
 // players), and each row's best with the sentence that sums them up. The set of deals itself is src/engine/tradeCompare.
 
 import type { PlayerMap } from '@/data/types'
-import { injuryLabel, injuryShort, isOut } from '@/shared/lib/labels'
+import { injuryLabel, injuryShort, injuryWords, isOut } from '@/shared/lib/labels'
 import { lastName } from '@/shared/lib/names'
 import type { Analysis } from './analysis'
 import type { AcceptRead, Offer } from './behavior'
@@ -165,7 +165,7 @@ export const compareFlags = (col: CompareCol, players: PlayerMap, analysis: Pick
   const mine = col.mine
   if (!mine) return []
   const surname = (id: string) => (players[id] ? lastName(players[id].name) : id)
-  const out: { text: string; tone: 'pos' | 'neg' | 'warn' | 'neutral'; title?: string }[] = []
+  const out: { text: string; tone: 'pos' | 'neg' | 'warn' | 'neutral'; title?: string; /** Where there is room for a sentence. */ said?: string }[] = []
   for (const id of mine.receives) {
     const inj = players[id]?.injury
     if (inj)
@@ -173,6 +173,7 @@ export const compareFlags = (col: CompareCol, players: PlayerMap, analysis: Pick
         text: `${surname(id)} ${injuryShort(inj)}`,
         tone: isOut(inj) ? 'neg' : 'warn',
         title: `${players[id]?.name}: ${injuryLabel(inj)}`,
+        said: `${players[id]?.name} is ${injuryWords(inj)}`,
       })
   }
   for (const id of [...mine.receives, ...mine.sends]) {

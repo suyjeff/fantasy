@@ -290,8 +290,8 @@ export const streamReasons = (r: StreamRow, pos: StreamPos, teamCount = 32): Str
   const third = teamCount / 3
   const pts = (t: TeamTotal) => t.pts.toFixed(1)
   if (pos === 'DEF') {
-    if (r.oppTotal && r.oppTotal.pts <= 19) out.push({ text: `Weak offense across: ${r.opp} projects ${pts(r.oppTotal)}`, tone: 'pos' })
-    if (r.oppTotal && r.oppTotal.pts >= 25) out.push({ text: `Strong offense across: ${r.opp} projects ${pts(r.oppTotal)}`, tone: 'neg' })
+    if (r.oppTotal && r.oppTotal.pts <= 19) out.push({ text: `Facing a weak offense: ${r.opp} projects ${pts(r.oppTotal)}`, tone: 'pos' })
+    if (r.oppTotal && r.oppTotal.pts >= 25) out.push({ text: `Facing a strong offense: ${r.opp} projects ${pts(r.oppTotal)}`, tone: 'neg' })
     if (r.matchup && r.matchup.rank <= third) out.push({ text: `Mistake-prone: ${r.opp} gives defenses ${mostWords(r.matchup.rank, teamCount)} points`, tone: 'pos' })
     if (r.matchup && r.matchup.rank > teamCount - third) out.push({ text: `Careful offense: ${r.opp} gives defenses ${mostWords(r.matchup.rank, teamCount)} points`, tone: 'neg' })
     if ((r.stats.sack ?? 0) >= 2.8) out.push({ text: `Sack upside (${r.stats.sack.toFixed(1)} projected)`, tone: 'pos' })
@@ -300,11 +300,11 @@ export const streamReasons = (r: StreamRow, pos: StreamPos, teamCount = 32): Str
   } else {
     if (r.teamTotal && r.teamTotal.pts >= 26) out.push({ text: `High-scoring offense (${pts(r.teamTotal)} points expected)`, tone: 'pos' })
     if (r.teamTotal && r.teamTotal.pts <= 19) out.push({ text: `Low-scoring offense (${pts(r.teamTotal)} points expected)`, tone: 'neg' })
-    if (r.matchup && r.matchup.rank <= third) out.push({ text: `Soft matchup: ${r.opp} allows ${mostWords(r.matchup.rank, teamCount)} ${pos} points`, tone: 'pos' })
+    if (r.matchup && r.matchup.rank <= third) out.push({ text: `Easy matchup: ${r.opp} allows ${mostWords(r.matchup.rank, teamCount)} ${pos} points`, tone: 'pos' })
     if (r.matchup && r.matchup.rank > teamCount - third) out.push({ text: `Tough matchup: ${r.opp} allows ${mostWords(r.matchup.rank, teamCount)} ${pos} points`, tone: 'neg' })
     if (pos === 'QB' && (r.stats.rush_yd ?? 0) >= 25) out.push({ text: `Rushing floor (${Math.round(r.stats.rush_yd)} yds projected)`, tone: 'pos' })
     if (pos === 'K' && (r.stats.fga ?? 0) >= 2.2) out.push({ text: `Plenty of kicks (${r.stats.fga.toFixed(1)} FG tries)`, tone: 'pos' })
-    if (pos === 'RB' && (r.stats.rush_att ?? 0) >= 12) out.push({ text: `Real share of the backfield (${Math.round(r.stats.rush_att)} carries)`, tone: 'pos' })
+    if (pos === 'RB' && (r.stats.rush_att ?? 0) >= 12) out.push({ text: `Large share of the carries (${Math.round(r.stats.rush_att)} projected)`, tone: 'pos' })
     if ((pos === 'WR' || pos === 'TE' || pos === 'RB') && (r.stats.rec_tgt ?? 0) >= 5) out.push({ text: `Steady targets (${r.stats.rec_tgt.toFixed(1)} projected)`, tone: 'pos' })
   }
   if (r.trending >= 500) out.push({ text: `${compact(r.trending)} adds on Sleeper today`, tone: r.trending >= 5000 ? 'warn' : 'neutral' })

@@ -53,6 +53,7 @@
       engine.setHost({
         site: site ?? null,
         version,
+        hash: (text) => native.hash(text),
         digest: async (algorithm, text) => native.digest(algorithm, text),
         kept: store('kept'),
         session: store('session'),
@@ -69,7 +70,7 @@
     },
     /** Calls one of engine's functions that answer later; `load` also says what it is on as it goes. */
     call: (id, name, ...args) => {
-      if (name === 'load') args.push((message) => native.progress(id, String(message)))
+      if (name === 'load') args.push((message, step) => native.progress(id, String(step ?? '')))
       // Inside a promise, so what it throws at once is caught too.
       new Promise((resolve) => resolve(engine[name](...args))).then(
         (v) => native.done(id, v === undefined ? '' : v),

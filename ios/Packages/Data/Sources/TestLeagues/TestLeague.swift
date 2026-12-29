@@ -6,7 +6,7 @@ import LeagueModel
 import Slices
 
 /// A golden league as the app opens a real one: its recording is the network, and its clock stands at its own day.
-/// `live13` is wk13 with its Sunday's games on.
+/// `live13` is wk13 with its Sunday's games on, and `names13` that with the names people really give things.
 public enum TestLeague {
   /// Something to stay at, for a look at what the app says there.
   public enum State: String, Sendable {
@@ -18,11 +18,11 @@ public enum TestLeague {
     /// It opened, and reading it again didn't work.
     case trouble
   }
-  public static var names: [String] { (Recordings.all.leagues.keys + ["live13"]).sorted() }
+  public static var names: [String] { (Recordings.all.leagues.keys + ["live13", "names13"]).sorted() }
 
   /// The league, what to open it with, and what time it is there; nil for a name that isn't one.
   @MainActor public static func open(_ name: String, state: State? = nil) -> (league: League, arg: LoadArg, now: @Sendable () -> Date)? {
-    let live = name == "live13"
+    let named = name == "names13", live = named || name == "live13"
     let from = live ? "wk13" : name
     guard let recorded = Recordings.all.leagues[from] else { return nil }
     let day = Timestamp(milliseconds: live ? Recordings.all.live.at : recorded.at).date
@@ -30,8 +30,8 @@ public enum TestLeague {
     if state != .saved { try? FileManager.default.removeItem(at: folder) }
     let now: @Sendable () -> Date = { state == .saved ? day.addingTimeInterval(3 * 3600) : day }
     let league = League(
-      engine: TestEngine(engine: Recordings.engine(on: from), live: live, state: state), saved: SavedSlices(folder),
-      get: live ? { @Sendable url in reply(url) } : nil, now: now)
+      engine: TestEngine(engine: named ? Recordings.engine(on: from, edit: Names.put) : Recordings.engine(on: from), live: live, state: state), saved: SavedSlices(folder),
+      get: live ? { @Sendable url in reply(url) } : nil, looksAhead: state == nil, now: now)
     return (league, Recordings.arg(from), now)
   }
 
@@ -53,9 +53,9 @@ private struct TestEngine: LeagueEngine {
   func load(_ league: LoadArg, progress: (@Sendable (String) -> Void)?) async throws -> LoadedSlice {
     switch state {
     case .saved, .loading:
-      progress?("Reading rosters")
+      progress?("league")
       try await Task.sleep(for: .seconds(3600))
-    case .failed: throw ScriptError("Sleeper didn't answer.")
+    case .failed: throw ScriptError("Sleeper didn’t answer.")
     case .trouble, nil: break
     }
     return try await engine.load(league, progress: progress)
@@ -67,13 +67,21 @@ private struct TestEngine: LeagueEngine {
       _ = try await engine.live(Recordings.all.live.arg)
     }
   }
+  private static let titles = #"""
+    {"titles":[{"season":"2025","champion":{"name":"Dot Grid","avatar":null,"seed":3,"points":{"n":131.2,"text":"131.2"},"team":{"id":"8","name":"Dot Grid","owner":"Manager 9","avatar":null,"mine":false}},"runnerUp":{"name":"Mono Labels","avatar":null,"seed":1,"points":{"n":118.6,"text":"118.6"},"team":null},"won":2},{"season":"2024","champion":{"name":"Dot Grid","avatar":null,"seed":2,"points":{"n":144.0,"text":"144.0"},"team":{"id":"8","name":"Dot Grid","owner":"Manager 9","avatar":null,"mine":false}},"runnerUp":{"name":"Dense Tables","avatar":null,"seed":5,"points":{"n":120.9,"text":"120.9"},"team":{"id":"4","name":"Dense Tables","owner":"Manager 5","avatar":null,"mine":true}},"won":2}],"seeds":[{"seed":1,"won":0,"lost":1},{"seed":2,"won":1,"lost":0},{"seed":3,"won":1,"lost":0},{"seed":5,"won":0,"lost":1}]}
+    """#
+  func readAhead(_ league: LoadArg?) async throws { try await engine.readAhead(league) }
+  func findEspn(_ id: LeagueID) async throws -> EspnFound { try await engine.findEspn(id) }
   func refresh() async throws -> RefreshSlice {
-    if state == .trouble { throw ScriptError("Sleeper didn't answer.") }
+    if state == .trouble { throw ScriptError("Sleeper didn’t answer.") }
     return RefreshSlice(change: .none, unread: nil)
   }
   func extras() async throws { try await engine.extras() }
   func readNews(_ players: [PlayerID]) async throws {}
-  func save() async throws {}
+  func readPlays() async throws { try await engine.readPlays() }
+  /// The recordings have no seasons before theirs, so these two are made up.
+  func champions() async throws -> ChampionsSlice { try JSONDecoder().decode(ChampionsSlice.self, from: Data(Self.titles.utf8)) }
+  func save(quick: Bool) async throws -> Bool { false }
   func ask<Arg, Slice>(_ screen: Screen<Arg, Slice>, _ arg: Arg) async throws -> Slice { try await engine.ask(screen, arg) }
   func run(_ job: Job, slice: Duration) -> AsyncThrowingStream<JobSlice, any Error> { engine.run(job, slice: slice) }
   func setRead(_ read: ReadArg) async throws { try await engine.setRead(read) }

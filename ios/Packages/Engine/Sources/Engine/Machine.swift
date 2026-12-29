@@ -164,6 +164,7 @@ final class Machine {
         case let other: throw ScriptError("no digest called \(other)")
         }
       },
+      "hash": { a in .number(Double(a.units(0, fnv1a))) },
       "get": { a in try store(a.text(0)).get(a.text(1)).map { .text($0) } ?? .nothing },
       "set": { a in
         try store(a.text(0)).set(a.text(1), a.text(2))
@@ -191,6 +192,9 @@ final class Machine {
       },
     ]
   }
+
+  /// `fnv1a` in src/data/host.ts.
+  static func fnv1a(_ units: UnsafeBufferPointer<UInt16>) -> UInt32 { units.reduce(0x811c_9dc5) { ($0 ^ UInt32($1)) &* 0x0100_0193 } }
 
   /// A run, from the two typed arrays starting at argument `i`.
   private static func run(_ a: Arguments, _ i: Int) throws -> Run {

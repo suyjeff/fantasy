@@ -23,8 +23,8 @@ import Testing
       league.open(Self.mine)
       // Before anything has had a turn.
       #expect(league.week == Shown(was, at: then, current: false))
-      #expect(league.stage == .opening(""))
-      #expect(await soon { league.stage == .opening("Reading rosters") })
+      #expect(league.stage == .opening(nil))
+      #expect(await soon { league.stage == .opening(.league) })
       #expect(league.round == 0 && league.last(.week)?.slice == was)
       let asking = Task { try await league.ask(.standings) }
       await engine.go()
@@ -63,6 +63,20 @@ import Testing
       #expect(await !engine.calls.contains("refresh"))
       league.inFront = true
       #expect(await soon { league.week?.current == true })
+    }
+  }
+
+  @Test("The choices of the last league stay while another of the same manager's is read, and go with the manager") func choices() async throws {
+    try await withFolder { folder in
+      let league = League(engine: StandIn(), saved: SavedSlices(folder))
+      league.open(Self.mine)
+      #expect(await soon { league.settings != nil })
+      league.open(Self.other)
+      #expect(league.settings?.seasons == ["2026", "2025", "2024"])
+      league.open(LoadArg(username: "someone else", leagueId: "1"))
+      #expect(league.settings == nil)
+      let found = try await league.findEspn("9")
+      #expect(found.teams.count == 1 && league.stage != .closed)
     }
   }
 
@@ -121,6 +135,24 @@ import Testing
     }
   }
 
+  @Test("Plays that are read have the screens ask again, unless another league was opened meanwhile") func plays() async throws {
+    try await withFolder { folder in
+      let engine = StandIn()
+      let league = League(engine: engine, saved: SavedSlices(folder))
+      league.open(Self.mine)
+      #expect(await soon { league.round == 2 })
+      try await league.readPlays()
+      #expect(league.round == 3)
+      await engine.hold("readPlays")
+      let reading = Task { try await league.readPlays() }
+      #expect(await soon { await engine.calls.filter { $0 == "readPlays" }.count == 2 })
+      league.open(Self.other)
+      await engine.go()
+      await #expect(throws: CancellationError.self) { try await reading.value }
+      #expect(await soon { league.round == 5 })
+    }
+  }
+
   @Test("Another league opened meanwhile is the one that lands") func overtaken() async throws {
     try await withFolder { folder in
       let (engine, clock) = (StandIn(), HandClock())
@@ -155,7 +187,8 @@ import Testing
       } else {
         saying = Task { try await league.setRead(ReadArg("1", pct: 0.1)) }
       }
-      #expect(await soon { await engine.calls.last == call })
+      // What it just read can still be on its way to the disk.
+      #expect(await soon { await engine.calls.last { $0 != "save" } == call })
       let calls = await engine.calls
       // The next one is still being read when the last one's work ends: the engine has the last one open.
       await engine.fail("load")

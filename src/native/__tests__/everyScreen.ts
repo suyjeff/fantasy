@@ -2,9 +2,10 @@
 // and a read and a grade given. Trays get a few players, teams and matchups each, chosen from what the screens under them
 // list. It takes whichever engine it is given: src/native here (openLeague.ts), or the built engine.js on its own (bare.ts).
 
+import { encodeDeal } from '@/engine/tradeShare'
 import type { Host, KeyStore } from '@/data/host'
 import type { Engine, ScreenName } from '..'
-import type { DealArg, JobKind, JobSlice, LineupSlice, LoadedSlice, MatchupRow, MoveLine, PathsSlice, PlayersSlice, RosterSlice, StandingsSlice, TradeCard, TradeIdeasSlice, WaiversSlice, WeekSlice, WhatIfSlice } from '../types'
+import type { DealArg, JobKind, JobSlice, LineupSlice, LoadedSlice, MatchupRow, MoveLine, PastWeekSlice, PathsSlice, PlayersSlice, RosterSlice, StandingsSlice, TradeCard, TradeIdeasSlice, WaiversSlice, WeekSlice, WhatIfSlice } from '../types'
 
 export type Case = { arg: object; out: unknown }
 /** What the walk needs to know of the league that no screen says. */
@@ -53,8 +54,11 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
 
   const week = get<WeekSlice>('week')
   const pair = (m: MatchupRow | null | undefined) => m && { a: m.a.team.id, b: m.b.team.id }
-  get('matchup', firsts(pair(week.matchup), pair(week.others[0])).slice(0, 2))
+  const last = week.past.at(-1)
+  const before = get<PastWeekSlice | null>('pastWeek', firsts(last?.week, week.past[0]?.week).map((x) => ({ week: x })))
+  get('matchup', [...firsts(pair(week.matchup), pair(week.others[0])).slice(0, 2), ...firsts(pair(before?.matchup ?? before?.others[0])).map((x) => ({ ...x, week: last!.week }))])
   get('game', firsts(week.games.find((g) => g.mine.length || g.theirs.length)?.key, week.games.find((g) => g.state !== 'pre')?.key, week.games.at(-1)?.key).slice(0, 2).map((key) => ({ key })))
+  get('plays')
   get('widget')
 
   const lineup = get<LineupSlice | null>('lineup')
@@ -88,6 +92,8 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
   get('editDeal', change ?? [{ deal: { teams: me ? [me] : [], moves: [], faab: [] }, kind: 'clear' }])
   get('dealRoster', [{ deal: deals[0] ?? { teams: [], moves: [], faab: [] }, team: best?.partner.id ?? third }])
   get('compare', [{ deals }])
+  get('shareTrade', deals[0] ? [{ deal: deals[0], to: best!.partner.id, note: 'You need a back' }, { deal: deals[0], sign: false }] : [{}])
+  get('openTrade', [{ text: deals[0] ? encodeDeal({ moves: deals[0].moves.map((m) => [m.player, Number(m.from), Number(m.to)]), faab: [] }) : '' }, { text: 'nonsense' }])
   get('targets', [{ limit: 8 }])
 
   get('power')
@@ -98,11 +104,13 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
     run('levers')
     const pick = (g: WhatIfSlice['games'][number], w: 'a' | 'b') => ({ key: g.key, winner: g[w].id })
     const picks = firsts(open.games.find((g) => g.mine), open.games.at(-1)).map((g, i) => pick(g, i ? 'b' : 'a'))
+    run('whatIf', { picks: picks.slice(0, 1) })
     run('whatIf', { picks, luck: 'chaos' })
     run('paths')
     get('whatIf', [{}, { picks, luck: 'chaos' }, { picks: picks.slice(0, 1) }])
   } else get('whatIf')
   get<PathsSlice | null>('paths')
+  get('playSeason', [{ seed: 7 }, { seed: 8, luck: 'chaos' }])
   get('bracket')
   get('roundRecap')
   run('revealOdds')
@@ -115,5 +123,6 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
   get('player', ids.map((id) => ({ id })))
   get('waiver', firsts(add, unit?.player.id).map((id) => ({ id })))
   get('settings')
+  get('method')
   return out
 }

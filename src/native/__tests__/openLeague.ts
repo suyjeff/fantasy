@@ -7,6 +7,7 @@ import engine from '..'
 import { adopt, session } from '../session'
 import { asker, everyScreen, memoryHost, type League } from './everyScreen'
 import { liveReplies } from './live13'
+import { summaries, withSummaries } from './plays13'
 
 /** The golden leagues, and the audit league's week with its games on. */
 export const FIXTURES = [...Object.keys(LEAGUES), 'live13']
@@ -24,8 +25,10 @@ export const openLeague = async (name: string): Promise<LeagueData> => {
     const replies = await liveReplies(data)
     vi.setSystemTime(replies.at)
     engine.live(JSON.stringify(replies))
+    vi.stubGlobal('fetch', withSummaries(summaries(data, replies), fetch as (url: string) => unknown))
   }
   await engine.extras()
+  await engine.readPlays()
   return data
 }
 

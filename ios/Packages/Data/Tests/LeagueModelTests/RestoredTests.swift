@@ -56,7 +56,7 @@ import Testing
       let took = clock.measure { second = open().0 }
       print("\(name): the last visit's week in \(took)")
       #expect(second.week?.slice == week?.slice && second.week?.current == false)
-      let ready = await clock.measure { #expect(await soon { second.round >= 1 || second.stage != .opening("") && second.trouble != nil }) }
+      let ready = await clock.measure { #expect(await soon { second.round >= 1 || second.stage != .opening(nil) && second.trouble != nil }) }
       print("\(name): the engine open on what was saved in \(ready), \(net.asked.withLock { $0 }) requests")
       #expect(second.stage == .ready && second.about?.saved == true)
       #expect(net.asked.withLock { $0 } == 0)

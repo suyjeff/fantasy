@@ -3,8 +3,9 @@
 // half of each. Screens read it and change nothing; index.ts is what changes it.
 
 import { modelKey } from '@/data/leagueMerge'
-import { isLines, loadLeagueData, refreshLeague, WEEK_READ, type LeagueData, type LoadOptions } from '@/data/loadLeague'
+import { isLines, loadLeagueData, refreshLeague, WEEK_READ, type LeagueData, type LoadOptions, type OnProgress } from '@/data/loadLeague'
 import { loadNews, type NewsItem } from '@/data/news'
+import { loadPlays, type GamePlays } from '@/data/plays'
 import { newBody, pageVersion, saveLeague } from '@/data/savedLeague'
 import { clockMoved, loadKey, readAt as readWhen, readSaved } from '@/data/savedLoad'
 import { getWeekStatLines, listUses, purgeStaleCache, type CacheScope, type Uses } from '@/data/sleeper'
@@ -68,6 +69,8 @@ export type Session = {
   live: LiveMemo
   statLines: WeekStats | null
   news: Record<string, NewsItem[]>
+  /** The plays read of the week's games, by game. */
+  plays: Record<string, GamePlays>
   /** Your reads still in force, and your grades with what they teach. */
   reads: Adjustments
   grades: Grades
@@ -123,7 +126,7 @@ const keptBuild = async (data: LeagueData, link: { inputs: string; key: string }
  * from; else from the cache as it stands where it can. The one on screen stays until `build`. One that ends after a newer
  * load has begun is let go. `at` is when it was read: now, or when the oldest of its own copies was.
  */
-export const load = async (opts: LoadOptions, onProgress: (msg: string) => void = () => {}): Promise<{ data: LeagueData; at: number; saved: boolean }> => {
+export const load = async (opts: LoadOptions, onProgress: OnProgress = () => {}): Promise<{ data: LeagueData; at: number; saved: boolean }> => {
   const id = ++loads
   beginSnapshots()
   const uses: Uses = new Map()
@@ -163,6 +166,7 @@ const open = (opts: LoadOptions, data: LeagueData, built: Built) => {
     live: same?.live ?? newMemo(readJson(MEMO_KEY(data), {})),
     statLines: same?.statLines ?? null,
     news: same?.news ?? {},
+    plays: same?.plays ?? {},
     reads: liveAdjustments(loadAdjustments(id), data.horizon[0]?.week ?? null),
     lessons: lessonsOf(data, models, grades),
     worked: before && before.built === built ? before.worked : nothingWorked(),
@@ -189,9 +193,10 @@ export const build = () => {
 let written: { data: LeagueData; body: string; uses: string; season: boolean } | null = null
 /**
  * Keeps the league and its build for the next visit, which then opens on them with nothing to put together. For a quiet
- * moment: it lets others have a turn, but for a league whose lines have moved on since it was drawn it builds the next one.
+ * moment: it lets others have a turn, but for a league whose lines have moved on since it was drawn it builds the next one,
+ * which holds everyone up. With `quick` that is left for later, and it says so.
  */
-export const save = async () => {
+export const save = async (quick = false): Promise<'later' | undefined> => {
   const v = pageVersion()
   const s = session()
   const from = loaded
@@ -204,6 +209,7 @@ export const save = async () => {
   let { built } = s
   let season = s.worked.season
   if (from.missed.size) {
+    if (quick) return 'later'
     // Scores save every minute: the next league is made once for what the cache holds, not each time.
     const ahead = JSON.stringify([held, [...from.missed]])
     if (from.ahead === ahead) return
@@ -298,6 +304,16 @@ export const readNews = async (ids: string[]) => {
   const on = nowOf(s)
   if (!on) return
   on.news = { ...on.news, ...news }
+  on.memo.clear()
+}
+
+/** The plays of these games, for the field. One that can't be read keeps what it had. */
+export const readPlays = async (games: Parameters<typeof loadPlays>[0]) => {
+  const s = session()
+  const plays = await loadPlays(games)
+  const on = nowOf(s)
+  if (!on) return
+  on.plays = { ...on.plays, ...plays }
   on.memo.clear()
 }
 

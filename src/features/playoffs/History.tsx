@@ -1,56 +1,10 @@
-// The league's champions, season by season: Sleeper links each season to the one before (previous_league_id), and each
-// season's bracket names its title game. Read when the list is first shown, and cached like every league read.
+// The league's champions, season by season (src/data/champions.ts), read when the list is first shown.
 
 import { useEffect, useState } from 'react'
-import type { SleeperLeague, SleeperRoster, SleeperUser } from '@/data/types'
-import { getBracket, getLeague, getLeagueUsers, getMatchups, getRosters } from '@/data/sleeper'
-import { fantasyPlayoffRounds } from '@/data/loadLeague'
-import { seedsFrom } from '@/engine/bracket'
-import { divisionsOf } from '@/engine/forecast'
+import { readTitles, titlesBySeed, titlesWon, type Title } from '@/data/champions'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Crown } from '@/shared/ui/RevealBanner'
 import { Avatar, Panel, cx, fmt } from '@/shared/ds'
-
-type Finalist = { name: string; owner: string; avatar: string | null; points: number | null; /** This season's team with the same manager. */ now: number | null; /** Its playoff seed that season, from the final standings. */ seed: number | null }
-type Title = { season: string; champion: Finalist; runnerUp: Finalist | null }
-
-const MAX_SEASONS = 8
-
-const finalist = (roster: SleeperRoster | undefined, users: SleeperUser[], points: number | null, nowOf: (owner: string | null) => number | null, seed: number | null): Finalist => {
-  const u = users.find((x) => x.user_id === roster?.owner_id)
-  return {
-    name: u?.metadata?.team_name || u?.display_name || 'Unknown',
-    owner: u?.display_name ?? '',
-    avatar: u?.avatar ? `https://sleepercdn.com/avatars/thumbs/${u.avatar}` : null,
-    points,
-    now: nowOf(roster?.owner_id ?? null),
-    seed,
-  }
-}
-
-/** One finished season's title game, or null when it has none. */
-const titleOf = async (league: SleeperLeague, nowOf: (owner: string | null) => number | null): Promise<Title | null> => {
-  const [bracket, rosters, users] = await Promise.all([getBracket(league.league_id, 'winners', true), getRosters(league.league_id), getLeagueUsers(league.league_id)])
-  const final = bracket.find((g) => g.p === 1 && g.w != null)
-  if (!final) return null
-  const weeks = fantasyPlayoffRounds(league).at(-1) ?? []
-  const ms = await Promise.all(weeks.map((w) => getMatchups(league.league_id, w, true).catch(() => [])))
-  const pts = (t: number | null) => (t == null || !ms.length ? null : ms.reduce((a, wk) => a + (wk.find((m) => m.roster_id === t)?.points ?? 0), 0))
-  const r = (t: number | null) => rosters.find((x) => x.roster_id === t)
-  // Seeds from that season's final standings, division winners first where the league has divisions.
-  const order = rosters.every((x) => x.settings?.wins != null)
-    ? seedsFrom(
-        rosters.map((x) => ({ rosterId: x.roster_id, wins: x.settings!.wins ?? 0, ties: x.settings!.ties ?? 0, pf: (x.settings!.fpts ?? 0) + (x.settings!.fpts_decimal ?? 0) / 100 })),
-        divisionsOf(rosters, league.settings?.divisions as number | undefined),
-      )
-    : []
-  const seed = (t: number | null) => (t != null && order.includes(t) ? order.indexOf(t) + 1 : null)
-  return {
-    season: league.season,
-    champion: finalist(r(final.w), users, pts(final.w), nowOf, seed(final.w)),
-    runnerUp: final.l != null ? finalist(r(final.l), users, pts(final.l), nowOf, seed(final.l)) : null,
-  }
-}
 
 const useChampions = () => {
   const { data, analysis } = useFantasy('data', 'analysis')
@@ -62,15 +16,10 @@ const useChampions = () => {
     const nowOf = (owner: string | null) => analysis.teams.find((t) => t.userId === owner)?.rosterId ?? null
     ;(async () => {
       const out: Title[] = []
-      // This season's own title, once it is decided, then each season before it.
-      let league: SleeperLeague | null = data.league
-      for (let i = 0; league && i < MAX_SEASONS; i++) {
-        const t = await titleOf(league, nowOf).catch(() => null)
+      for await (const t of readTitles(data.league, nowOf)) {
         if (!live) return
-        if (t) out.push(t)
-        const prev: string | null | undefined = league.previous_league_id
-        league = prev && prev !== '0' ? await getLeague(prev).catch(() => null) : null
-        setState({ key, titles: [...out], done: !league })
+        out.push(t)
+        setState({ key, titles: [...out], done: false })
       }
       if (live) setState({ key, titles: out, done: true })
     })()
@@ -87,22 +36,8 @@ export const History = () => {
   const s = useChampions()
   const me = analysis.myRosterId
   const titles = s?.titles ?? []
-  const counts = new Map<string, number>()
-  for (const t of titles) counts.set(t.champion.owner, (counts.get(t.champion.owner) ?? 0) + 1)
-  // How each seed has done in the title game: champions and runners-up by seed.
-  const bySeed = new Map<number, { won: number; lost: number }>()
-  for (const t of titles) {
-    for (const [f, k] of [
-      [t.champion, 'won'],
-      [t.runnerUp, 'lost'],
-    ] as const) {
-      if (!f?.seed) continue
-      const x = bySeed.get(f.seed) ?? { won: 0, lost: 0 }
-      x[k]++
-      bySeed.set(f.seed, x)
-    }
-  }
-  const seeds = [...bySeed.entries()].sort((a, b) => a[0] - b[0])
+  const counts = titlesWon(titles)
+  const seeds = titlesBySeed(titles)
   return (
     <Panel title="Champions" pad={false} actions={!s?.done ? <span className="ff-pulse">Reading past seasons</span> : undefined}>
       {seeds.length > 0 && titles.length > 1 && (

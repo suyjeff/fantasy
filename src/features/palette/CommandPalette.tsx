@@ -1,16 +1,16 @@
 import React, { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { dealSummary } from '@/engine/deal'
 import { myPlayoffs, playoffView } from '@/engine/playoffMode'
-import { type Findable, SECTION_WORDS, tabsOf, TAB_WORDS, SETTINGS_WORDS, finderPool, norm, findItems, findPlayers, readsAsQuestion } from '@/engine/finder'
+import { type Findable, pageItems, playoffItem, teamItems, finderPool, norm, findItems, findPlayers, readsAsQuestion } from '@/engine/finder'
 import { THEMES, themeById, type Scheme } from '@/shared/lib/themes'
 import { useFantasy } from '@/shared/store/fantasy'
 import { useAvailability } from '@/shared/hooks/useAvailability'
-import { SECTIONS, sectionCode } from '@/shared/shell/sections'
+import { sectionCode, type SectionKey } from '@/shared/shell/sections'
 import { Swatch, type Density } from '@/shared/ui/ThemePicker'
 import { useOpenTrades, useTradeDock } from '@/features/trades/TradeDock'
 import { HeadsetIcon, GearIcon, HistoryIcon, TradeIcon, Avatar, PlayerAvatar, cx, fmt, ownerLabel } from '@/shared/ds'
 import { useAsgmControl } from '@/features/assistant/AsgmProvider'
-import { SETTINGS_TABS, type SettingsTab } from '@/shared/shell/settingsTabs'
+import type { SettingsTab } from '@/shared/shell/settingsTabs'
 import { readJson, writeStored } from '@/shared/lib/storage'
 import type { TrimmedPlayer } from '@/data/types'
 
@@ -97,30 +97,28 @@ const CommandPalette = ({
   // Everything the palette can reach that is not a player; players are searched separately, there are thousands.
   const fixed = useMemo<Item[]>(() => {
     const items: Item[] = []
-    for (const s of SECTIONS) {
-      const code = sectionCode(s.key)
-      items.push({ id: `go:${s.key}`, group: 'Go to', label: s.label, keywords: SECTION_WORDS[s.key], hint: code ? <span className="num max-sm:hidden">{code}</span> : undefined, weight: 3, run: () => go(s.key) })
-      for (const [sub, label] of tabsOf(s.key, bracketSet))
-        items.push({ id: `go:${s.key}/${sub}`, group: 'Go to', label: `${s.label} › ${label}`, keywords: [label, TAB_WORDS[`${s.key}/${sub}`]].filter(Boolean).join(' '), weight: 2, run: () => go(s.key, sub) })
+    for (const { page, ...item } of pageItems(bracketSet)) {
+      const [key, sub] = page.split('/')
+      if (key === 'settings') items.push({ ...item, id: sub ? `settings:${sub}` : 'go:settings', icon: sub ? undefined : <GearIcon size={14} />, hint: sub ? undefined : <span className="num max-sm:hidden">,</span>, run: () => onSettings(sub as SettingsTab | undefined) })
+      else {
+        const code = sub ? null : sectionCode(key as SectionKey)
+        items.push({ ...item, id: `go:${page}`, hint: code ? <span className="num max-sm:hidden">{code}</span> : undefined, run: () => go(key as SectionKey, sub) })
+      }
     }
     // Your playoff game this week, a step from anywhere.
     const pm = bracketSet ? myPlayoffs(data, analysis.myRosterId) : null
     if (pm?.opponent != null && analysis.myRosterId != null)
-      items.push({ id: 'po:matchup', group: 'Go to', label: 'Playoffs › Your matchup', keywords: `playoff game opponent ${analysis.teamById[pm.opponent]?.name ?? ''}`, weight: 3, run: () => openMatchup(pm.week, analysis.myRosterId!, pm.opponent!) })
-    items.push({ id: 'go:settings', group: 'Go to', label: 'Settings', keywords: 'preferences options theme appearance mode dark light density season horizon account sync data', icon: <GearIcon size={14} />, hint: <span className="num max-sm:hidden">,</span>, weight: 3, run: () => onSettings() })
-    for (const t of SETTINGS_TABS)
-      items.push({ id: `settings:${t.key}`, group: 'Go to', label: `Settings › ${t.label}`, keywords: SETTINGS_WORDS[t.key], weight: 2, run: () => onSettings(t.key) })
-    for (const t of analysis.teams)
+      items.push({ ...playoffItem(analysis.teamById[pm.opponent]?.name), id: 'po:matchup', run: () => openMatchup(pm.week, analysis.myRosterId!, pm.opponent!) })
+    for (const { team, ...item } of teamItems(analysis)) {
+      const t = analysis.teamById[team]
       items.push({
-        id: `team:${t.rosterId}`,
-        group: 'Teams',
-        label: t.name,
-        keywords: t.owner,
+        ...item,
+        id: `team:${team}`,
         icon: <Avatar src={t.avatar} name={t.name} size={18} />,
-        hint: t.rosterId === analysis.myRosterId ? 'you' : t.owner !== t.name ? `@${t.owner}` : undefined,
-        weight: t.rosterId === analysis.myRosterId ? 2 : 1,
-        run: () => go('teams', String(t.rosterId)),
+        hint: team === analysis.myRosterId ? 'you' : t.owner !== t.name ? `@${t.owner}` : undefined,
+        run: () => go('teams', String(team)),
       })
+    }
     for (const th of THEMES.filter((x) => x !== current))
       items.push({
         id: `theme:${th.id}`,

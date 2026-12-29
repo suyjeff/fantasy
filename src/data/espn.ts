@@ -50,7 +50,7 @@ export class EspnError extends Error {
 }
 
 export const ESPN_PRIVATE_HELP =
-  "ESPN private leagues need a login cookie the browser can't send from this site; a league manager can make it viewable to the public in League Settings."
+  'A league manager can make it public in ESPN’s League Settings.'
 
 const espnFetch = async (url: string, leagueId: string, season: string): Promise<unknown> => {
   let res: Response
@@ -61,13 +61,13 @@ const espnFetch = async (url: string, leagueId: string, season: string): Promise
     // A CORS refusal, a network filter and a dropped connection all look the same from here.
     throw new EspnError(
       'blocked',
-      `Couldn't read league ${leagueId} from ESPN. Most often that means it's private (only public leagues work); otherwise ESPN or your network blocked the request.`,
+      `Couldn’t read league ${leagueId} from ESPN. Most often that means it’s private (only public leagues work); otherwise ESPN or your network blocked the request.`,
     )
   }
   if (res.status === 401 || res.status === 403) throw new EspnError('private', `ESPN league ${leagueId} is private. ${ESPN_PRIVATE_HELP}`)
   if (res.status === 404)
     throw new EspnError('not-found', `No ESPN league ${leagueId} for ${season}. Check the number after leagueId= in the address bar on fantasy.espn.com.`)
-  if (!res.ok) throw new EspnError('http', `ESPN isn't answering right now (${res.status}). Try again in a minute.`)
+  if (!res.ok) throw new EspnError('http', `ESPN isn’t answering right now (${res.status}). Try again in a minute.`)
   // A private league can also answer 200 with ESPN's login page.
   if (!/json/i.test(res.headers.get('content-type') ?? 'application/json'))
     throw new EspnError('private', `ESPN league ${leagueId} is private. ${ESPN_PRIVATE_HELP}`)
@@ -988,7 +988,7 @@ export const convertEspnLeague = (l: EspnLeague, weeks: EspnWeek[], ix: EspnInde
   if (missed.size) {
     const names = [...missed.values()]
     warnings.push(
-      `${missed.size} ESPN player(s) could not be matched to Sleeper's player list and are left out: ${names.slice(0, 5).join(', ')}${names.length > 5 ? ', …' : ''}.`,
+      `${missed.size} ESPN ${missed.size === 1 ? 'player' : 'players'} could not be matched to Sleeper’s player list and ${missed.size === 1 ? 'is' : 'are'} left out: ${names.slice(0, 5).join(', ')}${names.length > 5 ? ', …' : ''}.`,
     )
   }
   return { league, users, rosters, matchupsByWeek, transactions, draft, warnings }

@@ -97,10 +97,10 @@ export const gameStakes = (p: Playoffs, t: number, name: (t: number) => string):
   }
   const g = s.game
   if (!g || g.state === 'final') return null
-  if (s.kind === 'out' && g.place != null && p.winners) return { kind: 'place', label: 'At stake', value: placeName(p.winners, g.place), sub: s.opp != null ? `vs ${name(s.opp)}` : '', gap: 0 }
+  if (s.kind === 'out' && g.place != null && p.winners) return { kind: 'place', label: 'Playing for', value: placeName(p.winners, g.place), sub: s.opp != null ? `vs ${name(s.opp)}` : '', gap: 0 }
   if (s.kind === 'bowl' && p.losers?.toilet) {
     const last = p.bowl?.title[t] ?? 0
-    return { kind: 'last', label: 'Last place', value: odds(last), sub: 'a win keeps you out of it', gap: 0 }
+    return { kind: 'last', label: 'Last place odds', value: odds(last), sub: 'a win keeps you out of it', gap: 0 }
   }
   return null
 }

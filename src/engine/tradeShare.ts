@@ -6,7 +6,11 @@
 // it is exactly what the link stores (workers/grades/src/trade.ts), so nothing hidden on the picture travels with it but
 // the deal itself: the link opens the whole trade in the app.
 
-import type { Deal, DealRead } from './deal'
+import type { LeagueData } from '@/data/loadLeague'
+import type { Analysis } from './analysis'
+import { dealActive, type Deal, type DealRead } from './deal'
+import type { Leverage } from './forecast'
+import { formText } from './momentum'
 import { makeLineupEval, slotFill, type TradeSearchInput } from './trades'
 import { MAX_DEAL_PARTS, MAX_TRADE_META, parseTrade, tradeText } from '../../workers/grades/src/tradeLink'
 import { fmtSigned, odds } from '@/shared/lib/format'
@@ -60,7 +64,7 @@ const BLOCK_LABEL: Record<ShareBlockKey, string> = {
   weeks: 'Week-by-week strip',
   odds: 'Playoff odds',
   need: 'Position filled',
-  value: 'Consensus value',
+  value: 'Expert value',
   faab: 'FAAB received',
   momentum: 'Buy low / sell high',
 }
@@ -92,7 +96,7 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
     const sides = facts.read.sides.filter((s) => s.receives.length || s.sends.length || s.faab)
     const lineup = on(
       'lineup',
-      sides.map((s) => ({ key: 'lineup', label: names(s.rosterId), value: fmtSigned(s.lineup), unit: '/wk', sub: `lineup · better ${s.weeksBetter} of ${s.perWeek.length} wks`, tone: s.lineup > EDGE ? 'pos' : s.lineup < -EDGE ? 'neg' : 'neutral' })),
+      sides.map((s) => ({ key: 'lineup', label: names(s.rosterId), value: fmtSigned(s.lineup), unit: '/wk', sub: `lineup, better in ${s.weeksBetter} of ${s.perWeek.length} weeks`, tone: s.lineup > EDGE ? 'pos' : s.lineup < -EDGE ? 'neg' : 'neutral' })),
     )
     const pitchOnly = 'only in a pitch to one team'
     return [lineup, off('weeks', pitchOnly), off('odds', pitchOnly), off('need', pitchOnly), off('value', pitchOnly), off('faab', pitchOnly), off('momentum', pitchOnly)]
@@ -122,9 +126,9 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
   else if (lev === undefined) out.push(off('odds', 'still calculating the odds'))
   else if (lev === null) out.push(off('odds', 'no season forecast for this league'))
   else if (lev.playoffs >= ODDS_EDGE) {
-    const range = lev.after != null ? `${odds(lev.after - lev.playoffs)} → ${odds(lev.after)}` : null
-    const title = lev.title >= 0.0005 ? `title ${fmtSigned(lev.title * 100)} pt` : null
-    out.push(on('odds', [{ key: 'odds', label: 'Playoff odds', value: fmtSigned(lev.playoffs * 100), unit: 'pt', sub: [range, title].filter(Boolean).join(' · ') || null, tone: 'pos' }]))
+    const range = lev.after != null ? `was ${odds(lev.after - lev.playoffs)}, now ${odds(lev.after)}` : null
+    const title = lev.title >= 0.0005 ? `title odds ${fmtSigned(lev.title * 100)}%` : null
+    out.push(on('odds', [{ key: 'odds', label: 'Playoff odds', value: fmtSigned(lev.playoffs * 100), unit: 'pt', sub: [range, title].filter(Boolean).join('; ') || null, tone: 'pos' }]))
   } else if (lev.title >= ODDS_EDGE) out.push(on('odds', [{ key: 'odds', label: 'Title odds', value: fmtSigned(lev.title * 100), unit: 'pt', sub: null, tone: 'pos' }]))
   else out.push(off('odds', lev.playoffs <= -ODDS_EDGE ? 'their playoff odds drop' : 'their playoff odds hold steady'))
 
@@ -140,7 +144,7 @@ export const shareBlocks = (audience: Audience, facts: ShareFacts, names: (rid: 
     value == null
       ? off('value', 'no expert rankings')
       : value > EDGE
-        ? on('value', [{ key: 'value', label: 'Consensus value', value: fmtSigned(value), unit: '/wk', sub: 'by expert rankings', tone: 'pos' }])
+        ? on('value', [{ key: 'value', label: 'Expert value', value: fmtSigned(value), unit: '/wk', sub: 'by expert rankings', tone: 'pos' }])
         : off('value', value < -EDGE ? 'experts favor your side' : 'experts call it even'),
   )
 
@@ -347,11 +351,61 @@ export const cardFill = (input: Pick<TradeSearchInput, 'slots' | 'players' | 'ho
   return { slot: slots.filter((s) => s.name === name).length > 1 ? `${name}${nth}` : name, before: round(fill.before, 1), after: round(fill.after, 1) }
 }
 
+/** Everything a card can say of a deal to one recipient, but how it moves their playoff odds, which each side simulates its own way. */
+export const shareFacts = (
+  { data, analysis }: { data: Pick<LeagueData, 'players' | 'horizon'>; analysis: Analysis },
+  a: { deal: Deal; read: DealRead; to: number | null; me: number | null; accept: Record<number, { perceivedAsk: number | null }>; leverage: Leverage | null | undefined },
+): ShareFacts => {
+  const side = a.to == null ? null : sideOf(a.read, a.to)
+  const roster = a.to == null ? [] : (analysis.teamById[a.to]?.players ?? [])
+  const ask = a.to == null ? null : a.accept[a.to]?.perceivedAsk
+  const form: ShareFacts['form'] = {}
+  for (const [id, f] of Object.entries(analysis.form)) form[id] = { kind: f.kind, name: f.name, text: formText(f) }
+  return {
+    deal: a.deal,
+    read: a.read,
+    leverage: a.leverage && { playoffs: a.leverage.partner.playoffs, title: a.leverage.partner.title, after: a.leverage.after.partner.playoffs },
+    mine: a.me != null && a.deal.teams.includes(a.me),
+    fill: side
+      ? cardFill({ slots: analysis.slots, players: data.players, horizon: data.horizon, floor: analysis.horizonReplacement, capacity: analysis.capacity, pts: analysis.horizon.perWeek }, roster, side.sends, side.receives)
+      : null,
+    // The trade card's "They get, to experts", so the two never give two figures for one deal.
+    consensus: ask == null ? null : -ask,
+    form,
+  }
+}
+
+/** The league a card is from, and who is sending it. */
+export const shareContext = (data: LeagueData, analysis: Analysis, me: number): ShareContext => ({
+  league: data.league.name || 'Fantasy league',
+  leagueId: data.league.league_id,
+  season: String(data.league.season),
+  week: Math.max(1, Math.min(30, data.horizon[0]?.week ?? Number(data.state.week) ?? 1)),
+  provider: data.provider ?? 'sleeper',
+  me,
+  teams: Object.fromEntries(analysis.teams.map((t) => [t.rosterId, { name: t.name, avatar: t.avatar ?? null }])),
+  players: data.players,
+  ppw: analysis.horizon.perWeek,
+})
+
 // ---- The deal in a link ----
 
 /** A deal as a link carries it: `from.to.player` for each move and `from.to.$dollars` for each payment, comma-joined. */
 export const encodeDeal = (d: { moves: [string, number, number][]; faab: [number, number, number][] }) =>
   [...d.moves.map(([p, f, t]) => `${f}.${t}.${p}`), ...d.faab.map(([f, t, dollars]) => `${f}.${t}.$${dollars}`)].join(',')
+
+/** The deal a shared link opens, without the players who have moved since, and what to say about it. No deal, and it can't be opened. */
+export const openShared = (text: string, analysis: Pick<Analysis, 'teamById'>): { deal: Deal | null; note: string | null } => {
+  const none = (note: string) => ({ deal: null, note })
+  const deal = parseTrade(text)
+  if (!deal) return none('That trade link is incomplete, so it can’t open. Ask whoever sent it for a new one.')
+  if (deal.teams.some((t) => !analysis.teamById[t])) return none('A team in that trade has left the league, so it can’t open. Ask whoever sent it for a new one.')
+  const moves = deal.moves.filter((m) => analysis.teamById[m.from]?.players.includes(m.player))
+  const moved = deal.moves.length - moves.length
+  const live: Deal = { ...deal, moves }
+  if (!dealActive(live)) return none('Everyone in that trade has moved since it was shared, so there is nothing left to open.')
+  return { deal: live, note: moved ? `${moved === 1 ? 'One player' : `${moved} players`} in that trade moved since it was shared, so ${moved === 1 ? 'he is' : 'they are'} left out.` : null }
+}
 
 /**
  * What a link stores: the card's words and numbers as printed, and the deal for the app. Pictures stay behind; roster
@@ -461,9 +515,8 @@ export const playerNameVariants = (raw: string): string[] => {
 }
 
 /**
- * A figure's note, longest first, by dropping its last part: "48% → 60% · title +3.0 pt" gives "48% → 60%"; "St.
- * Brown: down week: 4.2 vs 14.0 expected" gives "St. Brown: down week"; "better 9 of 11 weeks" gives "better 9 of 11
- * wks".
+ * A figure's note, longest first, by dropping its last part: "was 48%, now 60%; title odds +3.0%" gives "was 48%, now
+ * 60%"; "St. Brown: scored 4.2, projected 14.0" gives "St. Brown"; "better 9 of 11 weeks" gives "better 9 of 11 wks".
  */
 export const subVariants = (raw: string): string[] => {
   const out: string[] = []
@@ -473,13 +526,15 @@ export const subVariants = (raw: string): string[] => {
   }
   const short = (v: string) => v.replace(/\bweeks\b/g, 'wks')
   // A part of a single word ("lineup") says little alone, so it is the first to go.
-  const parts = raw.split(' · ')
+  // A league note leads with what it is about ("lineup, better in…"), which goes first.
+  const sep = raw.startsWith('lineup, ') ? ', ' : '; '
+  const parts = raw.split(sep)
   const full = parts.filter((x) => x.includes(' ') || parts.length === 1)
   add(raw)
   add(short(raw))
   for (const ps of [full, parts]) {
     for (let k = ps.length; k >= 1; k--) {
-      const v = ps.slice(0, k).join(' · ')
+      const v = ps.slice(0, k).join(sep)
       add(v)
       add(short(v))
     }

@@ -15,6 +15,7 @@ import type {
   TrimmedPlayer,
   WeekStats,
 } from './types'
+import { fnv1a, host } from './host'
 import { idbClear, idbGet, idbMeta, idbPrune, idbSet, idbTouch, type Meta } from './idbCache'
 import type { Use } from './savedLeague'
 import { STALE_LOCAL, removeStored } from '@/shared/lib/storage'
@@ -89,11 +90,7 @@ const readData = async <T>(key: string): Promise<T | undefined> => {
 }
 
 /** A response's fingerprint: its length and a 32-bit FNV-1a hash of its text. */
-const fingerprint = (text: string) => {
-  let h = 0x811c9dc5
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)
-  return `${text.length}:${(h >>> 0).toString(36)}`
-}
+const fingerprint = (text: string) => `${text.length}:${(host.hash ?? fnv1a)(text).toString(36)}`
 
 /** Stores a response; true when it differs from the copy it replaces. Memory-only entries always count as new. */
 const writeCache = (key: string, data: unknown, f: string | undefined, persist: boolean, old: Meta | undefined, at?: number) => {
@@ -278,7 +275,7 @@ export const cached = async <R>(key: string, ttl: number, load: () => Promise<R 
 const cachedGet = <T, R = T>(
   path: string,
   ttl: number,
-  opts: { persist?: boolean; transform?: (raw: T) => R; base?: string; key?: string; text?: boolean; scope?: Scope; snap?: SnapKind } = {},
+  opts: { persist?: boolean; transform?: (raw: T) => R; base?: string; key?: string; text?: boolean; scope?: Scope; snap?: SnapKind; /** The transform is the snapshot's own cut and no more. */ cut?: boolean } = {},
 ): Promise<R> => {
   const url = (opts.base ?? BASE) + path
   return cached<R>(
@@ -286,6 +283,8 @@ const cachedGet = <T, R = T>(
     ttl,
     async () => {
       const snap = opts.snap ? await snapshotFor(url, opts.snap, ttl) : null
+      // Cut already, and written as this would write it.
+      if (snap?.cut && opts.cut) return new Fetched(snap.raw as R, fingerprint(snap.text), snap.at)
       if (snap) return new Fetched((opts.transform ? opts.transform(snap.raw as T) : snap.raw) as R, opts.transform ? undefined : snap.hash, snap.at)
       const { raw, text } = await fetchShared<T>(url, opts.text)
       // A transform can depend on more than the body (a league's scoring): its output is what gets fingerprinted.
@@ -406,6 +405,7 @@ export const getWeekStats = (season: string, week: number, scope?: Scope) =>
     scope,
     key: `stats2:${season}:${week}`,
     transform: trimWeekStats,
+    cut: true,
     snap: 'stats',
   })
 
@@ -431,8 +431,12 @@ const getProjectionLines = (season: string, week: number, ttl: number, final: bo
     key: projLinesKey(season, week, final),
     persist: final,
     transform: trimProjectionLines,
+    cut: true,
     snap: 'proj',
   })
+
+/** The same read ahead of the leagues that will score it: `near` and `final` as in getScoredProjections. */
+export const readProjections = (season: string, week: number, near: boolean, final = false) => getProjectionLines(season, week, projTtl(final, near), final)
 
 /**
  * When the lines a derived copy was made from were fetched from Sleeper (a snapshot's can be hours old): the derived
@@ -492,7 +496,6 @@ export const getSchedule = (season: string, scope?: Scope) =>
   // Short-lived: the rows carry each game's status, which Gameday reads to know what is final.
   cachedGet<ScheduleGame[]>(`/schedule/nfl/regular/${season}`, 20 * MINUTE, { base: 'https://api.sleeper.app', scope })
 
-/** The schedule read again while games are on, for each game's status: memory only, kept for less than the poll's gap. */
 /** Where a week's live replies are, for a reader that fetches them itself (src/native). */
 export const liveUrls = (leagueId: string, season: string, week: number) => ({
   schedule: `https://api.sleeper.app/schedule/nfl/regular/${season}`,
@@ -500,6 +503,7 @@ export const liveUrls = (leagueId: string, season: string, week: number) => ({
   matchups: `${BASE}/league/${leagueId}/matchups/${week}`,
 })
 
+/** The schedule read again while games are on, for each game's status: memory only, kept for less than the poll's gap. */
 export const getLiveSchedule = (season: string) =>
   cachedGet<ScheduleGame[]>(`/schedule/nfl/regular/${season}`, 25_000, { base: 'https://api.sleeper.app', key: `live-schedule:${season}`, persist: false })
 
@@ -583,7 +587,7 @@ export const getWeekStatLines = (season: string, week: number, scope?: Scope) =>
     scope,
   )
 
-/** The stat keys a box-score line is written from; the rest of Sleeper's ~150 per player stay behind. */
+/** The stat keys a box-score line is written from. A line keeps what its league scores too, and the rest of Sleeper's ~150 per player stay behind. */
 const BOX_KEYS = [
   'gp', 'off_snp', 'tm_off_snp',
   'pass_cmp', 'pass_att', 'pass_yd', 'pass_td', 'pass_int', 'pass_sack',
@@ -599,9 +603,10 @@ const ZERO_KEYS = new Set(['pts_allow'])
 /** One week as played: each player's points in this league's scoring, and his box score. */
 export type WeekActuals = { pts: Record<string, number>; lines: WeekStats }
 
-/** A week of Sleeper's raw stats, scored with the league's settings and cut to the box-score keys. */
+/** A week of Sleeper's raw stats, scored with the league's settings and cut to the box-score keys and the ones that scored. */
 export const weekActuals = (raw: WeekStats | null, scoring: Record<string, number>): WeekActuals => {
   const out: WeekActuals = { pts: {}, lines: {} }
+  const scored = Object.keys(scoring).filter((k) => scoring[k])
   for (const id of Object.keys(raw ?? {})) {
     const s = raw![id]
     if (!s || id.startsWith('TEAM_')) continue
@@ -609,6 +614,8 @@ export const weekActuals = (raw: WeekStats | null, scoring: Record<string, numbe
     for (const k of BOX_KEYS) if (s[k] || (s[k] === 0 && ZERO_KEYS.has(k))) line[k] = s[k]
     const def = /^[A-Z]{2,3}$/.test(id)
     if (!def && !line.gp && Object.keys(line).length === 0) continue
+    // A field goal scored by its distance, or a bonus: what each part of the line was worth is worked out from these.
+    for (const k of scored) if (s[k]) line[k] = s[k]
     out.lines[id] = line
     out.pts[id] = scoreStatLine(s, scoring)
   }
@@ -618,7 +625,7 @@ export const weekActuals = (raw: WeekStats | null, scoring: Record<string, numbe
 /**
  * What each player actually did in a week, from the same stats feed the value model reads, which Sleeper fills in
  * as games are played. Scored here with the league's settings (so bench players and free agents have a number too),
- * then cut to the box-score keys: a whole week's raw payload is ~600KB, this is a small fraction of it. Team
+ * then cut to the box-score keys and the ones that scored: a whole week's raw payload is ~600KB, this is a small fraction of it. Team
  * defenses are kept whatever they did, since their points allowed are the game's score.
  *
  * A week still being played is a snapshot: it lives under the live poll's gap, in memory only. Once the week is
@@ -628,7 +635,7 @@ export const weekActuals = (raw: WeekStats | null, scoring: Record<string, numbe
 export const getWeekActuals = (leagueId: string, season: string, week: number, scoring: Record<string, number>, isPast: boolean) =>
   cachedGet<WeekStats, WeekActuals>(`/stats/nfl/regular/${season}/${week}`, isPast ? 24 * HOUR : 25_000, {
     // Every player with a line has points, zero included, so a zero is a reading and not a gap.
-    key: `actuals2:${leagueId}:${season}:${week}${isPast ? ':final' : ':live'}`,
+    key: `actuals3:${leagueId}:${season}:${week}${isPast ? ':final' : ':live'}`,
     persist: isPast,
     transform: (raw) => weekActuals(raw, scoring),
   })

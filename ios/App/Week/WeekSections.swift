@@ -1,4 +1,5 @@
 import Design
+import LeagueModel
 import Screens
 import Slices
 import SwiftUI
@@ -7,77 +8,87 @@ import SwiftUI
 struct WeekSectionView: View {
     let section: WeekSection
     let week: WeekSlice
+    let league: League
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         switch section {
         case .reveal:
-            if let reveal = WeekWords.reveal(week.reveal, week.phase) { RevealPanel(reveal: reveal) }
+            if let reveal = WeekWords.reveal(week.reveal, week.phase) { RevealBanner(reveal: reveal) }
         case .last:
             if let last = week.last { LastPanel(last: last) }
         case .matchup:
             if let row = week.matchup {
-                Panel(row.round ?? "Your Matchup") {
-                    Opens(.matchup(row.a.team.id, row.b.team.id), said: spoken(row)) { MatchupHeader(row: row, decidedBy: week.decidedBy) }
+                Opens(.matchup(row.a.team.id, row.b.team.id), said: Spoken.sentence([MatchupHeader.spoken(row), WeekWords.decided(week.decidedBy, over: row.over)]), press: .tile) {
+                    MatchupHeader(row: row)
                 }
-            }
-        case .decision:
-            Panel("Next Decision") {
-                if let move = WeekWords.moves(week.moves).next {
-                    MoveRow(move: move, role: .rowName)
-                } else {
-                    Text("Nothing to decide").detailed()
-                }
+                .onPage()
             }
         case .playing:
-            Panel("Your Players") { Lines(WeekWords.mine(week.playing)) { PlayingRow(playing: $0) } }
+            Panel("Your Starters") {
+                if let mine = [week.matchup?.a, week.matchup?.b].compactMap({ $0 }).first(where: \.team.mine) { StillOn(side: mine, over: week.matchup?.over == true) }
+            } content: { Lines(WeekWords.mine(week.playing)) { PlayingRow(playing: $0) } }
+        case .plays: PlaysPanel(league: league)
         case .playoffs:
-            if let playoffs = week.playoffs { PlayoffsPanel(playoffs: playoffs, shown: week.matchup != nil) }
-        case .stakes:
-            Panel("At Stake") { ForEach(WeekWords.stakes(week.stakes), id: \.label) { LabeledContent($0.label, value: $0.value) } }
-                .labeledContentStyle(.figure)
+            if let playoffs = week.playoffs { PlayoffsPanel(playoffs: playoffs, hasGame: week.matchup != nil) }
         case .moves:
-            Panel("Moves and News") { Lines(WeekWords.moves(week.moves).rest) { MoveRow(move: $0, role: .rowDetail) } }
+            Panel("Suggested Moves") { Lines(WeekWords.moves(week.moves).toDo, divided: true) { MoveRow(move: $0) } }
+        case .news:
+            Panel("News", badge: .init(.news, .accent), side: { EmptyView() }) { Lines(WeekWords.moves(week.moves).news, divided: true) { MoveRow(move: $0) } }
         case .injuries:
-            Panel("Injuries") { Lines(week.injuries) { InjuryRow(injury: $0) } }
+            Panel("Injuries") {
+                if week.injuries.contains(where: { !$0.play.isNone }) { Text("chance to play").accessibilityHidden(true) }
+            } content: { Lines(week.injuries) { InjuryRow(injury: $0) } }
         case .next:
-            if let next = week.next { NextPanel(next: next) }
+            NextMatchups(games: week.next)
         case .others:
-            Panel("Other Matchups") { Lines(week.others) { OtherRow(row: $0) } }
+            GroupTitle("Other Matchups")
+            ForEach(Array(week.others.enumerated()), id: \.offset) { _, row in
+                Opens(.matchup(row.a.team.id, row.b.team.id), said: MatchupHeader.spoken(row), press: .tile) {
+                    ScorePair(ScoreSide(row.a, in: row), ScoreSide(row.b, in: row), small: true)
+                }
+                .onPage()
+            }
         case .games:
-            Panel("NFL Games") { Lines(week.games) { GameLine(game: $0) } }
+            GamesPanel(week: week)
         case .champion:
-            if let champion = week.champion { ChampionPanel(champion: champion) }
+            if let champion = week.champion { ChampionPanel(champion: champion, season: week.season) }
         case .warnings:
-            Panel("Missing Data") { Lines(week.warnings) { Text($0).detailed().frame(maxWidth: .infinity, alignment: .leading) } }
+            Panel("Missing Data") { Reasons(week.warnings.map { Reason($0, .warn) }) }
         }
-    }
-
-    private func spoken(_ row: MatchupRow) -> String {
-        Spoken.sentence([
-            MatchupHeader.spoken(row.a, over: row.over), "against", MatchupHeader.spoken(row.b, over: row.over),
-            WeekWords.decided(week.decidedBy, over: row.over),
-        ])
     }
 }
 
-/// The week's Power Rank, locked until it drops. Opening it waits for the reveal (task 6.3).
-private struct RevealPanel: View {
+/// The week's Power Rank: when it comes out, and then the way into its reveal.
+private struct RevealBanner: View {
     let reveal: WeekWords.Reveal
+    @Environment(AppModel.self) private var app
+    @Environment(\.revealSpace) private var space
 
     var body: some View {
-        Panel {
-            HStack(spacing: 12) {
-                Image(systemName: reveal.locked ? "lock" : "lock.open").textRole(.rowName).foregroundStyle(Color.ink(.detail)).frame(minWidth: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(reveal.title).textRole(.sectionHeader)
-                    Text(reveal.detail).detailed()
-                }
+        if let week = reveal.week {
+            Button {
+                app.reveal = RevealShown(week: week, seen: reveal.seen)
+            } label: {
+                Signpost(reveal.title, detail: reveal.seen ? nil : reveal.detail, icon: .trophy, end: reveal.seen ? .replay : .forward).signCard()
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Spoken.sentence([reveal.title, reveal.locked ? "Locked" : nil, reveal.detail.replacingOccurrences(of: " · ", with: ", ")]))
-            .accessibilityAddTraits(.isStaticText)
+            .buttonStyle(.tile)
+            .accessibilityLabel(Spoken.sentence([reveal.title, reveal.seen ? "Replay" : reveal.detail]))
+            .accessibilityIdentifier("reveal \(week)")
+            .revealSource(in: space)
+            .onPage()
+        } else {
+            RevealTime(title: reveal.title, drops: reveal.detail)
         }
     }
+}
+
+/// When a Power Rank comes out: "Out Tue 6 AM ET".
+struct RevealTime: View {
+    let title: String
+    let drops: String
+
+    var body: some View { Signpost(title, detail: "Out \(drops)", icon: .clock).signCard().said(Spoken.sentence([title, "out \(drops)"])).onPage() }
 }
 
 private struct LastPanel: View {
@@ -86,79 +97,118 @@ private struct LastPanel: View {
     var body: some View {
         Panel("Week \(last.week) Result") {
             if let opponent = last.opponent {
-                Opens(.team(opponent.id), said: Spoken.sentence([spoken, "against \(opponent.name)"])) { line(opponent) }
+                Lines([opponent]) { opponent in
+                    Opens(.team(opponent.id), said: Spoken.sentence([result, score, "against \(opponent.name)"])) {
+                        ListRow(opponent.name, detail: result) { Crest(team: opponent) } figures: { RowFigures(score, tone: tone) }
+                    }
+                }
             } else {
-                line(nil).accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isStaticText)
+                FigureRow(result ?? "Final", score, tone: tone)
             }
         }
     }
 
-    private func line(_ opponent: TeamRef?) -> some View {
-        Beside {
-            Text(WeekWords.result(last)).textRole(.rowFigure).toned(last.result == .win ? .pos : last.result == .loss ? .neg : .neutral)
-            if let opponent { Text("vs \(opponent.name)").detailed() }
-        }
-    }
+    private var score: String { "\(last.mine.text)–\(last.theirs.text)" }
+    private var tone: Tone { last.result == .win ? .pos : last.result == .loss ? .neg : .neutral }
+    private var result: String? { last.result.map { $0 == .win ? "You won" : $0 == .loss ? "You lost" : "You tied" } }
+}
 
-    private var spoken: String {
-        let result = last.result.map { $0 == .win ? "Won" : $0 == .loss ? "Lost" : "Tied" }
-        return Spoken.sentence([result, "\(last.mine.text) to \(last.theirs.text)"])
+extension MoveLine {
+    /// "Start Diggs, Over Smith at WR, plus 2.4 points".
+    fileprivate var spoken: String { Spoken.sentence([title, why, gain]) }
+    fileprivate var gain: String? {
+        let of = worthOf.map { $0 == "pts" ? "points" : $0 == "pts/wk" ? "points a week" : $0 }
+        return worth.map { [Spoken.figure($0.text), of].compactMap { $0 }.joined(separator: " ") }
     }
+    /// Somebody hurt this week is a warning; the rest is a chance.
+    fileprivate var urgent: Bool { kind == .cover || kind == .fill }
 }
 
 /// One move or piece of news, opening whoever it is about.
 private struct MoveRow: View {
     let move: MoveLine
-    let role: TypeRole
-    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         if let route = WeekWords.route(move) {
-            Opens(route, said: spoken) { line }
+            Opens(route, said: move.spoken) { line }
         } else {
-            line.accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isStaticText)
+            line.said(move.spoken)
         }
     }
 
     private var line: some View {
-        Beside(alignment: .firstTextBaseline, spacing: 12) {
-            Text(WeekWords.text(move.parts)).textRole(role).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            if let worth = move.worth {
-                VStack(alignment: size.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
-                    Text(worth.text).textRole(.rowFigure).toned(move.tone.drawn).lineLimit(1)
-                    if let of = move.worthOf { Text(of).detailed().lineLimit(1) }
+        ListRow(move.title) {
+            MoveFaces(move: move)
+        } detail: {
+            if let why = move.why {
+                if move.urgent {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        IconImage(.alert, size: 14, relativeTo: .footnote).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                        Text(Wrap.facts(why)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .textRole(.detail)
+                    .toned(.warn)
+                } else {
+                    RowNote(why)
                 }
-                .fixedSize(horizontal: !size.isAccessibilitySize, vertical: false)
+            }
+        } figures: {
+            if let worth = move.worth {
+                if let of = move.worthOf {
+                    RowFigures(worth.text, unit: of, tone: move.tone.drawn)
+                } else {
+                    // How old it is.
+                    Text(worth.text).textRole(.detail).foregroundStyle(Ink.detail)
+                }
             }
         }
     }
+}
 
-    private var spoken: String {
-        let of = move.worthOf.map { $0.hasPrefix("wk ") ? "in week \($0.dropFirst(3))" : $0 == "per wk" ? "a week" : $0 }
-        return Spoken.sentence([WeekWords.text(move.parts), move.worth.map { [Spoken.figure($0.text), of].compactMap { $0 }.joined(separator: " ") }])
+/// Who a move is about: whoever comes in over whoever goes out, or him alone.
+private struct MoveFaces: View {
+    let move: MoveLine
+
+    var body: some View {
+        if let one = move.in, let other = move.out {
+            TwoFaces(front: one, back: other)
+        } else if let him = move.in ?? move.out {
+            Face(player: him)
+        }
     }
 }
 
-private struct PlayingRow: View {
+/// How many of a team's starters are on now, or are still to play.
+struct StillOn: View {
+    let side: SideScore
+    let over: Bool
+    /// VoiceOver says whose they are, where two teams have one each.
+    var named = false
+
+    var body: some View {
+        if let words = WeekWords.toPlay(side, over: over).first {
+            HStack(spacing: 5) {
+                if side.playing > 0 { LiveDot() }
+                Text(words).accessibilityLabel(named ? "\(side.team.name), \(words)" : words)
+            }
+            .fixedSize()
+        }
+    }
+}
+
+/// One of your starters, with what he has and where it is heading.
+struct PlayingRow: View {
     let playing: PlayingNow
 
     var body: some View {
         PlayerLine(
-            playing.player, tag: playing.slot, detail: playing.line ?? playing.game,
+            playing.player, detail: playing.line ?? [playing.game, live ? playing.clock : nil].compactMap { $0 }.joined(separator: ", "),
             said: [
-                playing.score.spoken, playing.clock, live ? "heading for \(Spoken.figure(playing.expect.text))" : nil,
-                WeekWords.spoken(game: playing.game).replacingOccurrences(of: " · ", with: ", "), playing.line,
+                playing.score.spoken, playing.clock, live ? "projected final \(Spoken.figure(playing.expect.text))" : nil, WeekWords.spoken(game: playing.game), playing.line,
             ]
         ) {
             ScoreText(playing.score)
-            if live {
-                HStack(spacing: 6) {
-                    GameStateTag(.live, clock: playing.clock)
-                    Text("→\(playing.expect.text)").textRole(.detailFigure)
-                }
-            } else {
-                GameStateTag(playing.score.kind.drawn)
-            }
+            if live { Text(playing.expect.text).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).lineLimit(1) }
         }
         .scores(live ? playing.score.value.n : nil, of: playing.player.id)
     }
@@ -166,15 +216,43 @@ private struct PlayingRow: View {
     private var live: Bool { playing.score.kind == .live }
 }
 
-private struct PlayoffsPanel: View {
-    let playoffs: PlayoffHead
-    /// Your game is on the page already.
-    let shown: Bool
+/// A team's odds as they are at the title's end, and under it the two ways this week's game can go, each with what it makes them.
+struct StakesPanel: View {
+    let title: String
+    let stakes: Stake?
+    let mine: Bool
 
     var body: some View {
-        Panel(shown ? playoffs.sub : playoffs.heading) {
-            if let place = playoffs.where { Text(place).textRole(.rowName) }
-            LabeledContent("Title odds", value: playoffs.title.text).labeledContentStyle(.figure)
+        if let odds = WeekWords.stakes(stakes) {
+            Panel(title) {
+                Text(odds.now).textRole(.large).foregroundStyle(Ink.words).accessibilityLabel(Spoken.figure(odds.now))
+            } content: {
+                let ways = [odds.win.map { StatItem(mine ? "If you win" : "If they win", $0, tone: .pos) }, odds.loss.map { StatItem(mine ? "If you lose" : "If they lose", $0, tone: .neg) }]
+                if ways.contains(where: { $0 != nil }) { StatCells(ways.compactMap { $0 }, nested: true) }
+            }
+        }
+    }
+}
+
+/// The same for you, on your team's pages.
+struct YourStakes: View {
+    let league: League
+
+    var body: some View { if let stakes = league.week?.slice.stakes { StakesPanel(title: WeekWords.title(stakes), stakes: stakes, mine: true) } }
+}
+
+private struct PlayoffsPanel: View {
+    let playoffs: PlayoffHead
+    /// Your game is on the page already, and is what counts now.
+    let hasGame: Bool
+
+    var body: some View {
+        let title = hasGame || playoffs.title.isNone ? nil : playoffs.title.text
+        if playoffs.where != nil || title != nil {
+            Panel(hasGame ? playoffs.sub : playoffs.heading) {
+                if let place = playoffs.where { Text(place).textRole(.body).fixedSize(horizontal: false, vertical: true) }
+                if let title { FigureRow("Title odds", title) }
+            }
         }
     }
 }
@@ -184,121 +262,27 @@ private struct InjuryRow: View {
 
     var body: some View {
         PlayerLine(
-            injury.player, detail: injury.starting ? "Starting" : "Bench",
+            injury.player, detail: "\(injury.status), \(injury.starting ? "starting" : "on your bench")",
             said: [injury.status, injury.play.isNone ? nil : "\(Spoken.figure(injury.play.text)) to play", injury.starting ? "starting" : "on your bench"]
         ) {
-            Text(injury.status).textRole(.rowDetail).toned(injury.player.out ? .neg : .warn)
-            if !injury.play.isNone {
-                Text("\(injury.play.text) to play").detailed()
-            }
+            if !injury.play.isNone { RowFigures(injury.play.text, tone: injury.player.out ? .neg : .warn) }
         }
-    }
-}
-
-private struct NextPanel: View {
-    let next: NextGame
-
-    var body: some View {
-        Panel("Week \(next.week)") {
-            Opens(
-                .team(next.opponent.id),
-                said: Spoken.sentence(["Against \(next.opponent.name)", next.win.isNone ? nil : "\(Spoken.figure(next.win.text)) to win"])
-            ) {
-                HStack(spacing: 10) {
-                    Crest(team: next.opponent)
-                    Text(next.opponent.name).textRole(.rowName)
-                    Spacer(minLength: 8)
-                    if !next.win.isNone { Text(next.win.text).textRole(.rowFigure).lineLimit(1).fixedSize() }
-                }
-            }
-        }
-    }
-}
-
-/// Two teams, one over the other, each with a score and odds.
-private struct OtherRow: View {
-    let row: MatchupRow
-    @ScaledMetric(relativeTo: .body) private var odds = 52.0
-
-    var body: some View {
-        Opens(
-            .matchup(row.a.team.id, row.b.team.id),
-            said: Spoken.sentence([row.round, MatchupHeader.spoken(row.a, over: row.over), "against", MatchupHeader.spoken(row.b, over: row.over)])
-        ) {
-            VStack(alignment: .leading, spacing: 4) {
-                line(row.a)
-                line(row.b)
-            }
-        }
-    }
-
-    private func line(_ side: SideScore) -> some View {
-        Beside {
-            Text(side.team.name).textRole(.rowName).frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 10) {
-                ScoreText(side.score)
-                if !side.win.isNone { Text(side.win.text).textRole(.rowFigure).foregroundStyle(Color.ink(.detail)).lineLimit(1).frame(minWidth: odds, alignment: .trailing) }
-            }
-        }
-    }
-}
-
-private struct GameLine: View {
-    let game: GameRow
-
-    var body: some View {
-        let swing = WeekWords.swing(game)
-        Opens(
-            .game(game.key),
-            said: Spoken.sentence([
-                WeekWords.title(game), WeekWords.when(game), players("yours", game.mine), players("theirs", game.theirs),
-                swing.map { "moves your odds \(Spoken.figure($0))" },
-            ])
-        ) {
-            Beside {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(WeekWords.title(game)).textRole(.rowName)
-                    if !game.mine.isEmpty || !game.theirs.isEmpty {
-                        Text([players("Yours", game.mine), players("Theirs", game.theirs)].compactMap { $0 }.joined(separator: " · ")).detailed()
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 2) {
-                    if game.state == .pre { Text(game.day).detailed() } else { GameStateTag(game.state == .live ? .live : .final, clock: game.clock) }
-                    if let swing { Text("\(swing) swing").textRole(.detailFigure) }
-                }
-            }
-        }
-    }
-
-    private func players(_ whose: String, _ players: [PlayerRef]) -> String? {
-        players.isEmpty ? nil : "\(whose): \(WeekWords.names(players))"
     }
 }
 
 /// Last season, still here to look at.
 private struct ChampionPanel: View {
     let champion: ChampionHead
+    let season: String
 
     var body: some View {
-        if let team = champion.champion {
-            Panel("Champion") { place(team, "Champion", nil) }
-        }
+        if let team = champion.champion { ChampionCard(team: team, title: "\(season) Champion") }
         Panel("Final Standings") {
-            Lines(rest) { place($0.team, $0.place, $0.place) }
+            Lines(rest) { place in
+                TeamLine(team: place.team, detail: place.team.owner, said: [place.place]) { RowFigures(place.place) }
+            }
         }
     }
 
     private var rest: [Place] { champion.places.filter { $0.team.id != champion.champion?.id } }
-
-    private func place(_ team: TeamRef, _ said: String, _ shown: String?) -> some View {
-        Opens(.team(team.id), said: Spoken.sentence([said, team.name, team.owner])) {
-            HStack(spacing: 10) {
-                Crest(team: team)
-                Text(team.name).textRole(.rowName)
-                Spacer(minLength: 8)
-                if let shown { Text(shown).detailed() }
-            }
-        }
-    }
 }

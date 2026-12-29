@@ -20,6 +20,8 @@ public struct Recordings: Decodable, Sendable {
     public let schedule: String
     public let stats: String
     public let matchups: String
+    /// ESPN's summaries of its games by address, made up (src/native/__tests__/plays13.ts).
+    public let plays: [String: String]
 
     public var arg: LiveArg {
       func sent(_ text: String) -> Data { Data(text.utf8) }
@@ -46,6 +48,12 @@ public struct Recordings: Decodable, Sendable {
     public let frames: [Frame]
     public let corrections: [Correction]
   }
+  /// The week 13 league as a public ESPN one (scripts/golden/espn.ts): what ESPN answers, by address.
+  public struct Espn: Decodable, Sendable {
+    public let league: LeagueID
+    public let team: TeamID
+    public let replies: [String: String]
+  }
   public let bodies: [String]
   public let leagues: [String: League]
   public let live: Live
@@ -56,6 +64,7 @@ public struct Recordings: Decodable, Sendable {
   /// The site's /data/ by path, as published an hour before wk13 was read.
   public static let site: [String: String] = read("site.json.deflate")
   public static let day: Day = read("gameday.json.deflate")
+  public static let espn: Espn = read("espn.json.deflate")
   /// everyScreen.ts and the reveal's gate, as a script that leaves `walk`.
   public static let walk: String = {
     do { return try String(contentsOf: file("walk.js"), encoding: .utf8) } catch { fatalError("walk.js doesn't read: \(error)") }
@@ -123,6 +132,7 @@ public struct Recordings: Decodable, Sendable {
     let replies = all.leagues[league]!.replies
     // The recording has some addresses as they were typed, with characters a URL encodes.
     let address = request.url.absoluteString
+    if let plays = all.live.plays[address] { return FetchReply(status: 200, headers: ["Content-Type": "application/json"], body: Data(plays.utf8)) }
     guard let i = replies[address] ?? replies[address.removingPercentEncoding ?? address] else { return FetchReply(status: 404) }
     return FetchReply(status: 200, headers: ["Content-Type": "application/json"], body: Data(all.bodies[i].utf8))
   }
@@ -133,9 +143,12 @@ public struct Recordings: Decodable, Sendable {
 #if canImport(JavaScriptCore)
 extension Recordings {
   /// An engine on a league's day with its recording for a network, keeping nothing. Its clock stands still until `set`.
-  public static func engine(on name: String, at: Double? = nil) -> JSEngine {
-    JSEngine(EngineHost(kept: MemoryStore(), fetch: { reply(name, $0) }), before: clock(at ?? all.leagues[name]!.at))
+  /// `edit` changes what the network says.
+  public static func engine(on name: String, at: Double? = nil, edit: @escaping @Sendable (URL, FetchReply) -> FetchReply = { $1 }) -> JSEngine {
+    JSEngine(EngineHost(kept: MemoryStore(), fetch: { edit($0.url, reply(name, $0)) }), before: clock(at ?? all.leagues[name]!.at))
   }
+  /// One on week 13's day that lives in `host`, as the app's does.
+  public static func engine(in host: EngineHost) -> JSEngine { JSEngine(host, before: clock(all.leagues["wk13"]!.at)) }
   public static func set(_ engine: JSEngine, to at: Double) async throws { _ = try await engine.evaluate("clock = \(at)") }
 }
 #endif

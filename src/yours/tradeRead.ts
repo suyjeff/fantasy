@@ -78,7 +78,7 @@ export const gradesSummary = (L: Lessons, name: (rosterId: number) => string) =>
     up.length ? `raise${s} the odds for ${up.join(', ')}` : '',
     down.length ? `lower${s} them for ${down.join(', ')}` : '',
     kept ? `take${s} ${kept} player${kept === 1 ? '' : 's'} off the table` : '',
-    Math.abs(L.global) >= 0.15 ? `nudge${s} everyone else's odds ${L.global > 0 ? 'up' : 'down'}` : '',
+    Math.abs(L.global) >= 0.15 ? `nudge${s} everyone else’s odds ${L.global > 0 ? 'up' : 'down'}` : '',
   ].filter(Boolean)
   return parts.length ? `${parts.join('; ')}.` : one ? 'is saved. A few more and grades start to move the odds.' : 'are saved. A few more and they start to move the odds.'
 }

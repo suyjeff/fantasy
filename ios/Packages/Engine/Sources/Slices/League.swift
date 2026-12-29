@@ -127,9 +127,13 @@ public struct WhatIfGame: Codable, Equatable, Sendable {
   public var a: TeamRef
   public var b: TeamRef
   public var pA: Figure
+  public var pB: Figure
   @Nullable public var pick: TeamID?
   public var mine: Bool
   @Nullable public var swing: Figure?
+  /// Your odds if each side wins.
+  @Nullable public var ifA: Figure?
+  @Nullable public var ifB: Figure?
 }
 
 public struct WhatIfSlice: Codable, Equatable, Sendable {
@@ -229,6 +233,78 @@ public struct BracketSlice: Codable, Equatable, Sendable {
   public var places: [Place]
 }
 
+/// One season of the thousands, played out from here.
+public struct PlayedSeasonSlice: Codable, Equatable, Sendable {
+  @Nullable public var champion: TeamRef?
+  @Nullable public var mine: Mine?
+  public var stories: [Story]
+  public var standings: [Row]
+
+  public struct Mine: Codable, Equatable, Sendable {
+    public var record: String
+    public var seed: Int
+    public var `in`: Bool
+  }
+  public struct Story: Codable, Equatable, Sendable {
+    public var kind: Kind
+    /// "Week 14", "Final".
+    public var when: String
+    public var a: TeamRef
+    @Nullable public var b: TeamRef?
+    public var parts: [Part]
+
+    public enum Kind: String, Codable, Sendable, CaseIterable {
+      case title, upset, escape, bubble, thriller, rout, streak, slump, you
+    }
+  }
+  public struct Row: Codable, Equatable, Sendable {
+    public var team: TeamRef
+    public var seed: Int
+    public var record: String
+    public var `in`: Bool
+  }
+}
+
+/// What the model does, in order, with its own figures for this league.
+public struct MethodSlice: Codable, Equatable, Sendable {
+  public var steps: [Step]
+  public var trust: [String]
+
+  public struct Step: Codable, Equatable, Sendable {
+    public var title: String
+    public var text: String
+    @Nullable public var figure: String?
+  }
+}
+
+/// Every champion there is a record of, newest first (`JSEngine.champions`).
+public struct ChampionsSlice: Codable, Equatable, Sendable {
+  public var titles: [Title]
+  public var seeds: [Seed]
+
+  public struct Title: Codable, Equatable, Sendable {
+    public var season: String
+    public var champion: Finalist
+    @Nullable public var runnerUp: Finalist?
+    /// How many of these are this manager's.
+    public var won: Int
+  }
+  public struct Finalist: Codable, Equatable, Sendable {
+    public var name: String
+    @Nullable public var avatar: String?
+    @Nullable public var seed: Int?
+    public var points: Figure
+    /// The same manager's team this season, unless they have left.
+    @Nullable public var team: TeamRef?
+  }
+  /// How a seed has done in the title game.
+  public struct Seed: Codable, Equatable, Sendable {
+    public var seed: Int
+    public var won: Int
+    public var lost: Int
+  }
+}
+
 public struct RoundRecapSlice: Codable, Equatable, Sendable {
   public var name: String
   public var weeks: [Int]
@@ -266,6 +342,8 @@ public struct RevealTeam: Codable, Equatable, Sendable {
   /// Playoff odds before and after the week; nil until their job has run.
   @Nullable public var oddsBefore: Figure?
   @Nullable public var oddsAfter: Figure?
+  /// What the ranking weighed: each part in use, in standard deviations from the league's average.
+  public var parts: [PowerLine.Part]
 
   public struct Reason: Codable, Equatable, Sendable {
     public var tone: Tone
@@ -287,6 +365,9 @@ public struct RevealSlice: Codable, Equatable, Sendable {
   @Nullable public var note: String?
   @Nullable public var hold: Hold?
   public var seen: Bool
+  public var league: String
+  /// Where the week opens on the web.
+  @Nullable public var link: String?
   /// The new ranking, first place first.
   public var teams: [RevealTeam]
   /// The ranking before it, as team ids.
@@ -336,7 +417,9 @@ public struct Fact: Codable, Equatable, Sendable {
   public var players: [PlayerID]
 
   public enum Unit: String, Codable, Sendable, CaseIterable {
-    case pts, wins, rank
+    /// Points a week.
+    case perWeek = "pts/wk"
+    case wins, rank
   }
 }
 
@@ -374,7 +457,8 @@ public struct TeamSlice: Codable, Equatable, Sendable {
     public var player: PlayerRef
     public var slot: String
     public var starting: Bool
-    public var week: Figure
+    /// This week: a projection until his game is on.
+    public var score: Score
     public var perWeek: Figure
     public var value: Figure
     @Nullable public var posRank: String?

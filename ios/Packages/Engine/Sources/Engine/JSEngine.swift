@@ -44,10 +44,17 @@ public actor JSEngine {
   /// Reads the script, which takes a moment. The first call does it if this hasn't.
   public func open() throws { _ = try opened() }
 
-  /// Reads a league, saying what it is on as it goes. The one on screen stays until `build`.
+  /// Reads a league, saying which part it is on as it goes (`LoadStep`). The one on screen stays until `build`.
   public func load(_ league: LoadArg, progress: (@Sendable (String) -> Void)? = nil) async throws -> LoadedSlice {
     try Self.read(await later("load", [.text(Self.json(league))], progress: progress))
   }
+
+  /// Reads what every league has in common, before one is picked, or all that this one needs, so that it opens at once. Whatever
+  /// league is open stays open. What fails is read again by `load`.
+  public func readAhead(_ league: LoadArg?) async throws { _ = try await later("readAhead", league.map { [.text(try Self.json($0))] } ?? []) }
+
+  /// A public ESPN league by its number. Whatever league is open stays open.
+  public func findEspn(_ id: LeagueID) async throws -> EspnFound { try Self.read(await later("findEspn", [.text(id.rawValue)])) }
 
   /// Builds the model on the league last loaded and puts it on screen. The slow part.
   public func build() throws { try opened().call("build") }
@@ -59,13 +66,22 @@ public actor JSEngine {
   }
 
   /// Keeps the league and its build in the host's files, for the next `load` to open on. For a quiet moment.
-  public func save() async throws { _ = try await later("save") }
+  /// `quick` is for while the app is in use: a league that has moved on since it was built isn't built again for it, which would
+  /// hold every screen up. True when that was left, for one that isn't quick.
+  @discardableResult
+  public func save(quick: Bool = false) async throws -> Bool { try await later(quick ? "saveQuick" : "save") == "later" }
 
   /// The coming week's projected stat lines, and news on your players.
   public func extras() async throws { _ = try await later("extras") }
 
   /// News on these players, for a tray.
   public func readNews(_ players: [PlayerID]) async throws { _ = try await later("readNews", [.text(Self.json(players))]) }
+
+  /// The plays of the games your matchup's starters have begun, for `.plays`. What it has is asked for again only when due.
+  public func readPlays() async throws { _ = try await later("readPlays") }
+
+  /// The league's champions, from every season Sleeper still links to this one.
+  public func champions() async throws -> ChampionsSlice { try Self.read(await later("champions")) }
 
   /// Takes in a round of live replies; answers when to ask again.
   public func live(_ replies: LiveArg) throws -> PollSlice {

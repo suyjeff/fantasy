@@ -101,11 +101,11 @@ const loadManifest = (): Promise<SnapManifest | null> => {
 }
 
 /**
- * The snapshot of a Sleeper URL, if there is one fresh enough for the app's `ttlMs`: its payload (already cut), its
- * hash, and the time to keep it with. That time is when it was fetched from Sleeper, except for a final payload, which
+ * The snapshot of a Sleeper URL, if there is one fresh enough for the app's `ttlMs`: its payload (already cut; `cut` when
+ * by this app's own cuts, so that they would change nothing), its text, its hash, and the time to keep it with. That time is when it was fetched from Sleeper, except for a final payload, which
  * no longer changes and so is as current as Sleeper's own (kept as of now, it is not downloaded again on every load).
  */
-export const snapshotFor = async (url: string, kind: SnapKind, ttlMs: number): Promise<{ raw: unknown; hash: string; at: number } | null> => {
+export const snapshotFor = async (url: string, kind: SnapKind, ttlMs: number): Promise<{ raw: unknown; text: string; cut: boolean; hash: string; at: number } | null> => {
   if (!url.startsWith(`${SLEEPER}/`)) return null
   const m = await loadManifest()
   const e = m?.files[url.slice(SLEEPER.length)]
@@ -123,7 +123,7 @@ export const snapshotFor = async (url: string, kind: SnapKind, ttlMs: number): P
       manifest = null
       return null
     }
-    return { raw: JSON.parse(text) as unknown, hash: e.hash, at: e.final ? Date.now() : e.fetchedAt }
+    return { raw: JSON.parse(text) as unknown, text, cut: e.trimVersion === TRIM_VERSION, hash: e.hash, at: e.final ? Date.now() : e.fetchedAt }
   } catch {
     return null
   }

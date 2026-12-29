@@ -46,7 +46,7 @@ export const weakSpots = (m: MatchupRead, side: 'a' | 'b', data: LeagueData, pee
     const peers = Object.values({ ...peersAt(p?.pos ?? ''), [id]: sc.proj })
     const rank = peers.filter((x) => x > sc.proj).length + 1
     if (peers.length >= 6 && rank > peers.length * 0.75)
-      out.push({ slot: r.slot, id, text: `${fmt(sc.proj)}, ${ordinal(rank)} of the league's ${peers.length} starting ${p?.pos}s`, k: 2 + (peers.length - rank) / peers.length })
+      out.push({ slot: r.slot, id, text: `${fmt(sc.proj)}, ${ordinal(rank)} of the league’s ${peers.length} starting ${p?.pos}s`, k: 2 + (peers.length - rank) / peers.length })
   }
   return out.sort((x, y) => x.k - y.k).slice(0, 3)
 }

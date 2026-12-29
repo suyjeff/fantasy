@@ -20,9 +20,11 @@ export const fig = (n: N, digits = 1): Figure => (known(n) ? { n, text: fmt(n, d
 export const signed = (n: N, digits = 1): Figure => (known(n) ? { n, text: fmtSigned(n, digits) } : NONE)
 /** A plain share: only a real 1 or 0 reads 100% or 0%. */
 export const share = (n: N): Figure => (known(n) ? { n, text: pct(n) } : NONE)
-/** A chance: never 100% or 0% unless it is settled. */
-export const chance = (n: N, settled?: 'in' | 'out' | null): Figure => (known(n) ? { n, text: odds(n, settled) } : NONE)
-export const simChance = (t: SimTeam | null | undefined, key: 'playoffs' | 'bye' | 'final' | 'title'): Figure => (t ? { n: t[key], text: simOdds(t, key) } : NONE)
+/** Odds are never "100%" in the app, not even once they are settled: a status beside them says that. */
+const below = (text: string) => (text === '100%' ? '>99%' : text)
+/** A chance: 0% only when it is settled. */
+export const chance = (n: N, settled?: 'in' | 'out' | null): Figure => (known(n) ? { n, text: below(odds(n, settled)) } : NONE)
+export const simChance = (t: SimTeam | null | undefined, key: 'playoffs' | 'bye' | 'final' | 'title'): Figure => (t ? { n: t[key], text: below(simOdds(t, key)) } : NONE)
 export const dollars = (n: N): Figure => (known(n) ? { n, text: `$${n}` } : NONE)
 export const count = (n: N): Figure => fig(n, 0)
 /** A number in words of the caller's own. */
@@ -32,7 +34,7 @@ export const playerRef = (s: Session, id: string): PlayerRef => {
   const p = s.data.players[id]
   const name = p?.name ?? id
   const unit = isTeamUnit(p?.pos)
-  return { id, name, short: unit ? name : lastName(name), pos: p?.pos ?? '', nfl: p?.team ?? null, injury: p?.injury ? injuryShort(p.injury) : null, out: isOut(p?.injury), unit }
+  return { id, name, short: unit ? name : lastName(name), pos: p?.pos ?? '', nfl: p?.team ?? null, espnId: p?.espnId ?? null, injury: p?.injury ? injuryShort(p.injury) : null, out: isOut(p?.injury), unit }
 }
 export const maybePlayer = (s: Session, id: string | null | undefined) => (id && id !== '0' ? playerRef(s, id) : null)
 export const teamRef = (s: Session, id: number): TeamRef => {
@@ -80,7 +82,9 @@ export const oddsRead = (index: number): OddsRead => {
   const l = oddsLabel(index)
   return { index, label: l.label, tone: toneOf(l.tone), meter: index / 100 }
 }
-export const signals = (r: AcceptRead | undefined): ReasonLine[] => (r?.signals ?? []).map((x) => ({ tone: x.tone, label: null, text: x.text }))
+/** A reason or a tag as a line of its own starts with a capital. */
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+export const signals = (r: AcceptRead | undefined): ReasonLine[] => (r?.signals ?? []).map((x) => ({ tone: x.tone, label: null, text: capital(x.text) }))
 
 export const holdFor = (p: { week: number; gate: Date }): Hold => ({ week: p.week, at: p.gate.getTime(), drops: dropsLabel(p.gate), in: dropsIn(p.gate, Date.now()) })
 export const hold = (s: Session): Hold | null => {

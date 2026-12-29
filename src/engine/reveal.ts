@@ -102,10 +102,10 @@ export const revealDue = (data: LeagueData, week: number, seen: boolean, now: nu
 export const revealAsked = (data: LeagueData, state: RevealState, asked: number | 'latest'): { week: number; note?: never } | { week?: never; note: string } => {
   const { revealed: week, pending } = state
   const target = asked === 'latest' ? week : asked
-  if (target == null) return { note: pending ? `Week ${pending.week}'s Power Rank drops ${dropsLabel(pending.gate)}.` : 'No Power Rank has dropped in this league yet.' }
+  if (target == null) return { note: pending ? `Week ${pending.week}’s Power Rank comes out ${dropsLabel(pending.gate)}.` : 'No Power Rank has come out in this league yet.' }
   if (week != null && weeksBefore(data.matchupsByWeek, week + 1, playoffStartOf(data)).includes(target)) return { week: target }
-  if (pending && pending.week === target) return { note: `Week ${target}'s Power Rank drops ${dropsLabel(pending.gate)}. Come back then.` }
-  return { note: `Week ${target}'s Power Rank is not available in this league.` }
+  if (pending && pending.week === target) return { note: `Week ${target}’s Power Rank comes out ${dropsLabel(pending.gate)}.` }
+  return { note: `Week ${target}’s Power Rank is not available in this league.` }
 }
 
 /**

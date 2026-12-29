@@ -22,6 +22,8 @@ export type PlayerRef = {
   pos: string
   /** NFL team, or null off every roster. */
   nfl: string | null
+  /** ESPN's id for him, for their headshot; null for a player they have none for. */
+  espnId: string | null
   /** "Q", "OUT", "IR". */
   injury: string | null
   /** The designation rules him out. */
@@ -66,12 +68,17 @@ export type MatchupRow = {
   /** "Semifinals" in the playoffs. */
   round: string | null
 }
+export type NextGame = { week: number; opponent: TeamRef; win: Figure }
 export type MoveLine = {
   key: string
   kind: 'start' | 'fill' | 'cover' | 'bye' | 'add' | 'role' | 'news'
   week: number | null
-  parts: Part[]
-  /** What it is worth, and what that counts: "wk 13", "per wk", "touches". Null for news. */
+  /** "Add Devin Singletary", and "Cam Skattebo is out". */
+  title: string
+  why: string | null
+  /** Both as one line: "Cam Skattebo is out. Add Devin Singletary". */
+  brief: string
+  /** What it is worth, and what that counts: "pts", "pts/wk", "touches". Null for news. */
   worth: Figure | null
   worthOf: string | null
   tone: Tone
@@ -109,12 +116,16 @@ export type RevealCard = {
   hold: Hold | null
 }
 export type LastResult = { week: number; result: 'W' | 'L' | 'T' | null; mine: Figure; theirs: Figure; opponent: TeamRef | null }
+/** One of the weeks already played, as it went for you. Null with no matchup of yours in it. */
+export type PastResult = { week: number; result: 'W' | 'L' | 'T' | null; mine: Figure; theirs: Figure; opponent: TeamRef | null }
 export type Stake = { win: Figure; loss: Figure; now: Figure; label: string }
 export type PlayoffHead = {
   heading: string
   sub: string
   round: string | null
   opponent: TeamRef | null
+  /** Yours to beat them this week. */
+  win: Figure
   title: Figure
   /** One line where there is no game of yours to show. */
   where: string | null
@@ -130,9 +141,11 @@ export type WeekSlice = {
   decidedBy: string | null
   /** What a win or a loss does to your playoff odds; null until the season has been played out, and out of season. */
   stakes: Stake | null
-  /** Your next game, when it is not this week's. */
-  next: { week: number; opponent: TeamRef; win: Figure } | null
+  /** Your next games past this week's, three at most. */
+  next: NextGame[]
   last: LastResult | null
+  /** The weeks already played, first to last. */
+  past: PastResult[]
   reveal: RevealCard
   moves: MoveLine[]
   injuries: InjuryLine[]
@@ -158,6 +171,8 @@ export type SlotSide = {
   /** "18/27, 245 yd, 2 TD". */
   line: string | null
 }
+/** A week already played. `starters` are yours, in their slots' order. */
+export type PastWeekSlice = PastResult & { matchup: MatchupRow | null; starters: SlotSide[]; others: MatchupRow[] }
 export type SlotPair = { slot: string; a: SlotSide | null; b: SlotSide | null; edge: Figure }
 export type Decider = { player: PlayerRef; team: TeamRef; swing: Figure; game: string | null }
 export type WeakSpot = { slot: string; player: PlayerRef | null; text: string }
@@ -189,6 +204,47 @@ export type GameSlice = {
   players: { player: PlayerRef; team: TeamRef | null; score: Score; low: Figure; high: Figure; swing: Figure; line: string | null }[]
 }
 
+/** A place on the field, as the team that scored sees it. */
+export type FieldSpot = {
+  /** Yards from the scoring team's own goal line, 0 to 100; past 100 is the end zone it scored in. */
+  x: number
+  /** Across the field from that team's left, 0 to 1. */
+  y: number
+}
+export type ScoringPlay = {
+  /** ESPN's id for the play, and a count after it where one play is here more than once: your passer, their catcher. */
+  key: string
+  side: 'mine' | 'theirs'
+  /** A touchdown, a field goal, a gain of 20 yards or more, a ball a defense took away, or a safety. */
+  kind: 'td' | 'fg' | 'big' | 'takeaway' | 'safety'
+  /** That side's starters in it, most points first. */
+  who: { player: PlayerRef; points: Figure }[]
+  /** What it was worth to that side. */
+  points: Figure
+  /** "40-yd TD catch". */
+  what: string
+  /** The scorer's team, and the score after the play with his team first. */
+  game: { key: string; team: string; score: string }
+  /** "Q2 11:27". */
+  clock: string
+  at: number | null
+  /** Where the ball was snapped, or kicked from, and where the play ended: a touchdown ends past 100. */
+  from: FieldSpot
+  to: FieldSpot
+}
+/** `points` is what its plays here add up to; `scores` are touchdowns, field goals and safeties, and `big` the rest. */
+export type PlaysSide = { team: TeamRef; points: Figure; scores: number; big: number }
+export type PlaysSlice = {
+  week: number
+  /** Null when you have no matchup this week. */
+  mine: PlaysSide | null
+  theirs: PlaysSide | null
+  /** Newest first. */
+  plays: ScoringPlay[]
+  /** Games with starters that have begun, and whose plays aren't read yet or couldn't be. */
+  waiting: number
+}
+
 // ---------- Team ----------
 
 export type LineupRow = {
@@ -206,6 +262,8 @@ export type LineupRow = {
   slotRank: number | null
   slotPts: Figure
   slotAvg: Figure
+  /** Who else could start here, best first, to weigh against him. Empty once his game has started. */
+  against: PlayerRef[]
 }
 export type BenchRow = { player: PlayerRef; score: Score; proj: Projection; game: string | null }
 export type LineupSlice = {
@@ -225,8 +283,6 @@ export type LineupSlice = {
   leagueAvg: Figure
   drag: Figure
   hole: string | null
-  /** One game to play for: a floor or a ceiling, by your odds. */
-  elimination: { opponent: TeamRef; win: Figure; lean: 'floor' | 'ceiling' | null } | null
 }
 
 export type StartSitPlayer = {
@@ -271,7 +327,7 @@ export type StartSitSlice = {
   scenarios: { toward: string; text: string }[]
 }
 
-export type Bid = { bid: Figure; low: number; high: number; tier: 'priority' | 'solid' | 'depth' | 'stream'; note: string; reasons: ReasonLine[] }
+export type Bid = { bid: Figure; low: number; high: number; tier: 'priority' | 'solid' | 'depth' | 'stream'; note: string | null; reasons: ReasonLine[] }
 export type WaiverMove = {
   key: string
   kind: 'add' | 'stream' | 'stash' | 'handcuff'
@@ -311,6 +367,8 @@ export type WaiverSlice = {
   adds: Figure
   rivals: number
   reasons: ReasonLine[]
+  /** What to do about him, when he is one of the moves in WaiversSlice. */
+  move: WaiverMove | null
 }
 
 export type NewsLine = { headline: string; text: string; source: string; at: number }
@@ -397,12 +455,13 @@ export type DealSideRow = {
   odds: OddsRead | null
   reasons: ReasonLine[]
 }
-export type LeverageRow = { mine: Figure; mineTitle: Figure; theirs: Figure }
+export type LeverageRow = { mine: Figure; mineTitle: Figure; theirs: Figure; theirsTitle: Figure }
 export type DealSlice = {
   deal: DealArg
   key: string
-  /** "You ⇄ Team X · 2 for 1 · +3.1/wk", for the accessory. */
+  /** "2 for 1 with Team X, +3.1 pts/wk", for the accessory, and the same in the pieces a screen sets apart. */
   summary: string
+  summaryParts: string[]
   active: boolean
   valid: boolean
   /** Nothing to price against: no weeks left. */
@@ -430,6 +489,9 @@ export type CompareSlice = {
     letter: string
     deal: DealArg
     partners: TeamRef[]
+    /** Who you send and who you get. */
+    sends: PlayerRef[]
+    gets: PlayerRef[]
     /** Out of date: a player has moved, or the money is gone. */
     out: boolean
     lineup: Figure
@@ -444,6 +506,31 @@ export type CompareSlice = {
     /** Which rows this one leads. */
     best: ('lineup' | 'yours' | 'weeks' | 'playoffs' | 'ask' | 'consensus' | 'odds')[]
   }[]
+}
+
+/** The deal in a shared link; null with why when it can't be opened, and a note with who was left out of it. */
+export type OpenTradeSlice = { deal: DealArg | null; note: string | null }
+
+/** A trade as whoever it is sent to sees it (src/engine/tradeShare): only what the deal does for them, or for everyone. */
+export type ShareTradeSlice = {
+  /** Whom it is pitched to; null for the whole league. */
+  to: TeamRef | null
+  /** Whom it could be. */
+  partners: TeamRef[]
+  /** "Trade idea for Team X from Team Y", and the trade in a line. */
+  title: string
+  text: string
+  league: string
+  week: number
+  /** The sender's team, when they sign it. */
+  from: string | null
+  note: string | null
+  sides: { head: string; avatar: string | null; focus: boolean; faab: number; players: { player: PlayerRef; perWeek: Figure; tag: string | null; from: string | null }[] }[]
+  stats: { label: string; value: string; unit: string | null; sub: string | null; tone: Tone }[]
+  /** Their lineup's change, week by week. */
+  weeks: { week: number; delta: Figure }[]
+  /** Opens the whole trade on the web; null when it won't go in a link. */
+  link: string | null
 }
 
 // ---------- League ----------
@@ -515,7 +602,7 @@ export type RaceSlice = {
   /** The other bracket, by name, and its odds of finishing last or winning it. */
   bowl: { name: string; rows: { team: TeamRef; p: Figure }[] } | null
 }
-export type WhatIfGame = { key: string; week: number; a: TeamRef; b: TeamRef; pA: Figure; pick: string | null; mine: boolean; /** How far it moves your odds; null until worked out. */ swing: Figure | null }
+export type WhatIfGame = { key: string; week: number; a: TeamRef; b: TeamRef; pA: Figure; pB: Figure; pick: string | null; mine: boolean; /** How far it moves your odds, and your odds if each side wins; null until worked out. */ swing: Figure | null; ifA: Figure | null; ifB: Figure | null }
 export type WhatIfSlice = {
   luck: 'calm' | 'normal' | 'chaos'
   picks: { key: string; winner: string }[]
@@ -564,6 +651,8 @@ export type RevealTeam = {
   /** Playoff odds before and after the week; null until their job has run. */
   oddsBefore: Figure | null
   oddsAfter: Figure | null
+  /** What the ranking weighed: each part in use, in standard deviations from the league's average. */
+  parts: PowerLine['parts']
 }
 export type RevealSlice = {
   /** Null, with a note of why, when the week asked for can't be shown. */
@@ -571,6 +660,9 @@ export type RevealSlice = {
   note: string | null
   hold: Hold | null
   seen: boolean
+  league: string
+  /** Where the week opens on the web. */
+  link: string | null
   /** The new ranking, first place first. */
   teams: RevealTeam[]
   /** The ranking before it, as team ids. */
@@ -582,7 +674,7 @@ export type RevealSlice = {
   leagueAvg: Figure
 }
 
-export type Fact = { key: string; label: string; value: Figure; unit: 'pts' | 'wins' | 'rank'; detail: string; good: boolean; players: string[] }
+export type Fact = { key: string; label: string; value: Figure; unit: 'pts/wk' | 'wins' | 'rank'; detail: string; good: boolean; players: string[] }
 export type TeamSlice = {
   team: TeamRef
   record: string
@@ -605,11 +697,11 @@ export type TeamSlice = {
   moves: number
   trades: number
   dormant: boolean
-  next: { week: number; opponent: TeamRef; win: Figure } | null
+  next: NextGame | null
   summary: string | null
   strengths: Fact[]
   weaknesses: Fact[]
-  roster: { player: PlayerRef; slot: string; starting: boolean; week: Figure; perWeek: Figure; value: Figure; posRank: string | null; named: boolean }[]
+  roster: { player: PlayerRef; slot: string; starting: boolean; /** This week: a projection until his game is on. */ score: Score; perWeek: Figure; value: Figure; posRank: string | null; named: boolean }[]
   weeks: { week: number; result: 'W' | 'L' | 'T' | null; pts: Figure; expected: Figure; opponent: TeamRef | null; oppPts: Figure }[]
   ahead: { week: number; opponent: TeamRef | null; expected: Figure; win: Figure }[]
 }
@@ -640,7 +732,8 @@ export type PlayerSlice = {
   game: string | null
   day: string | null
   clock: string | null
-  line: { label: string; text: string }[]
+  /** His box score by part, and what each was worth. The last can be `Other`, without words. */
+  line: { label: string; text: string; pts: Figure }[]
   status: string | null
   play: Figure
   /** One line on him: his first note, or what his numbers say. */
@@ -712,6 +805,22 @@ export type LoadArg = {
   playoffWeight: number | null
 }
 export type LoadedSlice = { leagueId: string; league: string; season: string; week: number; teams: TeamName[]; /** Which roster is yours; null when it can't be told. */ me: string | null; warnings: string[]; /** When it was read: now, or when the oldest of its own copies was. */ at: number; /** Its build came with it from the last visit, so `build` has nothing to work out. */ saved: boolean }
+/** An ESPN league found by its number. `renews`: these are last season's teams, until it renews for this one. */
+/** One season of the thousands, played out from here (src/engine/playoffSim). */
+export type PlayedSeasonSlice = {
+  champion: TeamRef | null
+  mine: { record: string; seed: number; in: boolean } | null
+  stories: { kind: 'title' | 'upset' | 'escape' | 'bubble' | 'thriller' | 'rout' | 'streak' | 'slump' | 'you'; when: string; a: TeamRef; b: TeamRef | null; parts: Part[] }[]
+  standings: { team: TeamRef; seed: number; record: string; in: boolean }[]
+}
+/** What the model does, in order, with its own figures for this league. */
+export type MethodSlice = { steps: { title: string; text: string; figure: string | null }[]; trust: string[] }
+
+/** One side of a title game: `team` is the same manager's this season, null when they have left. */
+export type Finalist = { name: string; avatar: string | null; seed: number | null; points: Figure; team: TeamRef | null }
+/** Every champion there is a record of, newest first. `won` is how many of them are this manager's. */
+export type ChampionsSlice = { titles: { season: string; champion: Finalist; runnerUp: Finalist | null; won: number }[]; seeds: { seed: number; won: number; lost: number }[] }
+export type EspnFound = { id: string; league: string; season: string; renews: string | null; teams: (TeamName & { logo: string | null })[] }
 export type TeamName = { id: string; name: string; owner: string }
 /** After a refresh: nothing moved, some figures did (ask again), or the model has to be built again (`build`). */
 export type RefreshSlice = { change: 'none' | 'figures' | 'model'; /** When the oldest of the league's own that couldn't be read this time was last read; null when all of it was. */ unread: number | null }

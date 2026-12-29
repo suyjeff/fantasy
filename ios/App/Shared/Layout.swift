@@ -21,27 +21,39 @@ struct Beside<Content: View>: View {
     }
 }
 
-/// Rows with hairlines between them.
+/// A list's rows. Each has its own room, so nothing goes between them but where each is a thing of its own to read, `divided`.
 struct Lines<Item, Line: View>: View {
     let items: [Item]
+    let divided: Bool
     @ViewBuilder let line: (Item) -> Line
 
-    init(_ items: [Item], @ViewBuilder line: @escaping (Item) -> Line) {
+    init(_ items: [Item], divided: Bool = false, @ViewBuilder line: @escaping (Item) -> Line) {
         self.items = items
+        self.divided = divided
         self.line = line
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                if index > 0 { Divider() }
-                line(item).padding(.vertical, 6)
+                if divided, index > 0 { SoftLine() }
+                line(item)
             }
         }
+        // A row has its own room under it, which at the end of a card would come on top of the card's.
+        .padding(.bottom, -8)
     }
 }
 
 extension View {
-    /// A second line: 13pt, in the detail ink.
-    func detailed() -> some View { textRole(.rowDetail).foregroundStyle(Color.ink(.detail)) }
+    /// A second line: 14pt, in the detail ink.
+    func detailed() -> some View { textRole(.detail).foregroundStyle(Ink.detail) }
+
+    /// Something that is a card by itself, at the page's margins.
+    func onPage() -> some View { padding(.horizontal, Card.margin).padding(.bottom, Card.gap) }
+
+    /// Reads as one thing, said this way.
+    func said(_ words: String) -> some View {
+        accessibilityElement(children: .ignore).accessibilityLabel(words).accessibilityAddTraits(.isStaticText)
+    }
 }

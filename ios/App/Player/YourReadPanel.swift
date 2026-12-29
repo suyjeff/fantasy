@@ -4,8 +4,8 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Your read on a player: seven stops off his projection, for this week or the rest of the season. The model's figure stays
-/// where it is, and yours stands beside it, marked.
+/// Your own projection for a player: seven stops off the app's, for this week or the rest of the season. The app's figure
+/// stays where it is, and yours stands beside it.
 struct YourReadPanel: View {
     let slice: PlayerSlice
     let yours: PlayerSlice.YourRead
@@ -26,32 +26,25 @@ struct YourReadPanel: View {
     }
 
     var body: some View {
-        Panel("Your Read") {
-            Beside(alignment: .top, spacing: 24) {
-                if let model = PlayerWords.model(slice) { Figure("Model, week \(yours.week)", model, size: .large).accessibilityIdentifier("model") }
-                if let mine = PlayerWords.yours(slice) { Figure("Yours", mine, detail: label, size: .large, tone: .accent).accessibilityIdentifier("yours") }
-                // On his bye there is no figure to move.
-                else if !isNone { Figure("Yours", label, size: .large, tone: .accent) }
-            }
-            // The slider's own end labels are drawn and never read out.
-            HStack(spacing: 10) {
-                Text(ends.first).detailed().accessibilityLabel("From \(Spoken.figure(ends.first))")
-                Slider(value: picked, in: 0...Double(max(1, yours.stops.count - 1)), step: 1) { Text("Your read") }
-                    .frame(minHeight: 44)
-                    .accessibilityValue(isNone ? "Same as the model" : Spoken.figure(label))
-                    .accessibilityIdentifier("your-read")
-                Text(ends.last).detailed().accessibilityLabel("To \(Spoken.figure(ends.last))")
-            }
+        Panel("Your Projection") {
             if !isNone {
-                Picker("How long", selection: lasting) {
-                    Text("Week \(yours.week) only").tag(ReadScope.week)
-                    Text("Rest of season").tag(ReadScope.season)
-                }
-                .pickerStyle(.segmented)
+                OptionMenu("How long", selection: lasting, options: [.init(.week, "Week \(yours.week) only"), .init(.season, "Rest of season")], look: .words)
             }
-            if let trouble { Text(trouble).textRole(.rowDetail).toned(.neg) }
+        } content: {
+            VStack(alignment: .leading, spacing: 8) {
+                if !cells.isEmpty { StatCells(cells) }
+                // The slider's own end labels are drawn and never read out.
+                HStack(spacing: 10) {
+                    end(ends.first).accessibilityLabel("From \(Spoken.figure(ends.first))")
+                    ValueSlider("Your projection", value: picked, in: 0...Double(max(1, yours.stops.count - 1)), step: 1, said: isNone ? "Same as projected" : Spoken.figure(label))
+                        .accessibilityIdentifier("your-read")
+                    end(ends.last).accessibilityLabel("To \(Spoken.figure(ends.last))")
+                }
+                if let trouble { Text(trouble).textRole(.detail).toned(.neg).fixedSize(horizontal: false, vertical: true) }
+            }
+            .padding(.top, 4)
         }
-        .sensoryFeedback(.tick, trigger: stop)
+        .feels(.tick, stop)
         .onChange(of: yours) {
             if let said, said.pct != yours.pct || (said.pct != 0 && said.scope != yours.scope) { return }
             settle()
@@ -59,6 +52,20 @@ struct YourReadPanel: View {
         // Here and not where it failed: that knows only the slice from when it began.
         .onChange(of: saving) { if saving == 0, trouble != nil { settle() } }
     }
+
+    private var cells: [StatItem] {
+        var out: [StatItem] = []
+        if let model = PlayerWords.model(slice) { out.append(StatItem("Week \(yours.week)", model, said: "Projected \(Spoken.figure(model)) in week \(yours.week)", id: "model")) }
+        if let sleeper = PlayerWords.sleeper(slice) { out.append(StatItem("Sleeper’s projection", sleeper)) }
+        // On his bye there is no figure to move, only how far.
+        if let mine = PlayerWords.yours(slice) {
+            out.append(StatItem("Yours, \(label)", mine, tone: .accent, said: "Yours \(Spoken.figure(mine)), \(Spoken.figure(label))", id: "yours"))
+        } else if !isNone {
+            out.append(StatItem("Yours", label, tone: .accent))
+        }
+        return out
+    }
+    private func end(_ text: String) -> some View { Text(text).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).fixedSize() }
 
     private var label: String { yours.stops.indices.contains(stop) ? yours.stops[stop].label : "" }
     private var ends: (first: String, last: String) { (yours.stops.first?.label ?? "", yours.stops.last?.label ?? "") }
@@ -88,7 +95,10 @@ struct YourReadPanel: View {
         saving += 1
         trouble = nil
         Task {
-            do { try await league.setRead(read) } catch { trouble = "Your read wasn't saved." }
+            do { try await league.setRead(read) } catch {
+                trouble = "Couldn’t save your projection. Try again."
+                Feel.error.play()
+            }
             saving -= 1
         }
     }

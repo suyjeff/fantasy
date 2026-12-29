@@ -3,6 +3,7 @@
 // this is the other half, read only once a game of the week has kicked off.
 
 import type { Broadcast } from '@/data/nfl'
+import { scoreStatLine } from '@/data/scoring'
 import type { WeekActuals } from '@/data/sleeper'
 import type { PlayerMap, StatLine } from '@/data/types'
 import { longPastByCalendar, readFeed } from './gameTime'
@@ -67,6 +68,34 @@ export const boxParts = (s: StatLine | null | undefined, pos: string): { label: 
   const out = [...order, idp].filter((x): x is { label: string; text: string } => !!x)
   if (s.fum_lost) out.push({ label: 'Fumbles', text: `${n(s.fum_lost)} lost` })
   return out
+}
+
+/** Which part of a box score a scored stat belongs to, by its name in Sleeper's settings. Null for what no part says. */
+const partOf = (key: string, pos: string): string | null => {
+  if (pos === 'DEF') return /^(pts|yds)_allow/.test(key) ? 'Allowed' : 'Defense'
+  if (pos === 'K') return key.startsWith('fg') ? 'Field goals' : key.startsWith('xp') ? 'Extra points' : null
+  if (/^(bonus_)?pass_/.test(key)) return 'Passing'
+  if (/^(bonus_)?rush_/.test(key)) return 'Rushing'
+  if (/^(bonus_)?rec(_|$)/.test(key)) return 'Receiving'
+  if (key.startsWith('idp_')) return 'Defense'
+  return key === 'fum' || key === 'fum_lost' ? 'Fumbles' : null
+}
+
+/**
+ * A box score with what each part of it was worth in the league's scoring. What he scored that no part says, a kick returned or a
+ * fumble run in, is a part of its own without words, so they add up to his line's points.
+ */
+export const boxPoints = (s: StatLine | null | undefined, pos: string, scoring: Record<string, number>): { label: string; text: string; pts: number }[] => {
+  const parts = boxParts(s, pos)
+  const named = new Set(parts.map((p) => p.label))
+  const rules: Record<string, Record<string, number>> = {}
+  for (const [key, weight] of Object.entries(scoring)) {
+    const label = partOf(key, pos)
+    ;(rules[label && named.has(label) ? label : 'Other'] ??= {})[key] = weight
+  }
+  const out = parts.map((p) => ({ ...p, pts: scoreStatLine(s, rules[p.label] ?? {}) }))
+  const other = scoreStatLine(s, rules.Other ?? {})
+  return other ? [...out, { label: 'Other', text: '', pts: other }] : out
 }
 
 /** The same box score on one line, for a table row: "18/27, 245 yd, 2 TD · 4 car, 22 yd". */

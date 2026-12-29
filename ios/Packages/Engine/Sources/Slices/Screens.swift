@@ -1,8 +1,8 @@
 /// The engine's screens, by its own names for them (src/native/index.ts, `SCREENS`).
 public enum ScreenName: String, Codable, Sendable, CaseIterable {
-  case week, matchup, game, widget, lineup, startSit, waivers, freeAgents, streamers, waiver
-  case roster, tradeIdeas, targets, deal, editDeal, dealRoster, compare, power, standings, race
-  case whatIf, paths, bracket, roundRecap, reveal, team, players, search, player, settings
+  case week, pastWeek, matchup, game, plays, widget, lineup, startSit, waivers, freeAgents, streamers, waiver
+  case roster, tradeIdeas, targets, deal, editDeal, dealRoster, compare, openTrade, shareTrade, power, standings, race
+  case whatIf, playSeason, paths, bracket, roundRecap, reveal, team, players, search, player, settings, method
 }
 
 /// A screen: what it is asked with, and what it answers. A slice is optional where there can be nothing to show: no team of
@@ -12,8 +12,10 @@ public struct Screen<Arg: Codable & Equatable & Sendable, Slice: Codable & Equat
 }
 
 extension Screen<NoArg, WeekSlice> { public static var week: Self { Self(name: .week) } }
+extension Screen<PastWeekArg, PastWeekSlice?> { public static var pastWeek: Self { Self(name: .pastWeek) } }
 extension Screen<MatchupArg, MatchupSlice?> { public static var matchup: Self { Self(name: .matchup) } }
 extension Screen<GameArg, GameSlice?> { public static var game: Self { Self(name: .game) } }
+extension Screen<NoArg, PlaysSlice> { public static var plays: Self { Self(name: .plays) } }
 extension Screen<NoArg, WidgetSlice> { public static var widget: Self { Self(name: .widget) } }
 extension Screen<NoArg, LineupSlice?> { public static var lineup: Self { Self(name: .lineup) } }
 extension Screen<StartSitArg, StartSitSlice> { public static var startSit: Self { Self(name: .startSit) } }
@@ -28,10 +30,14 @@ extension Screen<PriceArg, DealSlice> { public static var deal: Self { Self(name
 extension Screen<EditDealArg, DealSlice> { public static var editDeal: Self { Self(name: .editDeal) } }
 extension Screen<DealRosterArg, DealRosterSlice> { public static var dealRoster: Self { Self(name: .dealRoster) } }
 extension Screen<DealsArg, CompareSlice> { public static var compare: Self { Self(name: .compare) } }
+extension Screen<OpenTradeArg, OpenTradeSlice> { public static var openTrade: Self { Self(name: .openTrade) } }
+extension Screen<ShareTradeArg, ShareTradeSlice?> { public static var shareTrade: Self { Self(name: .shareTrade) } }
 extension Screen<NoArg, PowerSlice> { public static var power: Self { Self(name: .power) } }
 extension Screen<NoArg, StandingsSlice> { public static var standings: Self { Self(name: .standings) } }
 extension Screen<NoArg, RaceSlice> { public static var race: Self { Self(name: .race) } }
 extension Screen<WhatIfArg, WhatIfSlice?> { public static var whatIf: Self { Self(name: .whatIf) } }
+extension Screen<PlaySeasonArg, PlayedSeasonSlice?> { public static var playSeason: Self { Self(name: .playSeason) } }
+extension Screen<NoArg, MethodSlice> { public static var method: Self { Self(name: .method) } }
 extension Screen<PathsArg, PathsSlice?> { public static var paths: Self { Self(name: .paths) } }
 extension Screen<NoArg, BracketSlice> { public static var bracket: Self { Self(name: .bracket) } }
 extension Screen<RoundRecapArg, RoundRecapSlice?> { public static var roundRecap: Self { Self(name: .roundRecap) } }

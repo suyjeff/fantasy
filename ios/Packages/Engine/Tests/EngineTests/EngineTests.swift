@@ -20,7 +20,7 @@ import Testing
     let progress = Log<String>()
     let engine = Recordings.engine("superflex9", kept: kept)
     let league = try await engine.load(Recordings.arg("superflex9")) { progress.add($0) }
-    #expect(!progress.items.isEmpty)
+    #expect(progress.items.first == "you" && progress.items.last == "history")
     #expect(league.week == 9 && league.teams.count == 12 && league.me != nil)
     try await engine.build()
 
@@ -174,6 +174,7 @@ import Testing
       "none": { _ in .numbers([]) },
       "say": { a in .text(a.text(0) + "!") },
       "fail": { _ in throw ScriptError("no") },
+      "hash": { a in .number(Double(a.units(0, Machine.fnv1a))) },
       "whole": { a in .number(Double(try a.int(0))) },
     ])
     let make = try #require(try script.evaluate("(n) => ({ run: (code) => String(new Function('n', code)(n)) })", name: "test.js"))
@@ -183,6 +184,8 @@ import Testing
     #expect(try run("return n.sum(new Int32Array(new Int32Array([9, 1, 2, 3, 9]).buffer, 4, 3), new Float64Array([1.5, 2.5]))") == "6,4")
     #expect(try run("const a = n.sum(new Int32Array(0), new Float64Array(0)); return a instanceof Int32Array && a.length + n.none().length") == "2")
     #expect(try run("return n.say('naïve 🏈 \\u2028')") == "naïve 🏈 \u{2028}!")
+    // As src/data/__tests__/host.test.ts has them.
+    #expect(try run("return [n.hash(''), n.hash('foobar'), n.hash('naïve 🏈')].join()") == "2166136261,3214735720,527596192")
     #expect(try run("try { n.fail() } catch (e) { return e instanceof Error && e.message }") == "no")
     #expect(try run("try { n.sum([1], [2]) } catch (e) { return e.message }") == "argument 0 isn't the typed array it should be")
     #expect(throws: ScriptError.self) { try run("return n.whole(NaN)") }

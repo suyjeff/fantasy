@@ -6,8 +6,9 @@ import { whoIsIn } from '@/engine/bracketView'
 import { lockKey, type SimTeam } from '@/engine/forecast'
 import { slotName } from '@/engine/lineup'
 import { gameWinProb } from '@/engine/playoffPaths'
-import { raceLeads, raceOrder, setupKey, topGames, topSeed, type Chaos } from '@/engine/playoffPicks'
+import { CHAOS, raceLeads, raceOrder, setupKey, topGames, topSeed, type Chaos } from '@/engine/playoffPicks'
 import { bowlRace, gameFacts, oddsCols, oddsRows, recapRound, titleRows } from '@/engine/playoffRoad'
+import { seasonStories, simInputFor, simulateOnce, type Part } from '@/engine/playoffSim'
 import { DEFAULT_POWER_WEIGHTS } from '@/engine/power'
 import { COMPONENTS, eloRank, forecastRank, standingsOrder } from '@/engine/powerTable'
 import { revealSeenKey, type RecapGame } from '@/engine/recap'
@@ -15,13 +16,14 @@ import { recapSource, revealAsked, revealRead } from '@/engine/reveal'
 import { benchIds, rosterRows } from '@/engine/roster'
 import { bankOdds } from '@/engine/seasonBank'
 import { nextGameOf } from '@/engine/sheets'
-import { fmt, recordText } from '@/shared/lib/format'
+import { fmt, ordinal, recordText } from '@/shared/lib/format'
 import { readStored } from '@/shared/lib/storage'
+import { appUrl } from '../../../workers/grades/src/links'
 import { chance, count, dollars, fig, hold, holdFor, maybeTeam, NONE, playerRef, reasonParts, rosterId, said, share, signed, simChance, teamRef } from '../refs'
-import { aheadWeek, holdOf, once, playoffsOf, type Session } from '../session'
-import type { BracketDraw, BracketGame, BracketSide, BracketSlice, Figure, PathsSlice, PowerSlice, RaceLine, RaceSlice, RevealSlice, RevealTeam, RoundRecapSlice, StandingsSlice, TeamSlice, WhatIfSlice } from '../types'
-import { fact, posRankOf, scoutOf } from './team'
-import { placesOf, playoffHead } from './week'
+import { aheadWeek, holdOf, once, playoffsOf, weekOf, type Session } from '../session'
+import type { BracketDraw, BracketGame, BracketSide, BracketSlice, Figure, MethodSlice, PathsSlice, PlayedSeasonSlice, PowerSlice, RaceLine, RaceSlice, RevealSlice, RevealTeam, RoundRecapSlice, StandingsSlice, TeamSlice, WhatIfSlice } from '../types'
+import { fact, perWeek, posRankOf, scoutOf } from './team'
+import { liveChance, placesOf, playoffHead, score, scoreNow } from './week'
 
 const record = (s: Session, id: number) => (s.analysis.seasonById[id] ? recordText(s.analysis.seasonById[id]) : '0-0')
 
@@ -29,7 +31,11 @@ const record = (s: Session, id: number) => (s.analysis.seasonById[id] ? recordTe
 const oddsOf = (s: Session, id: number): { playoffs: Figure; title: Figure; status: string | null } => {
   const po = playoffsOf(s)
   const sim = s.models.forecast?.sim[id]
-  if (!po.set) return { playoffs: simChance(sim, 'playoffs'), title: simChance(sim, 'title'), status: null }
+  if (!po.set) {
+    // Who is in or out comes with the odds, so it is held with them until the reveal.
+    const clinch = holdOf(s) ? null : sim?.clinch
+    return { playoffs: simChance(sim, 'playoffs'), title: simChance(sim, 'title'), status: clinch === 'in' ? 'Clinched' : clinch === 'out' ? 'Eliminated' : null }
+  }
   const at = po.status(id)
   const title = po.title(id)
   const made = at?.kind === 'bowl' ? 'out' : 'in'
@@ -176,7 +182,7 @@ export const whatIf = (s: Session, a: WhatIfArg): WhatIfSlice | null => {
   const key = setupKey(locks, a.luck)
   const plain = s.worked.levers.get(setupKey({}, 'normal'))?.list ?? null
   const levers = s.worked.levers.get(key)?.list ?? plain
-  const swing = new Map((levers ?? []).map((l) => [l.key, l.swing]))
+  const lever = new Map((levers ?? []).map((l) => [l.key, l]))
   const rows = (sim: Record<number, SimTeam>) => raceOrder(teamIds(s), sim).map((id) => raceLine(s, id, sim))
   const untouched = !Object.keys(locks).length && a.luck === 'normal'
   const run = s.worked.runs.get(key)
@@ -185,9 +191,10 @@ export const whatIf = (s: Session, a: WhatIfArg): WhatIfSlice | null => {
     picks: picksOf(locks),
     games: schedule.map((g) => {
       const k = lockKey(g)
-      const p = gameWinProb(f, g)
-      const v = swing.get(k)
-      return { key: k, week: g.week, a: teamRef(s, g.a), b: teamRef(s, g.b), pA: chance(p), pick: locks[k] == null ? null : String(locks[k]), mine: g.a === s.me || g.b === s.me, swing: v == null ? null : share(v) }
+      const p = liveChance(s, g.week, g.a, g.b) ?? gameWinProb(f, g)
+      const l = lever.get(k)
+      const [ifA, ifB] = l ? (l.a === g.a ? [l.ifA, l.ifB] : [l.ifB, l.ifA]) : [null, null]
+      return { key: k, week: g.week, a: teamRef(s, g.a), b: teamRef(s, g.b), pA: chance(p), pB: chance(1 - p), pick: locks[k] == null ? null : String(locks[k]), mine: g.a === s.me || g.b === s.me, swing: l ? share(l.swing) : null, ifA: ifA == null ? null : chance(ifA), ifB: ifB == null ? null : chance(ifB) }
     }),
     top: topGames(plain, schedule).map(lockKey),
     before: rows(f.sim),
@@ -293,6 +300,8 @@ export const roundRecap = (s: Session, a: { round: number | null }): RoundRecapS
 
 // ---------- The reveal ----------
 
+const SHOWN_BESIDE = /^(Week-high |Week-low |\d+\w\w-most points, |Left [\d.]+ on the bench|Bench call cost the game)/
+
 /** The week a reveal asked for gets, or why it can't be shown. */
 export const revealFor = (s: Session, week: number | null) => revealAsked(s.data, revealRead(s.data, Date.now()), week ?? 'latest')
 export const revealSource = recapOf
@@ -303,7 +312,7 @@ export const reveal = (s: Session, a: { week: number | null }): RevealSlice => {
   const { pending } = revealRead(data, Date.now())
   const asked = revealFor(s, a.week)
   const held = pending && holdFor(pending)
-  if (asked.week == null) return { week: null, note: asked.note, hold: held, seen: false, teams: [], from: [], oddsState: 'none', games: [], awards: [], stars: [], leagueAvg: NONE }
+  if (asked.week == null) return { week: null, note: asked.note, hold: held, seen: false, league: data.league.name, link: null, teams: [], from: [], oddsState: 'none', games: [], awards: [], stars: [], leagueAvg: NONE }
   const { week } = asked
   const { recap } = recapOf(s, week)
   const odds = s.worked.revealOdds.get(week) ?? null
@@ -333,10 +342,12 @@ export const reveal = (s: Session, a: { week: number | null }): RevealSlice => {
       win: chance(t.winProb),
       accuracy: share(t.accuracy),
       bench: fig(t.bench),
-      reasons: t.reasons.map((r) => reasonParts(s, r)),
+      // The figures beside them have the score, the place and the bench, and `miss` the call that cost it.
+      reasons: t.reasons.map((r) => reasonParts(s, r)).filter((r) => !SHOWN_BESIDE.test(r.parts.map((x) => x.text).join(''))),
       miss: miss && { sat: playerRef(s, miss.sat), started: playerRef(s, miss.started), satPts: fig(miss.satPts), startedPts: fig(miss.startedPts), decisive: !!miss.decisive },
       oddsBefore: o ? simChance(o.before, 'playoffs') : null,
       oddsAfter: o ? simChance(o.after, 'playoffs') : null,
+      parts: COMPONENTS.filter((c) => recap.weights[c.key] > 0).map((c) => ({ key: c.key, label: c.label, value: t.components[c.key], share: recap.weights[c.key] })),
     }
   }
   return {
@@ -344,23 +355,25 @@ export const reveal = (s: Session, a: { week: number | null }): RevealSlice => {
     note: null,
     hold: held,
     seen: readStored(revealSeenKey(data.league.league_id, data.league.season, week)) != null,
+    league: data.league.name,
+    link: appUrl({ leagueId: data.league.league_id, season: String(data.league.season), week }),
     teams: byRank.map(team),
     from: [...recap.teams].sort((x, y) => x.rankBefore - y.rankBefore).map((t) => String(t.rosterId)),
     oddsState: odds ? 'done' : models.forecast ? 'wanted' : 'none',
     games: recap.games.map((g) => ({ a: teamRef(s, g.a), b: teamRef(s, g.b), pa: fig(g.pa), pb: fig(g.pb), winner: g.winner == null ? null : String(g.winner), margin: fig(g.margin), pWinner: chance(g.pWinner) })),
     awards: [
-      ...(w.riser ? [award('riser', 'Biggest climb', said(w.riser.move, `▲${w.riser.move}`), null, w.riser.rosterId, null, `No. ${w.riser.rankBefore} → No. ${w.riser.rankAfter}`)] : []),
-      ...(w.faller ? [award('faller', 'Biggest drop', said(w.faller.move, `▼${-w.faller.move}`), null, w.faller.rosterId, null, `No. ${w.faller.rankBefore} → No. ${w.faller.rankAfter}`)] : []),
+      ...(w.riser ? [award('riser', 'Biggest climb', said(w.riser.move, `▲${w.riser.move}`), null, w.riser.rosterId, null, `${ordinal(w.riser.rankBefore)} to ${ordinal(w.riser.rankAfter)}`)] : []),
+      ...(w.faller ? [award('faller', 'Biggest drop', said(w.faller.move, `▼${-w.faller.move}`), null, w.faller.rosterId, null, `${ordinal(w.faller.rankBefore)} to ${ordinal(w.faller.rankAfter)}`)] : []),
       ...(w.upset ? [award('upset', 'Upset of the week', chance(w.upset.pWinner), 'to win', w.upset.winner, null, `beat ${name(other(w.upset))} by ${fmt(w.upset.margin)}`)] : []),
       ...(w.closest && w.closest !== w.upset ? [award('closest', 'Closest game', fig(w.closest.margin), 'pts', w.closest.winner ?? w.closest.a, null, `over ${name(other(w.closest))}`)] : []),
       ...(w.blowout && w.blowout !== w.closest ? [award('blowout', 'Biggest blowout', fig(w.blowout.margin), 'pts', w.blowout.winner ?? w.blowout.a, null, `over ${name(other(w.blowout))}`)] : []),
       ...(w.high ? [award('high', 'Top score', fig(w.high.pts), 'pts', w.high.rosterId)] : []),
-      ...(w.sharpest ? [award('sharpest', 'Sharpest lineup', share(w.sharpest.accuracy), 'of best', w.sharpest.rosterId)] : []),
+      ...(w.sharpest ? [award('sharpest', 'Most efficient lineup', share(w.sharpest.accuracy), null, w.sharpest.rosterId)] : []),
       ...(w.ceiling ? [award('ceiling', 'Best possible lineup', fig(w.ceiling.pts), 'pts', w.ceiling.rosterId)] : []),
       ...(w.bench ? [award('bench', 'Most left on the bench', fig(w.bench.pts), 'pts', w.bench.rosterId)] : []),
-      ...(w.boom ? [award('boom', 'Biggest boom', signed(w.boom.pts - w.boom.proj), 'pts', null, w.boom.id, `${fmt(w.boom.pts)} on ${fmt(w.boom.proj)} projected`)] : []),
+      ...(w.boom ? [award('boom', 'Most over projection', signed(w.boom.pts - w.boom.proj), 'pts', null, w.boom.id, `${fmt(w.boom.pts)} on ${fmt(w.boom.proj)} projected`)] : []),
       ...(w.low ? [award('low', 'Low score', fig(w.low.pts), 'pts', w.low.rosterId)] : []),
-      ...(w.loosest ? [award('loosest', 'Loosest lineup', share(w.loosest.accuracy), 'of best', w.loosest.rosterId)] : []),
+      ...(w.loosest ? [award('loosest', 'Least efficient lineup', share(w.loosest.accuracy), null, w.loosest.rosterId)] : []),
     ],
     stars: recap.stars.map((x) => ({ pos: x.pos, player: playerRef(s, x.id), pts: fig(x.pts), team: teamRef(s, x.owner), started: x.started })),
     leagueAvg: fig(recap.leagueAvg),
@@ -405,12 +418,12 @@ export const team = (s: Session, a: { id: string }): TeamSlice => {
     moves: behavior?.moves ?? 0,
     trades: behavior?.trades ?? 0,
     dormant: behavior?.dormant ?? false,
-    next: next && { week: next.week, opponent: teamRef(s, next.opp), win: chance(next.p) },
-    summary: scout.summary,
+    next: next && { week: next.week, opponent: teamRef(s, next.opp), win: chance(liveChance(s, next.week, id, next.opp) ?? next.p) },
+    summary: perWeek(scout.summary),
     strengths: scout.strengths.map(fact),
     weaknesses: scout.weaknesses.map(fact),
     roster: rosterRows(t, data.league.roster_positions).flatMap((r) =>
-      r.empty ? [] : [{ player: playerRef(s, r.id), slot: slotName(bench.has(r.id) ? 'BN' : r.slot), starting: r.starter, week: fig(data.projectionsByWeek[week]?.[r.id]), perWeek: fig(analysis.horizon.perWeek[r.id]), value: signed(analysis.market[r.id]), posRank: posRankOf(s, r.id), named: named.has(r.id) }],
+      r.empty ? [] : [{ player: playerRef(s, r.id), slot: slotName(bench.has(r.id) ? 'BN' : r.slot), starting: r.starter, score: week === weekOf(s).week ? scoreNow(s, r.id) : score('proj', data.projectionsByWeek[week]?.[r.id]), perWeek: fig(analysis.horizon.perWeek[r.id]), value: signed(analysis.market[r.id]), posRank: posRankOf(s, r.id), named: named.has(r.id) }],
     ),
     weeks: (x?.weeks ?? []).map((w) => ({ week: w.week, result: w.result, pts: fig(w.points), expected: fig(models.expectedPast[id]?.[w.week]), opponent: maybeTeam(s, w.opponentId), oppPts: fig(w.opponentPoints) })),
     ahead: f
@@ -419,5 +432,48 @@ export const team = (s: Session, a: { id: string }): TeamSlice => {
           return { week: w, opponent: maybeTeam(s, g && (g.a === id ? g.b : g.a)), expected: fig(f.mean(id, w)), win: g ? chance(gameWinProb(f, { week: w, a: id, b: g.a === id ? g.b : g.a })) : NONE }
         })
       : [],
+  }
+}
+
+/** How your season ended: your story without the record and the seed, which the app has beside it. */
+const endOf = (parts: Part[]): Part[] => {
+  const [first, ...rest] = parts
+  if (typeof first !== 'string') return parts
+  if (rest.length) return ['You lost to ', ...rest]
+  if (first.endsWith('won it all.')) return ['You won it all.']
+  const missed = first.split(', and missed ')[1]
+  return missed ? [`You missed ${missed}`] : []
+}
+/** Season `seed`, under the picks; null with no forecast, or once the bracket is set and it is no longer a season to play. */
+export const playSeason = (s: Session, a: WhatIfArg & { seed: number }): PlayedSeasonSlice | null => {
+  const f = s.models.forecast
+  if (!f || playoffsOf(s).set) return null
+  const t = simulateOnce(simInputFor(f, { locks: locksOf(s, a.picks), chaos: CHAOS[a.luck] }), a.seed)
+  const mine = t.standings.find((r) => r.rosterId === s.me)
+  return {
+    champion: maybeTeam(s, t.champion),
+    mine: mine ? { record: recordText(mine), seed: mine.seed, in: mine.seed <= t.nPlayoff } : null,
+    stories: seasonStories(t, s.me, 7).map((x) => (x.kind === 'you' ? { ...x, parts: endOf(x.parts) } : x)).map((x) => ({ kind: x.kind, when: x.when.replace(/^to wk /, 'through week ').replace(/^wk /, 'week '), a: teamRef(s, x.a), b: maybeTeam(s, x.b), parts: reasonParts(s, { tone: 'neutral', parts: x.parts }).parts })),
+    standings: t.standings.map((r) => ({ team: teamRef(s, r.rosterId), seed: r.seed, record: recordText(r), in: r.seed <= t.nPlayoff })),
+  }
+}
+
+export const method = (s: Session): MethodSlice => {
+  const { data, analysis, models } = s
+  const f = models.forecast
+  const games = data.regularWeeks.length * analysis.teams.length
+  const built = [games && `${games} team games this season`, data.history && `${data.history.weeks.length} weeks of last season`].filter(Boolean)
+  return {
+    steps: [
+      { title: 'Projections', text: 'Points for every player in every week ahead, from Sleeper’s projections, expert ranks, prop lines and injuries.', figure: data.horizon.length ? `${data.horizon.length} ${data.horizon.length === 1 ? 'week' : 'weeks'} ahead` : null },
+      { title: 'Player Values', text: 'A player is worth his points over the best free agent, given your league’s size and lineup slots.', figure: `${Object.keys(analysis.market).length.toLocaleString('en-US')} players` },
+      { title: 'Season Simulation', text: 'Plays the rest of the season out, with every team’s good and bad weeks. The odds are how often each thing happens.', figure: f ? `${f.sims.toLocaleString('en-US')} seasons` : null },
+      { title: 'Trade Ideas', text: 'Searches for trades that help both lineups, and reads how likely each manager is to say yes, from their past trades and how active they are.', figure: `${models.behavior.trades.length} ${models.behavior.trades.length === 1 ? 'trade' : 'trades'} read` },
+    ],
+    trust: [
+      ...(f ? [`Teams finish about ${fmt(f.sigma, 0)} points off their projection in a typical week, so upsets are common.`] : []),
+      ...(built.length ? [`Built on ${built.join(', and ')}.`] : []),
+      'Your own projections and trade guesses count only for you, on this iPhone.',
+    ],
   }
 }

@@ -17,9 +17,16 @@ struct LiveAccessory: View {
                 // Beside a shrunken tab bar there is room for the scores alone.
                 if placement != .inline { Crest(team: row.a.team, size: 26) }
                 ScoreText(row.a.score)
-                Spacer(minLength: 4)
-                if !row.a.win.isNone { Text(placement == .inline ? row.a.win.text : "\(row.a.win.text) to win").detailed().lineLimit(1) }
-                Spacer(minLength: 4)
+                Group {
+                    if placement == .inline || row.a.win.isNone {
+                        Spacer(minLength: 4)
+                    } else {
+                        Text(row.a.win.text).textRole(.smallFigure).fixedSize()
+                        OddsBar(row.a.win.n, mine: row.a.team.mine ? .first : row.b.team.mine ? .second : nil, teams: (row.a.team.id.rawValue, row.b.team.id.rawValue))
+                        Text(row.b.win.text).textRole(.smallFigure).fixedSize()
+                    }
+                }
+                .foregroundStyle(Ink.detail)
                 ScoreText(row.b.score)
                 if placement != .inline { Crest(team: row.b.team, size: 26) }
             }
@@ -30,7 +37,7 @@ struct LiveAccessory: View {
         .buttonStyle(.plain)
         // The bar's height is the system's.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .accessibilityLabel(Spoken.sentence(["Your matchup", MatchupHeader.spoken(row.a, over: row.over), MatchupHeader.spoken(row.b, over: row.over)]))
+        .accessibilityLabel(Spoken.sentence(["Your matchup", MatchupHeader.spoken(row)]))
         .accessibilityIdentifier("live-accessory")
     }
 }

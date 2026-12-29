@@ -10,21 +10,25 @@ import { gamesNow, inSeason, pollFrom, takeReplies, type LiveReplies } from '@/e
 import { POLL_MS, READ_GAP, weekOn } from '@/engine/liveWeek'
 import { revealSeenKey } from '@/engine/recap'
 import { teamDisplayName } from '@/engine/analysis'
+import { espnTeamChoices, findEspnLeague, nflSeasons } from '@/data/espn'
+import { readTitles, titlesBySeed, titlesWon, type Finalist, type Title } from '@/data/champions'
 import { setHost } from '@/data/host'
-import type { LoadOptions } from '@/data/loadLeague'
+import { loadLeagueData, readAhead, type LoadOptions, type OnProgress } from '@/data/loadLeague'
 import { scoreboardUrl } from '@/data/nfl'
 import { liveUrls } from '@/data/sleeper'
 import { removeStored, writeStored } from '@/shared/lib/storage'
 import { ideaKey, saveGrades, type GradeRecord } from '@/yours/grades'
 import { saveAdjustments } from '@/yours/reads'
 import { cancel, start, step, type JobArgs } from './jobs'
-import { bracket, paths, power, race, reveal, roundRecap, standings, team, whatIf } from './screens/league'
+import { fig, maybeTeam } from './refs'
+import { bracket, method, paths, playSeason, power, race, reveal, roundRecap, standings, team, whatIf } from './screens/league'
+import { playGames, plays } from './screens/plays'
 import { player, players, search, settings } from './screens/players'
 import { freeAgents, lineup, roster, startSit, streamers, waiver, waivers } from './screens/team'
-import { compare, deal, dealRoster, editDeal, targets, tradeDeal, tradeIdeas } from './screens/trades'
-import { game, matchup, week, widget } from './screens/week'
-import { acceptReader, build, extras, landed, load, pricer, readNews, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
-import type { DealArg, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
+import { compare, deal, dealRoster, editDeal, openTrade, shareTrade, targets, tradeDeal, tradeIdeas } from './screens/trades'
+import { game, matchup, pastWeek, week, widget } from './screens/week'
+import { acceptReader, build, extras, landed, load, pricer, readNews, readPlays, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
+import type { ChampionsSlice, DealArg, EspnFound, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
 
 // ---------- Screens ----------
 
@@ -35,8 +39,10 @@ const NO_DEAL: DealArg = { teams: [], moves: [], faab: [] }
 
 const SCREENS = {
   week: screen(week, {}),
-  matchup: screen(matchup, { a: '', b: '' }),
+  pastWeek: screen(pastWeek, { week: 0 }),
+  matchup: screen(matchup, { a: '', b: '', week: null }),
   game: screen(game, { key: '' }),
+  plays: screen(plays, {}),
   widget: screen(widget, {}),
   lineup: screen(lineup, {}),
   startSit: screen(startSit, { mode: 'players', players: [], sets: [] }),
@@ -51,10 +57,13 @@ const SCREENS = {
   editDeal: screen(editDeal, { deal: NO_DEAL, kind: 'clear', player: null, team: null, to: null, dollars: null }),
   dealRoster: screen(dealRoster, { deal: NO_DEAL, team: '' }),
   compare: screen(compare, { deals: [] }),
+  openTrade: screen(openTrade, { text: '' }),
+  shareTrade: screen(shareTrade, { deal: NO_DEAL, to: null, sign: true, note: '' }),
   power: screen(power, {}),
   standings: screen(standings, {}),
   race: screen(race, {}),
   whatIf: screen(whatIf, { picks: [], luck: 'normal' }),
+  playSeason: screen(playSeason, { seed: 0, picks: [], luck: 'normal' }),
   paths: screen(paths, { team: null }),
   bracket: screen(bracket, {}),
   roundRecap: screen(roundRecap, { round: null }),
@@ -64,6 +73,7 @@ const SCREENS = {
   search: screen(search, { query: '' }),
   player: screen(player, { id: '' }),
   settings: screen(settings, {}),
+  method: screen(method, {}),
 } satisfies Record<string, Screen>
 export type ScreenName = keyof typeof SCREENS
 
@@ -92,7 +102,7 @@ const optionsOf = (a: LoadArg): LoadOptions => {
 }
 
 /** Reads a league, saying what it is on as it goes. The one on screen stays until `build`. */
-const open = async (arg: string, onProgress?: (msg: string) => void) => {
+const open = async (arg: string, onProgress?: OnProgress) => {
   const { data: d, at, saved } = await load(optionsOf(given(arg, NO_LEAGUE)), onProgress)
   const user = new Map(d.users.map((u) => [u.user_id, u]))
   const id = d.me?.user_id
@@ -106,6 +116,29 @@ const open = async (arg: string, onProgress?: (msg: string) => void) => {
     warnings: d.warnings,
     at,
     saved,
+  }
+  return json(out)
+}
+
+/** A public ESPN league by its number, and the teams to pick yours from: this season's, or last season's until it renews. */
+const findEspn = async (id: string) => {
+  const seasons = await nflSeasons()
+  const { league, season, fallback } = await findEspnLeague(id, null, seasons)
+  if (!league.teams.length) throw new Error(`ESPN league ${id} has no teams yet.`)
+  const out: EspnFound = { id: league.id, league: league.name, season, renews: fallback ? seasons.current : null, teams: espnTeamChoices(league).map((t) => ({ ...t, id: String(t.id) })) }
+  return json(out)
+}
+
+/** The league's champions, read season by season; a league with no seasons before it has at most this one's. */
+const champions = async () => {
+  const s = session()
+  const titles: Title[] = []
+  for await (const t of readTitles(s.data.league, (owner) => s.analysis.teams.find((x) => x.userId === owner)?.rosterId ?? null)) titles.push(t)
+  const won = titlesWon(titles)
+  const side = (f: Finalist) => ({ name: f.name, avatar: f.avatar, seed: f.seed, points: fig(f.points), team: maybeTeam(s, f.now) })
+  const out: ChampionsSlice = {
+    titles: titles.map((t) => ({ season: t.season, champion: side(t.champion), runnerUp: t.runnerUp && side(t.runnerUp), won: won.get(t.champion.owner) ?? 1 })),
+    seeds: titlesBySeed(titles).map(([seed, x]) => ({ seed, ...x })),
   }
   return json(out)
 }
@@ -197,13 +230,21 @@ const engine = {
   setHost,
   setKernel,
   load: open,
+  findEspn,
   build,
   /** Reads what is due again: "none", "figures" (ask your screens again) or "model" (build again). */
   refresh: async () => json((await refresh()) satisfies RefreshSlice),
   /** Keeps the league and its build for the next launch; for a quiet moment. */
-  save,
+  save: () => save(),
+  /** The same while the app is in use: what would hold everyone up is left for `save`. Answers "later" when something was. */
+  saveQuick: () => save(true),
   extras,
+  /** Before a league is picked: reads what they all have in common, or all that one needs. The one on screen stays. */
+  readAhead: async (league?: string) => void (await (league ? loadLeagueData(optionsOf(given(league, NO_LEAGUE))) : readAhead())),
   readNews: (ids: string) => readNews(JSON.parse(ids) as string[]),
+  /** Reads the plays of the games your matchup's starters have begun, for `plays`. */
+  readPlays: async () => readPlays(playGames(session())),
+  champions,
   live,
   poll: () => json(poll()),
   setRead,

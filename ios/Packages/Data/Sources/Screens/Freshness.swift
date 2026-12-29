@@ -1,7 +1,7 @@
 import Foundation
 import LeagueModel
 
-/// The line over Week: how old what is on it is, and what is being done about that.
+/// Week’s last line, or its first when something is wrong: how old what is on it is, and what is being done about that.
 public struct Freshness: Equatable, Sendable {
   public var text: String
   /// Something went wrong that can be tried again.
@@ -19,12 +19,12 @@ public struct Freshness: Equatable, Sendable {
       if !calendar.isDate(date, inSameDayAs: now) { style = style.month(.abbreviated).day() }
       return date.formatted(style)
     }
-    let age = "From \(Self.age(at, now))"
+    let age = "Last updated \(Self.age(at, now))"
     if case .failed(let why) = stage {
       (text, retry) = ("\(age). \(why)", true)
     } else if refreshing || stage != .ready {
       // The scores have an age of their own, and come through whatever else is being read.
-      (text, retry) = (current ? "Updating" : "\(age), updating", false)
+      (text, retry) = (current || now.timeIntervalSince(at) < 60 ? "Updating" : "\(age), updating", false)
     } else if let trouble {
       (text, retry) = ("\(age). \(trouble)", true)
     } else if let scored, scored >= at {

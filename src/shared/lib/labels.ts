@@ -20,6 +20,10 @@ const injuryOf = (status: string) => INJURY[status.trim().toLowerCase()]
 /** "Questionable", "Injured reserve": for sheets, chips with room, and tooltips. */
 export const injuryLabel = (status: string) => injuryOf(status)?.full ?? status
 
+const INJURED: Record<string, string> = { ir: 'on injured reserve', pup: 'on the PUP list', cov: 'on the COVID list', dnr: 'not with his team' }
+/** After "he is": "questionable", "on injured reserve", and one that isn't known as it came. */
+export const injuryWords = (status: string) => INJURED[status.trim().toLowerCase()] ?? injuryOf(status)?.full.toLowerCase() ?? status
+
 /** "Q", "OUT", "IR": for tables and name cells. */
 export const injuryShort = (status: string) => injuryOf(status)?.short ?? status.slice(0, 3).toUpperCase()
 

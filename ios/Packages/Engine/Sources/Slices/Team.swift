@@ -13,6 +13,8 @@ public struct LineupRow: Codable, Equatable, Sendable {
   @Nullable public var slotRank: Int?
   public var slotPts: Figure
   public var slotAvg: Figure
+  /// Who else could start here, best first, to weigh against him. Empty once his game has started.
+  public var against: [PlayerRef]
 
   public struct Swap: Codable, Equatable, Sendable {
     public var player: PlayerRef
@@ -44,19 +46,11 @@ public struct LineupSlice: Codable, Equatable, Sendable {
   public var leagueAvg: Figure
   public var drag: Figure
   @Nullable public var hole: String?
-  /// One game to play for: a floor or a ceiling, by your odds.
-  @Nullable public var elimination: Elimination?
 
   public struct Closest: Codable, Equatable, Sendable {
     public var start: PlayerRef
     public var bench: PlayerRef
     public var gap: Figure
-  }
-
-  public struct Elimination: Codable, Equatable, Sendable {
-    public var opponent: TeamRef
-    public var win: Figure
-    @Nullable public var lean: Lean?
   }
 }
 
@@ -133,7 +127,7 @@ public struct Bid: Codable, Equatable, Sendable {
   public var low: Int
   public var high: Int
   public var tier: Tier
-  public var note: String
+  @Nullable public var note: String?
   public var reasons: [ReasonLine]
 
   public enum Tier: String, Codable, Sendable, CaseIterable {
@@ -252,6 +246,8 @@ public struct WaiverSlice: Codable, Equatable, Sendable {
   public var adds: Figure
   public var rivals: Int
   public var reasons: [ReasonLine]
+  /// What to do about him, when he is one of the moves in WaiversSlice.
+  @Nullable public var move: WaiverMove?
 }
 
 public struct NewsLine: Codable, Equatable, Sendable {

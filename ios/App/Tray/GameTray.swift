@@ -22,38 +22,47 @@ private struct GamePage: View {
     let slice: GameSlice
 
     var body: some View {
-        Panel(footnote: source) {
-            Beside(alignment: .top, spacing: 12) {
-                side(slice.game.away, slice.game.awayScore, slice.awayTotal)
-                side(slice.game.home, slice.game.homeScore, slice.homeTotal)
+        let game = slice.game
+        Pair(.full, themes: (.team(game.away), .team(game.home))) { place in
+            if place == .first {
+                side(game.away, game.awayScore, slice.awayTotal, won: WeekWords.winner(game) == game.away)
+            } else {
+                side(game.home, game.homeScore, slice.homeTotal, won: WeekWords.winner(game) == game.home)
             }
-            Text(([WeekWords.when(slice.game)] + (slice.game.state == .final ? [] : slice.networks)).joined(separator: " · ")).detailed()
-            if let swing = WeekWords.swing(slice.game) { LabeledContent("Moves your odds", value: swing).labeledContentStyle(.figure) }
+        }
+        .onPage()
+        let (when, swing) = (WeekWords.when(game), WeekWords.swing(game))
+        if game.state != .final {
+            Panel {
+                FigureRow(slice.networks.isEmpty ? game.state == .live ? "Clock" : "Kickoff" : slice.networks.joined(separator: ", "), when)
+                if let swing { FigureRow("Your win odds", swing) }
+            }
         }
         if !slice.players.isEmpty {
-            Panel("Starters") { Lines(slice.players) { GamePlayer(player: $0, over: slice.game.state == .final) } }
-        }
-    }
-
-    private func side(_ team: String, _ score: Int?, _ expected: Slices.Figure) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(team).textRole(.trayTitle)
-            if let score {
-                ScoreText("\(score)", slice.game.state == .live ? .live : .final, role: .heroScore)
-                if !expected.isNone { Text("Expected \(expected.text)").detailed() }
-            } else {
-                ScoreText(expected.text, .projected, role: .heroScore)
+            Panel("Starters") {
+                if game.state == .final { Text(when) }
+            } content: {
+                Lines(slice.players) { GamePlayer(player: $0, over: game.state == .final) }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var source: String? {
-        switch slice.totalFrom {
-        case .market: "Expected points are from the betting lines."
-        case .projection: "Expected points are from projections."
-        case nil: nil
+    /// Its jersey beside what it has scored or is expected to, which is lighter, and under both its city.
+    @ViewBuilder private func side(_ team: String, _ score: Int?, _ expected: Slices.Figure, won: Bool) -> some View {
+        Outward(spacing: 12) {
+            Jersey(team, size: 58).grows()
+            Text(score.map(String.init) ?? expected.text)
+                .textRole(.hero, quiet: score == nil)
+                .foregroundStyle(score == nil ? Ink.detail : Ink.words)
+                .contentTransition(.numericText())
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .accessibilityLabel(score.map { "\($0) points" } ?? "Projected \(Spoken.figure(expected.text))")
         }
+        Outward {
+            Text(TeamColor.name(team)).textRole(.title).lineLimit(1).minimumScaleFactor(0.8)
+            if won { WonMark() }
+        }
+        .padding(.top, 8)
     }
 }
 
@@ -63,16 +72,21 @@ private struct GamePlayer: View {
 
     var body: some View {
         PlayerLine(
-            player.player, detail: [player.team?.name, player.line].compactMap { $0 }.joined(separator: " · "),
+            player.player, detail: player.line ?? player.player.pos,
             said: [
-                player.team?.name, player.score.spoken, player.line,
-                over ? nil : "from \(Spoken.figure(player.low.text)) to \(Spoken.figure(player.high.text))",
-                swings ? "swings \(Spoken.figure(player.swing.text))" : nil,
+                player.team?.name, player.score.spoken, player.line, over || player.low.isNone ? nil : "from \(Spoken.figure(player.low.text)) to \(Spoken.figure(player.high.text))",
+                swings ? "plus or minus \(Spoken.figure(player.swing.text.replacingOccurrences(of: "±", with: ""))) win odds" : nil,
             ]
         ) {
-            ScoreText(player.score)
-            if !over, !player.low.isNone { Text("\(player.low.text) to \(player.high.text)").textRole(.detailFigure).foregroundStyle(Color.ink(.detail)) }
-            if swings { Text("\(player.swing.text) swing").textRole(.detailFigure) }
+            HStack(spacing: 8) {
+                if let team = player.team { Crest(team: team, size: 24) }
+                ScoreText(player.score)
+            }
+            if swings {
+                Text("\(player.swing.text) win odds").textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1)
+            } else if !over, !player.low.isNone {
+                Text("\(player.low.text)–\(player.high.text)").textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).lineLimit(1)
+            }
         }
     }
 

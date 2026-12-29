@@ -20,6 +20,12 @@ const show = (all: Adjustments) =>
 const pts = lg.data.horizon[0].pts
 const best = (ids: string[]) => [...ids].sort((a, b) => (pts[b] ?? 0) - (pts[a] ?? 0))
 const mine = best(lg.analysis.teamById[me].players)
+/** What a hook says now. It goes away again, or the next `show` sets off work in it that can outlast the test's page. */
+const once = <T,>(hook: () => T): T => {
+  const { result, unmount } = renderHook(hook)
+  unmount()
+  return result.current
+}
 
 beforeAll(() => {
   vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')))
@@ -32,7 +38,7 @@ afterAll(() => {
 
 it('count in Start/Sit, on the player and the call, against the same opponent', () => {
   const [a, b] = mine
-  const read = () => renderHook(() => useStartSitRead('players', [a, b], [])).result.current
+  const read = () => once(() => useStartSitRead('players', [a, b], []))
   show({})
   const base = read()
   show({ [a]: { pct: -0.5, scope: 'week', week: base.week } })
@@ -51,7 +57,7 @@ it("show as a line of their own on a trade, and leave the model's figure alone",
   const other = lg.analysis.teams.find((t) => t.rosterId !== me)!
   const get = best(other.players)[0]
   const deal = dealFromIdea(me, other.rosterId, [mine[0]], [get])
-  const gain = () => renderHook(() => ({ model: useDealReader().read(deal)!.sides.find((s) => s.rosterId === me)!.net.mid, yours: useYourReader()(deal) })).result.current
+  const gain = () => once(() => ({ model: useDealReader().read(deal)!.sides.find((s) => s.rosterId === me)!.net.mid, yours: useYourReader()(deal) }))
   show({})
   const base = gain()
   expect(base.yours).toBeNull()

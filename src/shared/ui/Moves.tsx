@@ -66,6 +66,16 @@ const Sentence = ({ m }: { m: Move }) => {
             <>in the empty spot</>
           )}
           {m.slot && <span className="text-ff-muted"> at {m.slot}</span>}
+          {m.play != null && (
+            <>
+              . <span className="num">{pct(m.play)}</span> to play
+              {m.backup && (
+                <>
+                  ; if not, start <Who id={m.backup} />
+                </>
+              )}
+            </>
+          )}
         </>
       )
     case 'fill':

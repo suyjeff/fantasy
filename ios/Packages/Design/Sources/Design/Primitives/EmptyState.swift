@@ -1,28 +1,42 @@
 import SwiftUI
 
-/// Nothing to show yet: the system's own view over the dot grid.
+/// Nothing to show yet, and what to do about it.
 public struct EmptyState: View {
   private let title: String
-  private let symbol: String
+  private let icon: Icon
   private let detail: String?
+  private let actionTitle: String?
+  private let action: @MainActor () -> Void
 
-  public init(_ title: String, symbol: String, detail: String? = nil) {
+  public init(_ title: String, icon: Icon, detail: String? = nil) {
+    self.init(title, icon: icon, detail: detail, actionTitle: nil) {}
+  }
+
+  public init(_ title: String, icon: Icon, detail: String? = nil, actionTitle: String?, action: @escaping @MainActor () -> Void) {
     self.title = title
-    self.symbol = symbol
+    self.icon = icon
     self.detail = detail
+    self.actionTitle = actionTitle
+    self.action = action
   }
 
   public var body: some View {
     ContentUnavailableView {
-      Label { Text(title).textRole(.trayTitle) } icon: { Image(systemName: symbol) }
+      Label {
+        Text(title).textRole(.title)
+      } icon: {
+        IconImage(icon, size: 32).foregroundStyle(Ink.accent).frame(width: 72, height: 72).background(Ink.accentFill, in: .rect(cornerRadius: 24, style: .continuous))
+      }
     } description: {
-      if let detail { Text(detail).textRole(.rowDetail).foregroundStyle(Color.ink(.detail)) }
+      if let detail { Text(detail).textRole(.body).foregroundStyle(Ink.detail) }
+    } actions: {
+      if let actionTitle { Button(actionTitle, action: action).contentAction(main: true) }
     }
-    .background(DotGrid())
+    .foregroundStyle(Ink.words)
   }
 }
 
-/// The dot grid from the web app and the icon: behind an empty state or the reveal, never behind content that scrolls.
+/// The dot grid from the web app and the icon, behind the reveal.
 public struct DotGrid: View {
   public init() {}
 
@@ -37,24 +51,5 @@ public struct DotGrid: View {
       context.fill(dots, with: .color(.primary.opacity(0.18)))
     }
     .accessibilityHidden(true)
-  }
-}
-
-extension View {
-  /// The one filled button a screen may have, floating above its content.
-  public func prominentAction() -> some View { modifier(Prominent()) }
-
-  /// Every other button in the content: the tint is behind plain words, since tinted words on it fall short of 4.5:1 in dark.
-  public func contentAction() -> some View { buttonStyle(.bordered).foregroundStyle(Color.primary) }
-}
-
-private struct Prominent: ViewModifier {
-  @Environment(\.designAccent) private var accent
-
-  func body(content: Content) -> some View {
-    content
-      .buttonStyle(.glassProminent)
-      .tint(Color.ink(accent.ink))
-      .foregroundStyle(Color.ink(.onAccent))
   }
 }

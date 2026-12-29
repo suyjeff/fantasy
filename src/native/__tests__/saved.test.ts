@@ -12,6 +12,7 @@ import type { LoadedSlice, RefreshSlice, RosterSlice, WeekSlice } from '../types
 import { everyScreen, memoryHost, type League } from './everyScreen'
 import { FIXTURES } from './openLeague'
 import { liveReplies } from './live13'
+import { summaries } from './plays13'
 
 const OUT = join(resolve(__dirname, '../../..'), 'ios/Fixtures')
 const HOUR = 3600_000
@@ -87,6 +88,24 @@ const saved = async (name: string) => {
   return { on, arg, from }
 }
 
+describe('a league read ahead', () => {
+  it('waits for nothing when it is opened, and is the league it was', async () => {
+    const from = RECORDINGS.wk13.read()
+    vi.setSystemTime(from.at)
+    network(from)
+    const app = await launch(files())
+    const arg = { username: from.username, leagueId: from.leagueId }
+    await app.readAhead(JSON.stringify(arg))
+    // What failed is asked for again, by itself.
+    asked.length = 0
+    const league = await open(app, arg)
+    const again = asked.filter((url) => from.reply(url).ok)
+    expect([again, league.leagueId]).toEqual([[], from.leagueId])
+    app.build()
+    expect((JSON.parse(app.ask('week')) as WeekSlice).week).toBe(13)
+  }, 30_000)
+})
+
 describe('a league saved', () => {
   it.each(FIXTURES)('%s says the same on every screen', async (name) => {
     const live = name === 'live13'
@@ -102,11 +121,15 @@ describe('a league saved', () => {
     if (from) network(from)
     if (live) {
       const { session } = await import('../session')
-      const replies = await liveReplies(session().data as LeagueData)
+      const data = session().data as LeagueData
+      const replies = await liveReplies(data)
+      const made = summaries(data, replies)
+      network(from, (url) => made[url])
       vi.setSystemTime(replies.at)
       app.live(JSON.stringify(replies))
     }
     await app.extras()
+    await app.readPlays()
     const now: League = { me: league.me ?? '', teams: league.teams.map((t) => t.id), week: league.week }
     for (const [screen, cases] of Object.entries(everyScreen(app, now))) {
       // The one thing the fixture says of the weeks it has no moves for, which are here empty.

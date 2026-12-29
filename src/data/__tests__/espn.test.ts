@@ -325,7 +325,7 @@ describe('ESPN league conversion', () => {
   })
 
   it('reports players it could not match, those named by id alone included', () => {
-    expect(out.warnings.some((w) => /2 ESPN player\(s\).*Nobody Known, ESPN player 4888888/.test(w))).toBe(true)
+    expect(out.warnings.some((w) => /2 ESPN players.*Nobody Known, ESPN player 4888888/.test(w))).toBe(true)
     expect(out.warnings.some((w) => w.includes('HC×1'))).toBe(true)
   })
 

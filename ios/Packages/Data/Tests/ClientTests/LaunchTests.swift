@@ -44,7 +44,7 @@ import Testing
       let bytes = replies.reduce(0, +)
       print("first launch: \(asked.count) requests, \(bytes) bytes compressed")
       #expect(bytes < 2_500_000)
-      #expect(wire.state.withLock { $0.most } <= 6)
+      #expect(wire.state.withLock { $0.most } <= 2 * Client.most)
 
       wire.set { $0.asked = [] }
       let second = try await Self.launch(wire, in: folder, later: 3600)

@@ -10,6 +10,7 @@ import Testing
     #expect(Launch(["app", "-user", "-league", "12"]).league == nil)
     #expect(Launch(["app", "-timings", "-fixture", "wk5", "-state", "saved"]).fixture == "wk5")
     #expect(Launch(["app", "-timings"]).timings)
+    #expect(Launch(["app", "-fixture", "wk5", "-draft"]).draft && !Launch(["app"]).draft)
   }
   @Test("The league picked is there next time, and gone when it's let go") func remembered() throws {
     let name = "remembered-\(UUID().uuidString)"
@@ -18,6 +19,9 @@ import Testing
     #expect(kept.league == nil)
     kept.league = LoadArg(username: "someone", leagueId: "12")
     #expect(kept.league == LoadArg(username: "someone", leagueId: "12"))
+    let espn = LoadArg(provider: .espn, leagueId: "34", teamId: "5", season: "2025", horizon: .nextSix, playoffWeight: 1.5)
+    kept.league = espn
+    #expect(kept.league == espn)
     kept.league = nil
     #expect(kept.league == nil)
   }

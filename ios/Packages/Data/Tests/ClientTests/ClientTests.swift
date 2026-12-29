@@ -8,7 +8,7 @@ import Testing
   static let state = URL(string: "https://api.sleeper.app/v1/state/nfl")!
   static func body(_ text: String) -> FetchReply { FetchReply(status: 200, headers: ["Content-Type": "application/json"], body: Data(text.utf8)) }
 
-  @Test("Six go out at once, however many are asked for, and each is asked once") func six() async throws {
+  @Test("Thirty-two go out at once to a server, however many are asked for, and each is asked once") func most() async throws {
     let wire = Wire(delay: .milliseconds(3)) { Self.body($0.url.lastPathComponent) }
     let client = Client(folder: nil, transport: wire.transport)
     try await withThrowingTaskGroup { group in
@@ -20,7 +20,7 @@ import Testing
       }
       try await group.waitForAll()
     }
-    #expect(wire.state.withLock { $0.most } == 6)
+    #expect(wire.state.withLock { $0.most } == Client.most)
     #expect(wire.asked.count < 80 && Set(wire.addresses).count == 40)
     // Failures give their place up too.
     wire.set { $0.down = true }
@@ -39,8 +39,8 @@ import Testing
     #expect(try await two.value.status == 200)
     #expect(wire.asked.count == 1)
 
-    // Seven wait for a place behind six; dropped before their turn, they are never sent.
-    let first = (0..<6).map { i in Task { try await client.get(URL(string: "https://api.sleeper.app/a/\(i)")!) } }
+    // Seven wait for a place behind the most there can be; dropped before their turn, they are never sent.
+    let first = (0..<Client.most).map { i in Task { try await client.get(URL(string: "https://api.sleeper.app/a/\(i)")!) } }
     try await Task.sleep(for: .milliseconds(20))
     let rest = (0..<7).map { i in Task { try await client.get(URL(string: "https://api.sleeper.app/b/\(i)")!) } }
     try await Task.sleep(for: .milliseconds(10))

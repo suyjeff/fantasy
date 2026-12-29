@@ -110,13 +110,13 @@ const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone; label
     case 'status':
       return {
         tone: 'warn',
-        label: note.play >= 0.7 ? `${note.status}, likely plays` : note.play >= 0.35 ? `${note.status}, a real doubt` : `${note.status}, likely sits`,
-        text: `${pct(note.play)} to play in wk ${note.week}`,
+        label: note.status === 'Out' && note.play >= 0.35 ? 'Listed out' : note.play >= 0.7 ? `${note.status}, likely plays` : note.play >= 0.35 ? `${note.status}, might not play` : `${note.status}, likely sits`,
+        text: `${pct(note.play)} to play in week ${note.week}`,
       }
     case 'history':
       return { tone: 'bad', label: `Missed ${note.games - note.played} of ${note.games} games`, text: capital(spanText(note.span)) }
     case 'bump':
-      return { tone: 'good', label: `More work with ${who(note.from)} out`, text: `About +${note.pts.toFixed(1)} pts a week while ${note.from.length > 1 ? 'they miss' : `${pronouns(players[note.from[0]]?.pos).he} misses`} games` }
+      return { tone: 'good', label: `More work with ${who(note.from)} out`, text: `About ${note.pts.toFixed(1)} more points a week while ${note.from.length > 1 ? 'they are' : `${pronouns(players[note.from[0]]?.pos).he} is`} out` }
     case 'temporary':
       return { tone: 'warn', label: 'A short-term role', text: `Featured while ${who(note.behind)} ${note.behind.length > 1 ? 'are' : 'is'} out (${weekRuns(note.weeks)}), smaller after` }
     case 'returns':
@@ -127,7 +127,7 @@ const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone; label
       const rb = note.carryover >= 0.33
       const label = up
         ? rb && note.last >= 16 && note.lastSnaps >= 0.6
-          ? 'Featured back now'
+          ? 'Lead running back now'
           : note.lastSnaps >= 0.75
             ? 'Role growing'
             : SPIKE
@@ -140,8 +140,8 @@ const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone; label
     case 'playoffs':
       return {
         tone: note.vsNormal > 0 ? 'good' : 'warn',
-        label: note.vsNormal > 0 ? 'Soft playoff schedule' : 'Tough playoff schedule',
-        text: `${note.vsNormal > 0 ? '+' : '−'}${Math.abs(Math.round(note.vsNormal * 100))}% on a usual week, ${weekRange(note.weeks)}`,
+        label: note.vsNormal > 0 ? 'Easy playoff schedule' : 'Tough playoff schedule',
+        text: `${Math.abs(Math.round(note.vsNormal * 100))}% ${note.vsNormal > 0 ? 'more' : 'fewer'} points than usual in ${weekRuns(note.weeks)}`,
       }
   }
 }

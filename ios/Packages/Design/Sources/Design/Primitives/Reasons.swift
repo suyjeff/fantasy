@@ -14,36 +14,37 @@ public struct Reason: Hashable, Sendable {
   }
 }
 
-/// The case for something, one line per reason: plus helps, minus hurts, an exclamation mark is a caution.
+/// The case for something, one line per reason, with what each does to it: helps, hurts, or a caution.
 public struct Reasons: View {
   private let items: [Reason]
-  @ScaledMetric(relativeTo: .footnote) private var mark = 20.0
 
-  public init(_ items: [Reason]) {
-    self.items = items
-  }
+  public init(_ items: [Reason]) { self.items = items }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
+    VStack(alignment: .leading, spacing: 12) {
       ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-        if index > 0 { Divider() }
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-          Text(item.tone.mark)
-            .textRole(.detailFigure)
-            .toned(item.tone, neutral: .ink(.detail))
-            .frame(width: mark, height: mark)
-            .washed(item.tone, radius: 5)
-          VStack(alignment: .leading, spacing: 2) {
-            if let claim = item.claim { Text(claim).textRole(.rowName) }
-            Text(item.text).textRole(.rowDetail).foregroundStyle(Color.ink(.detail))
+        if index > 0 { SoftLine() }
+        HStack(alignment: .top, spacing: 10) {
+          IconImage(icon(item.tone), size: 20, relativeTo: .subheadline).toned(item.tone, neutral: .detail)
+          VStack(alignment: .leading, spacing: 1) {
+            if let claim = item.claim { Text(claim).textRole(.label) }
+            Text(item.text).textRole(.body).foregroundStyle(item.claim == nil ? Ink.words : .detail)
           }
           .fixedSize(horizontal: false, vertical: true)
           Spacer(minLength: 0)
         }
-        .padding(.vertical, 8)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.tone.spoken + Spoken.sentence([item.claim, item.text]))
       }
+    }
+  }
+
+  private func icon(_ tone: Tone) -> Icon {
+    switch tone {
+    case .pos: .helps
+    case .neg: .hurts
+    case .warn: .alert
+    case .neutral, .accent: .info
     }
   }
 }

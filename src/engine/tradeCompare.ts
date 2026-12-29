@@ -4,7 +4,7 @@
 
 import { oddsLabelOf } from './behavior'
 import { dealActive, dealKey, type Deal, type DealFaab, type DealMove } from './deal'
-import { fmtSigned } from '@/shared/lib/format'
+import { fmt, fmtSigned } from '@/shared/lib/format'
 
 export const MAX_COMPARE = 4
 
@@ -190,8 +190,8 @@ export const unmeasured = (deal: Deal, me: number, weeksLeft: number): string | 
   !deal.teams.includes(me) ? 'you’re not in it' : weeksLeft === 0 ? 'no weeks left' : !dealActive(deal) ? 'nothing moves yet' : null
 
 /**
- * The comparison in a sentence: "Trade B adds the most this season (+3.1/wk); Trade A is likeliest to be accepted
- * (possible)."
+ * The comparison in a sentence: "Trade B adds the most, 3.1 points a week. Trade A is the most likely to be
+ * accepted."
  */
 export const verdictText = (cols: VerdictCol[]): string => {
   const live = cols.map((c, i) => [c, i] as const).filter(([c]) => !c.out)
@@ -207,8 +207,9 @@ export const verdictText = (cols: VerdictCol[]): string => {
   }
   if (cols.length === 1) {
     const c = cols[0]
-    const odds = c.odds != null ? `; their odds: ${oddsOf(c.odds)}` : ''
-    return `${c.label}: ${fmtSigned(c.lineup!)}/wk for your lineup${odds}. Add another trade to compare it with.`
+    const odds = c.odds != null ? ` Their odds of accepting: ${oddsOf(c.odds)}.` : ''
+    const gain = c.lineup! < -0.05 ? `${c.label} costs your lineup ${fmt(-c.lineup!)} points a week.` : `${c.label} adds ${fmt(Math.max(0, c.lineup!))} points a week to your lineup.`
+    return `${gain}${odds} Add another trade to compare it with.`
   }
   // Best by each measure, among the trades that can be made. Ties within 0.1/wk share it.
   const vals = (get: (c: VerdictCol) => number | null | undefined) => cols.map((c) => (c.out || c.unpriced ? null : get(c)))
@@ -221,23 +222,23 @@ export const verdictText = (cols: VerdictCol[]): string => {
   const parts: string[] = []
   // The trades the measures compare: those that can be made and priced.
   const all = live.filter(([c]) => !c.unpriced).length
-  if (gain.top != null && gain.top <= 0.05) parts.push(`None of these makes your lineup better; ${names(cols, gain.idx)} ${verb(gain.idx, 'costs', 'cost')} it least (${fmtSigned(gain.top)}/wk)`)
+  if (gain.top != null && gain.top <= 0.05) parts.push(`None of these makes your lineup better. ${names(cols, gain.idx)} ${verb(gain.idx, 'costs', 'cost')} it least, ${fmt(Math.abs(gain.top))} points a week`)
   else if (gain.top != null)
     parts.push(
       gain.idx.length === all && all > 1
-        ? `${names(cols, gain.idx)} add about the same this season (${fmtSigned(gain.top)}/wk)`
-        : `${names(cols, gain.idx)} ${verb(gain.idx, 'adds', 'add')} the most this season (${fmtSigned(gain.top)}/wk)`,
+        ? `${names(cols, gain.idx)} add about the same, ${fmt(gain.top)} points a week`
+        : `${names(cols, gain.idx)} ${verb(gain.idx, 'adds', 'add')} the most, ${fmt(gain.top)} points a week`,
     )
   const sameAs = (a: number[], b: number[]) => a.length === b.length && a.every((i) => b.includes(i))
   if (yes.top != null) {
-    if (sameAs(yes.idx, gain.idx) && parts.length) parts[0] += ` and ${verb(yes.idx, 'is', 'are')} likeliest to be accepted (${oddsOf(yes.top)})`
-    else parts.push(`${names(cols, yes.idx)} ${verb(yes.idx, 'is', 'are')} likeliest to be accepted (${oddsOf(yes.top)})`)
+    if (sameAs(yes.idx, gain.idx) && parts.length) parts[0] += `, and ${verb(yes.idx, 'is', 'are')} the most likely to be accepted`
+    else parts.push(`${names(cols, yes.idx)} ${verb(yes.idx, 'is', 'are')} the most likely to be accepted`)
   }
   // The playoff odds only when they point to a trade the other two do not name, and the change is worth a mention.
   if (po.top != null && po.top >= 0.005 && po.idx.length < all && !po.idx.some((i) => gain.idx.includes(i) || yes.idx.includes(i)))
-    parts.push(`${names(cols, po.idx)} ${verb(po.idx, 'does', 'do')} most for your playoff odds (${fmtSigned(po.top * 100)}pt)`)
-  // Your own reads, only where they put another trade first.
+    parts.push(`${names(cols, po.idx)} ${verb(po.idx, 'does', 'do')} the most for your playoff odds, ${fmtSigned(po.top * 100)}%`)
+  // Your own projections, only where they put another trade first.
   const mine = nearTop(vals((c) => c.yours), (v, top) => top - v <= 0.1)
-  const swap = mine.top != null && !mine.idx.some((i) => gain.idx.includes(i)) ? ` With your reads, ${names(cols, mine.idx)} ${verb(mine.idx, 'does', 'do')} more for your lineup (${fmtSigned(mine.top)}/wk).` : ''
-  return `${parts.join('; ')}.${swap}`
+  const swap = mine.top != null && !mine.idx.some((i) => gain.idx.includes(i)) ? ` With your projections, ${names(cols, mine.idx)} ${verb(mine.idx, 'does', 'do')} more for your lineup, ${fmtSigned(mine.top)} points a week.` : ''
+  return `${parts.join('. ')}.${swap}`
 }

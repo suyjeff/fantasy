@@ -135,7 +135,14 @@ public struct GradeArg: Encodable, Equatable, Sendable {
 public struct MatchupArg: Codable, Equatable, Sendable {
   public var a: TeamID
   public var b: TeamID
-  public init(_ a: TeamID, _ b: TeamID) { (self.a, self.b) = (a, b) }
+  /// One already played, or nil for this one.
+  public var week: Int?
+  public init(_ a: TeamID, _ b: TeamID, week: Int? = nil) { (self.a, self.b, self.week) = (a, b, week) }
+}
+
+public struct PastWeekArg: Codable, Equatable, Sendable {
+  public var week: Int
+  public init(_ week: Int) { self.week = week }
 }
 
 public struct GameArg: Codable, Equatable, Sendable {
@@ -274,6 +281,21 @@ public struct DealsArg: Codable, Equatable, Sendable {
   public init(_ deals: [DealArg]) { self.deals = deals }
 }
 
+/// The trade in a link, as it was written there.
+public struct OpenTradeArg: Codable, Equatable, Sendable {
+  public var text: String
+  public init(_ text: String) { self.text = text }
+}
+
+/// A trade to send: to one team, pitched, or to the league. `sign` puts your team's name on it.
+public struct ShareTradeArg: Codable, Equatable, Sendable {
+  public var deal: DealArg
+  public var to: TeamID?
+  public var sign: Bool?
+  public var note: String?
+  public init(_ deal: DealArg, to: TeamID?, sign: Bool? = nil, note: String? = nil) { (self.deal, self.to, self.sign, self.note) = (deal, to, sign, note) }
+}
+
 /// A game called one way.
 public struct Pick: Codable, Equatable, Sendable {
   public var key: MatchupID
@@ -285,6 +307,14 @@ public struct WhatIfArg: Codable, Equatable, Sendable {
   public var picks: [Pick]?
   public var luck: Luck?
   public init(picks: [Pick]? = nil, luck: Luck? = nil) { (self.picks, self.luck) = (picks, luck) }
+}
+
+/// One season of the thousands, by number, under some picks.
+public struct PlaySeasonArg: Codable, Equatable, Sendable {
+  public var seed: Int
+  public var picks: [Pick]?
+  public var luck: Luck?
+  public init(seed: Int, under picks: WhatIfArg? = nil) { (self.seed, self.picks, luck) = (seed, picks?.picks, picks?.luck) }
 }
 
 public struct PathsArg: Codable, Equatable, Sendable {

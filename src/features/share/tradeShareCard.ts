@@ -540,7 +540,7 @@ const statLabels = (e: Env, s: CardStat) => {
   const team = e.card.kind === 'league' && s.key === 'lineup'
   return memo(e, `label|${team}|${l}`, () => {
     const fill = /^Fills (.+)$/.exec(l)
-    const ways = team ? nameVariants(l).filter((t) => !t.endsWith('…')) : fill ? [l, fill[1]] : l === 'Playoff odds' ? [l, 'Playoffs', 'PO odds'] : l === 'Title odds' ? [l, 'Title'] : l === 'Consensus value' ? [l, 'Consensus', 'Value'] : l === 'FAAB in' ? [l, 'FAAB'] : [l, l.split(' ')[0]]
+    const ways = team ? nameVariants(l).filter((t) => !t.endsWith('…')) : fill ? [l, fill[1]] : l === 'Playoff odds' ? [l, 'Playoffs', 'PO odds'] : l === 'Title odds' ? [l, 'Title'] : l === 'Expert value' ? [l, 'Experts', 'Value'] : l === 'FAAB in' ? [l, 'FAAB'] : [l, l.split(' ')[0]]
     return [...new Set(ways.map((t) => t.toUpperCase()))]
   })
 }

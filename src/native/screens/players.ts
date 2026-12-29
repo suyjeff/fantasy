@@ -1,11 +1,13 @@
 // Players and search, a player's tray, and what Settings shows.
 
 import { POS_FILTERS, type OwnFilter, type PosFilter } from '@/engine/availability'
-import { findItems, findPlayers, finderPool, norm, SECTION_WORDS, SETTINGS_WORDS, TAB_WORDS, tabsOf, type Findable } from '@/engine/finder'
+import { findItems, findPlayers, finderPool, norm, pageItems, playoffItem, teamItems, type Findable, type PageItem } from '@/engine/finder'
 import { memo } from '@/engine/leagueRead'
+import { myPlayoffs } from '@/engine/playoffMode'
+import { playoffStartOf } from '@/engine/reveal'
 import { playerCall, playerWeeks } from '@/engine/sheets'
 import { playerIds, startableAt, valueToYou } from '@/engine/playerList'
-import { boxParts } from '@/engine/weekNow'
+import { boxPoints } from '@/engine/weekNow'
 import { PROP_LABEL } from '@/data/lines'
 import { fmt, pct, recordText, signedPct } from '@/shared/lib/format'
 import { availabilityText, injuryLabel, isOut } from '@/shared/lib/labels'
@@ -71,30 +73,31 @@ export const players = (s: Session, a: PlayersArg): PlayersSlice => {
 
 // ---------- Search ----------
 
-/** The web's pages the app has too, in the order they are listed. */
-const PAGES = [['slate', 'Gameday'], ['trades', 'Trades'], ['me', 'My team'], ['waivers', 'Waivers'], ['teams', 'Teams'], ['playoffs', 'Playoffs'], ['players', 'Players'], ['startsit', 'Start or sit'], ['gm', 'Assistant GM']] as const
-const SETTINGS = Object.keys(SETTINGS_WORDS) as (keyof typeof SETTINGS_WORDS)[]
-type Item = Findable & ({ page: string; section: string } | { team: number })
+/** The web's pages the app has nothing for: how the model works (task 7.4) and the assistant (8.1) are to come, and the phone sets its own looks and takes feedback through TestFlight. */
+const NOT_HERE = ['monke', 'model', 'gm', 'settings/appearance', 'settings/feedback']
+/** Where the web's page goes by another name than the screen it opens here. */
+const PAGE_NAMES: Record<string, string> = { 'The race': 'Playoff odds', 'What if': 'Playoff Scenarios', 'Recommended moves': 'Suggested adds', 'Every manager': 'All managers' }
+type Item = Findable & (Pick<PageItem, 'page' | 'name' | 'section'> | { team: number })
 
+/** What the web's command palette finds, by the same words and in the same order. */
 export const search = (s: Session, a: { query: string }): SearchSlice => {
-  const q = norm(a.query)
+  const q = norm(a.query.trim())
   const { data, analysis } = s
   if (!q) return { query: a.query, players: [], teams: [], pages: [] }
   const pool = once(s, 'pool', () => finderPool(data.players, analysis))
+  const bracketSet = playoffsOf(s).set
+  const game = bracketSet ? myPlayoffs(data, s.me) : null
   const items: Item[] = [
-    ...PAGES.flatMap(([key, label]): Item[] => [
-      { group: 'Go to', label, page: key, section: label, keywords: SECTION_WORDS[key], weight: 2 },
-      ...tabsOf(key, playoffsOf(s).set).map(([sub, name]): Item => ({ group: 'Go to', label: name, page: `${key}/${sub}`, section: label, keywords: `${label} ${TAB_WORDS[`${key}/${sub}`] ?? ''}`, weight: 1 })),
-    ]),
-    ...SETTINGS.map((key): Item => ({ group: 'Go to', label: key[0].toUpperCase() + key.slice(1), page: `settings/${key}`, section: 'Settings', keywords: `settings ${SETTINGS_WORDS[key]}` })),
-    ...analysis.teams.map((t): Item => ({ group: 'Teams', label: t.name, team: t.rosterId, keywords: t.owner, weight: t.rosterId === s.me ? 1 : 0 })),
+    ...pageItems(bracketSet).filter((x) => !NOT_HERE.includes(x.page) && !NOT_HERE.includes(x.page.split('/')[0])),
+    ...(game?.opponent != null ? [{ ...playoffItem(analysis.teamById[game.opponent]?.name), page: `matchup/${s.me}/${game.opponent}`, name: 'Your matchup', section: 'Playoffs' }] : []),
+    ...teamItems(analysis),
   ]
   const hits = findItems(q, items, [])
   return {
     query: a.query,
     players: findPlayers(q, pool).map(({ p }) => ({ player: playerRef(s, p.id), standing: standingOf(s, p.id), value: signed(analysis.market[p.id]) })),
     teams: hits.flatMap((x) => ('team' in x ? [{ team: teamRef(s, x.team), record: analysis.seasonById[x.team] ? recordText(analysis.seasonById[x.team]) : '' }] : [])),
-    pages: hits.flatMap((x) => ('page' in x ? [{ page: x.page, label: x.label, section: x.section }] : [])),
+    pages: hits.flatMap((x) => ('page' in x ? [{ page: x.page, label: PAGE_NAMES[x.name] ?? x.name, section: x.section }] : [])),
   }
 }
 
@@ -130,7 +133,7 @@ export const player = (s: Session, a: { id: string }): PlayerSlice | null => {
   const action = call === 'claim' ? 'claim' : other && s.me != null ? 'trade' : status.kind === 'mine' && w.on && start && !starting ? 'start' : call
   return {
     player: playerRef(s, id),
-    meta: [p.pos, p.team ?? 'FA', p.injury && injuryLabel(p.injury), ctx?.byes.length ? `bye wk ${ctx.byes.join(', ')}` : null].filter(Boolean).join(' · '),
+    meta: [p.pos, p.team ?? 'FA', p.injury && injuryLabel(p.injury), ctx?.byes.length ? `bye week ${ctx.byes.join(', ')}` : null].filter(Boolean).join(', '),
     age: p.age,
     standing: standingOf(s, id),
     own: status.kind,
@@ -142,7 +145,7 @@ export const player = (s: Session, a: { id: string }): PlayerSlice | null => {
     game: w.on ? gameText(s, p.team, w.week) : null,
     day: date ? dayText(date) : null,
     clock: now?.clock ?? null,
-    line: boxParts(now?.line, p.pos),
+    line: boxPoints(now?.line, p.pos, data.league.scoring_settings ?? {}).map((part) => ({ ...part, pts: fig(part.pts) })),
     status: p.injury ? injuryLabel(p.injury) : null,
     play: share(ctx?.play),
     read: notes[0] ?? null,
@@ -177,15 +180,17 @@ export const player = (s: Session, a: { id: string }): PlayerSlice | null => {
 
 // ---------- Settings ----------
 
-const HORIZONS: SettingsSlice['horizons'] = [{ key: 'next6', label: '6 weeks' }, { key: 'regular', label: 'Season' }, { key: 'playoffs', label: 'Season + playoffs' }]
+const HORIZONS: SettingsSlice['horizons'] = [{ key: 'next6', label: '6 Weeks' }, { key: 'regular', label: 'Regular Season' }, { key: 'playoffs', label: 'Through the Playoffs' }]
 const scoringText = (rules: Record<string, number> | undefined) => {
   const rec = rules?.rec ?? 0
-  return [rec === 1 ? 'PPR' : rec === 0.5 ? 'Half PPR' : rec === 0 ? 'Standard' : `${rec} a catch`, rules?.bonus_rec_te ? `TE +${fmt(rules.bonus_rec_te)}` : null].filter(Boolean).join(' · ')
+  return [rec === 1 ? 'PPR' : rec === 0.5 ? 'Half PPR' : rec === 0 ? 'Standard' : `${rec} a catch`, rules?.bonus_rec_te ? `TE +${fmt(rules.bonus_rec_te)}` : null].filter(Boolean).join(', ')
 }
 const readText = (x: number): Figure => said(x, signedPct(x))
 
 export const settings = (s: Session): SettingsSlice => {
   const { data } = s
+  // With six weeks or fewer to the playoffs, the next six are the rest of the regular season.
+  const short = playoffStartOf(data) - (data.horizon[0]?.week ?? data.state.week) <= 6
   const same = data.leagues.some((l) => l.league_id === data.league.league_id) ? data.leagues : [data.league, ...data.leagues]
   return {
     provider: data.provider,
@@ -195,9 +200,9 @@ export const settings = (s: Session): SettingsSlice => {
     season: data.league.season,
     team: maybeTeam(s, s.me),
     leagues: same.map((l) => ({ id: l.league_id, name: l.name, season: l.season, current: l.league_id === data.league.league_id })),
-    seasons: [...new Set(same.map((l) => l.season))].sort().reverse(),
-    horizon: data.horizonMode,
-    horizons: HORIZONS,
+    seasons: [0, 1, 2].map((ago) => String(Number(data.state.league_season ?? data.state.season) - ago)),
+    horizon: short && data.horizonMode === 'next6' ? 'regular' : data.horizonMode,
+    horizons: short ? HORIZONS.slice(1) : HORIZONS,
     playoffWeight: data.playoffWeight,
     weeksAhead: data.horizon.map((h) => h.week),
     scoring: scoringText(data.league.scoring_settings),

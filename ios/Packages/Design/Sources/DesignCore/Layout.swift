@@ -1,20 +1,11 @@
+import Foundation
+
 /// Where a meter's parts go, as shares of its length.
 public enum MeterMath {
   /// How full, from 0 to 1. Nothing to measure against is empty.
   public static func share(_ value: Double, of max: Double) -> Double {
     guard max > 0, value.isFinite else { return 0 }
     return clamp(value / max, 0, 1)
-  }
-
-  /// An odds bar's share for an index from 0 to 100. A sliver always shows, so an empty bar never looks missing.
-  public static func odds(_ index: Double) -> Double {
-    clamp(index, 4, 100) / 100
-  }
-
-  /// A bar that grows either way from its middle, for a value from -1 to 1: where it starts, and how long it is.
-  public static func center(_ value: Double) -> (start: Double, length: Double) {
-    let v = value.isFinite ? clamp(value, -1, 1) : 0
-    return v >= 0 ? (0.5, v / 2) : (0.5 + v / 2, -v / 2)
   }
 
   /// The two sides' lengths in a win bar `length` long with a gap between them. A side with any chance keeps a round dot of
@@ -49,6 +40,15 @@ public enum ColumnChoice {
   public static func choices(total: Int, visible: [Int], stacked: Bool) -> [Int] {
     if visible.count == total { return [] }
     return Array((stacked ? 0 : 1)..<total)
+  }
+}
+
+/// Where a line of facts joined by commas may break.
+public enum Wrap {
+  /// Between facts and not inside a short one: "4 yd" goes to the next line whole. A long one still breaks, or large type
+  /// would cut it off.
+  public static func facts(_ line: String) -> String {
+    line.components(separatedBy: ", ").map { $0.count <= 14 ? $0.replacingOccurrences(of: " ", with: "\u{A0}") : $0 }.joined(separator: ", ")
   }
 }
 
