@@ -63,4 +63,4 @@ export const ago = (ms: number) => {
 }
 
 /** 128255 -> 128k, for counts where only the order of magnitude matters. */
-export const compact = (n: number) => (n >= 9950 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))
+export const compact = (n: number) => (n >= 999_500 ? `${(n / 1e6).toFixed(1)}M` : n >= 9950 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))

@@ -29,7 +29,6 @@ import { compare, deal, dealRoster, editDeal, openTrade, shareTrade, targets, tr
 import { game, matchup, pastWeek, week, widget } from './screens/week'
 import { acceptReader, build, extras, landed, load, pricer, readNews, readPlays, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
 import type { ChampionsSlice, DealArg, EspnFound, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
-import { warningsOf } from './warnings'
 
 // ---------- Screens ----------
 
@@ -114,7 +113,7 @@ const open = async (arg: string, onProgress?: OnProgress) => {
     week: d.state.week,
     teams: d.rosters.map((r) => ({ id: String(r.roster_id), name: teamDisplayName(user.get(r.owner_id ?? ''), r.roster_id), owner: user.get(r.owner_id ?? '')?.display_name ?? 'Unowned' })),
     me: d.rosters.filter((r) => id && (r.owner_id === id || r.co_owners?.includes(id))).map((r) => String(r.roster_id))[0] ?? null,
-    warnings: warningsOf(d.warnings),
+    warnings: d.warnings,
     at,
     saved,
   }

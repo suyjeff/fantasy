@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { cx } from './cx'
 
 export type Reason = {
+  /** Empty when the label says it all. */
   text: ReactNode
   tone?: 'pos' | 'neg' | 'warn' | 'neutral' | 'accent'
   /** A short claim shown on its own line above the text, which then reads as the explanation. */
@@ -42,7 +43,7 @@ export const Reasons = ({ items, columns = 2 }: { items: Reason[]; columns?: 1 |
                 {r.label != null ? (
                   <>
                     <span className="block font-medium leading-18 text-ff-text">{r.label}</span>
-                    <span className="mt-0.5 block text-12 text-ff-text2">{r.text}</span>
+                    {r.text && <span className="mt-0.5 block text-12 text-ff-text2">{r.text}</span>}
                   </>
                 ) : (
                   <span className="text-ff-text2">{r.text}</span>

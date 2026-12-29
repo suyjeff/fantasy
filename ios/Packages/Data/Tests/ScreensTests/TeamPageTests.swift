@@ -87,7 +87,7 @@ import Testing
   }
   @Test("A strength's line is its first sentence") func fact() throws {
     let facts = try read("asgm11", "roster", RosterSlice.self)[0].strengths
-    #expect(facts.first { $0.key == "efficiency" }.map(TeamWords.about) == "Loses 0.8 projected points a week to its lineup choices")
+    #expect(facts.first { $0.key == "efficiency" }.map(TeamWords.about) == "Loses 0.8 pts/wk to lineup choices")
     #expect(TeamWords.about(facts[0]) == "Hubbard, McCaffrey")
   }
   @Test("A claim has the figures its move has on the list", arguments: try! Golden.leagues()) func claim(_ league: String) throws {

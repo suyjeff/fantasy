@@ -26,15 +26,7 @@ import type { Bid, Fact, Figure, FreeAgentsSlice, LineupSlice, NewsLine, ReasonL
 import { scoreNow } from './week'
 
 const mine = (s: Session) => (s.me != null ? s.analysis.teamById[s.me] : null)
-export const reasonsOn = (s: Session, id: string): ReasonLine[] =>
-  contextReasons(s.data.context[id], s.data.players).map((r) => {
-    const x = line(r)
-    // One big game isn't good news for the weeks to come.
-    if (x.label === 'A spike, likely to cool') return { ...x, tone: 'warn' }
-    // The week he is back says that there is nothing before it.
-    if (x.label?.startsWith('Out until ')) return { ...x, label: null, text: x.label }
-    return x
-  })
+export const reasonsOn = (s: Session, id: string): ReasonLine[] => contextReasons(s.data.context[id], s.data.players).map(line)
 /** "23k adds on Sleeper today". */
 const addsText = (n: number) => `${compact(n)} adds on Sleeper today`
 export const readOn = (s: Session, id: string): Figure | null => (s.reads[id] ? said(s.reads[id].pct, signedPct(s.reads[id].pct)) : null)
@@ -184,7 +176,7 @@ export const startSit = (s: Session, arg: { mode: 'players' | 'combos'; players:
     beats: share(v?.pBeat),
     points: signed(v?.dMean),
     odds: pick?.win != null && cur?.win != null ? said(pick.win - cur.win, `${fmtSigned((pick.win - cur.win) * 100, 1)}%`) : NONE,
-    why: r.why?.replace('has the higher ceiling', 'has more upside').replace('has the safer floor', 'is steadier') ?? null,
+    why: r.why,
     tip: r.tip,
     options: r.options.map((o) => ({ key: o.key, players: o.ids.map((id) => playerRef(s, id)), exp: fig(o.sum.mean), top: share(o.top), win: chance(o.win), slot: o.seat?.slot ?? null, pushes: (o.seat?.displaces ?? []).map((id) => playerRef(s, id)), lineup: fig(o.seat?.total) })),
     players: Object.values(r.players).map((p) => ({
@@ -208,8 +200,8 @@ export const startSit = (s: Session, arg: { mode: 'players' | 'combos'; players:
     })),
     // How the defenses stack up is already in each player's `matchup`, with its rank.
     reasons: [...asides(s, r, mode, name), ...r.reasons.filter((x) => !/ draws a (soft|tough) matchup /.test(String(x.text))).map(line)],
-    // What would turn the call round. An open stadium late in the year is no forecast.
-    scenarios: r.scenarios.filter((x) => x.toward !== v?.pick && x.kind !== 'weather').map((x) => ({ toward: x.toward, text: x.text })),
+    // What would turn the call round.
+    scenarios: r.scenarios.filter((x) => x.toward !== v?.pick).map((x) => ({ toward: x.toward, text: x.text })),
   }
 }
 const rankWords = (rank: number, n: number) => (rank === 1 ? 'most' : rank === n ? 'fewest' : rank <= n / 2 ? `${ordinal(rank)}-most` : `${ordinal(n + 1 - rank)}-fewest`)
@@ -234,10 +226,10 @@ const wire = (s: Session) =>
 const adviceOn = (s: Session, id: string, gain: number) => bidOn(s.models, s.analysis, { id, gain, pos: s.data.players[id]?.pos ?? '', trending: trendingOf(s)[id] ?? 0, playoffWeeks: wire(s).po })
 const bidOf = (s: Session, b: BidAdvice | null): Bid | null => {
   if (!b) return null
-  const { faab } = s.models
-  const note = bidNote(b, faab?.minBid ?? 0)
-  // What the league pays is known once it has paid something, and a bid of the minimum shows as one.
-  return { bid: dollars(b.bid), low: b.low, high: b.high, tier: b.tier, note: faab?.going.n && note !== 'League minimum' ? note : null, reasons: bidReasons(b).map(line) }
+  const min = s.models.faab?.minBid ?? 0
+  // A bid of the minimum shows as one.
+  const least = b.tier === 'stream' || (b.low === b.high && b.bid <= min)
+  return { bid: dollars(b.bid), low: b.low, high: b.high, tier: b.tier, note: (!least && bidNote(b, min, s.models.faab?.going.n ?? 0)) || null, reasons: bidReasons(b).map(line) }
 }
 
 /** The case for an add: what the experts and the rest of Sleeper think, and who else wants him. */

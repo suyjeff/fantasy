@@ -185,8 +185,8 @@ describe('the verdict', () => {
     const wait = (label: string, unpriced?: 'season' | 'yours') => ({ ...col(label, null, null), unpriced })
     expect(verdictText([wait('A'), wait('B', 'yours')])).toBe('Calculating…')
     // No weeks left to project: it never will be priced.
-    expect(verdictText([wait('A', 'season'), wait('B', 'season')])).toMatch(/^There are no weeks left to project, so these trades can’t be measured/)
-    expect(verdictText([wait('A', 'season')])).toMatch(/so this trade can’t be measured/)
+    expect(verdictText([wait('A', 'season'), wait('B', 'season')])).toBe('No games left this season.')
+    expect(verdictText([wait('A', 'season')])).toBe('No games left this season.')
     // Deals that leave your team out.
     expect(verdictText([wait('A', 'yours')])).toBe('Trade A leaves your team out, so there is no lineup of yours to measure it against.')
     expect(verdictText([wait('A', 'yours'), wait('B', 'yours')])).toMatch(/^None of these trades includes your team/)

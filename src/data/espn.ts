@@ -609,44 +609,19 @@ const BONUS: [number, number, string, string][] = [
 /** Reception bonuses by position: ESPN sets them as a per-slot override on its reception rule. */
 const REC_BONUS: Record<string, string> = { '2': 'bonus_rec_rb', '4': 'bonus_rec_wr', '6': 'bonus_rec_te' }
 
-/** Names for the ESPN rules that can fold into another's Sleeper key, for the note that says so. */
-const STAT_LABEL: Record<number, string> = {
-  92: '14–17 points allowed',
-  121: '18–21 points allowed',
-  124: '35–45 points allowed',
-  125: '46+ points allowed',
-  103: 'interception return TD',
-  104: 'fumble return TD',
-  94: 'defensive TD',
-  101: 'kickoff return TD',
-  102: 'punt return TD',
-  93: 'blocked kick TD',
-  198: '50–59 yard FG',
-  201: '60+ yard FG',
-  74: '50+ yard FG',
-}
-const statLabel = (id: number) => STAT_LABEL[id] ?? `stat ${id}`
-
-export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string, number>; unmapped: number[]; notes: string[] } => {
+export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string, number>; unmapped: number[] } => {
   const byId = new Map<number, EspnScoringItem>()
   for (const it of items) if (it && typeof it.statId === 'number') byId.set(it.statId, it)
   const scoring: Record<string, number> = {}
-  const from: Record<string, number> = {}
   const used = new Set<number>()
-  const notes: string[] = []
 
   for (const [id, keys] of STAT_KEYS) {
     const it = byId.get(id)
     if (!it) continue
     used.add(id)
     for (const k of keys) {
-      if (k in scoring) {
-        if (scoring[k] !== it.points)
-          notes.push(`ESPN’s ${statLabel(id)} rule (${it.points}) has no separate Sleeper stat; it scores ${scoring[k]}, like ${statLabel(from[k])}.`)
-        continue
-      }
-      scoring[k] = it.points
-      from[k] = id
+      // Two ESPN rules can share one Sleeper stat: the first listed sets it.
+      if (!(k in scoring)) scoring[k] = it.points
     }
   }
   for (const id of Object.keys(PER_YARDS).map(Number)) {
@@ -668,17 +643,15 @@ export const espnScoring = (items: EspnScoringItem[]): { scoring: Record<string,
       scoring[kHi] = round(b.points - (a?.points ?? 0), 4)
     }
   }
-  // Position overrides: only the reception bonus has a Sleeper key; anything else is reported.
+  // Position overrides: only the reception bonus has a Sleeper key; anything else scores the same for everyone.
   for (const it of byId.values()) {
     const over = it.pointsOverrides ?? {}
     for (const slot of Object.keys(over)) {
-      if (over[slot] === it.points) continue
-      if (it.statId === 53 && REC_BONUS[slot]) scoring[REC_BONUS[slot]] = round(over[slot] - it.points, 4)
-      else notes.push(`ESPN stat ${it.statId} scores ${over[slot]} for slot ${slot} rather than ${it.points}; it is scored ${it.points} for everyone here.`)
+      if (over[slot] !== it.points && it.statId === 53 && REC_BONUS[slot]) scoring[REC_BONUS[slot]] = round(over[slot] - it.points, 4)
     }
   }
   const unmapped = [...byId.values()].filter((it) => !used.has(it.statId) && it.points !== 0).map((it) => it.statId)
-  return { scoring, unmapped, notes }
+  return { scoring, unmapped }
 }
 
 // ---------- Player ids ----------
@@ -813,13 +786,12 @@ const splitPoints = (pts: number) => ({ whole: Math.floor(pts), decimal: Math.ro
 export const espnLeagueSettings = (l: EspnLeague): { league: SleeperLeague; positions: string[]; warnings: string[] } => {
   const warnings: string[] = []
   if (l.scoringType && !/POINTS/i.test(l.scoringType))
-    warnings.push(`This ESPN league scores by categories (${l.scoringType}); the app reads it as a points league.`)
+    warnings.push('This league scores by categories. It’s shown here as points.')
 
   const { positions, unsupported } = espnRosterPositions(l.slots)
-  if (unsupported.length) warnings.push(`ESPN lineup slots with no counterpart here are left out: ${unsupported.join(', ')}.`)
-  const { scoring, unmapped, notes } = espnScoring(l.scoring)
-  if (unmapped.length) warnings.push(`${unmapped.length} ESPN scoring ${unmapped.length === 1 ? 'rule has' : 'rules have'} no match in Sleeper’s stats and ${unmapped.length === 1 ? 'is' : 'are'} left out of projections (stat ids ${unmapped.join(', ')}).`)
-  warnings.push(...notes)
+  if (unsupported.length) warnings.push(`Some lineup slots aren’t supported: ${unsupported.join(', ')}.`)
+  const { scoring, unmapped } = espnScoring(l.scoring)
+  if (unmapped.length) warnings.push(unmapped.length === 1 ? '1 scoring rule isn’t in projections.' : `${unmapped.length} scoring rules aren’t in projections.`)
 
   const firstWeek = periodWeeks(l, 1)[0]
   const playoffStart = periodWeeks(l, l.matchupPeriodCount + 1)[0]

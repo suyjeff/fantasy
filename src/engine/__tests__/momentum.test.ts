@@ -45,11 +45,11 @@ describe('streaks', () => {
     expect(l2.urgency).toBeGreaterThan(0)
     expect(l3.urgency).toBeGreaterThan(l2.urgency)
     expect(l6.urgency).toBe(1)
-    expect(l3.text).toBe('lost 3 straight on the bubble, looking to shake things up')
+    expect(l3.text).toBe('lost 3 straight, may be open to a move')
     // Same run, safely in or already out: less to play for.
     expect(teamMood(-3, 0.95, 5).urgency).toBeLessThan(l3.urgency)
     expect(teamMood(-3, 0.01, 5).urgency).toBeLessThan(teamMood(-3, 0.95, 5).urgency)
-    expect(teamMood(-3, 0.5, 5, 'out').text).not.toContain('bubble')
+    expect(teamMood(-3, 0.5, 5, 'out').urgency).toBeLessThan(l3.urgency)
     // Winning runs: two is nothing, three starts it, safe teams most.
     expect(teamMood(2, 0.9, 5).urgency).toBe(0)
     const w4safe = teamMood(4, 0.95, 5)

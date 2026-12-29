@@ -25,7 +25,6 @@ import { capital, chance, dayText, fig, gameText, holdFor, maybePlayer, maybeTea
 import { once, playoffsOf, weekOf, type Session } from '../session'
 import type { SleeperMatchup } from '@/data/types'
 import type { ChampionHead, Figure, GameRow, GameSlice, InjuryLine, LastResult, MatchupRow, MatchupSlice, MoveLine, NextGame, PastResult, PastWeekSlice, PlayoffHead, PlayingNow, RevealCard, Score, ScoreKind, SideScore, SlotSide, Stake, WeakSpot, WeekPhase, WeekSlice, WidgetSlice } from '../types'
-import { warningsOf } from '../warnings'
 
 export const score = (kind: ScoreKind, value: number | null | undefined): Score => ({ kind, value: fig(value) })
 
@@ -344,7 +343,7 @@ export const week = (s: Session): WeekSlice => {
     champion: championHead(s),
     poll: w.on && w.poll,
     wake: w.on ? w.wake : null,
-    warnings: warningsOf(s.data.warnings),
+    warnings: s.data.warnings,
   }
 }
 
@@ -442,7 +441,7 @@ export const matchup = (s: Session, arg: { a: string; b: string; week: number | 
   if (!m) return null
   const peers = peersAt(s.data, s.analysis, m.week)
   const thin = thinSides(m, s.me)
-  const weak = (x: 'a' | 'b'): WeakSpot[] => (thin.includes(x) && !isOver(m) ? weakSpots(m, x, s.data, peers, 0.75).map((k) => ({ slot: k.slot, player: maybePlayer(s, k.id), text: capital(k.text) })) : [])
+  const weak = (x: 'a' | 'b'): WeakSpot[] => (thin.includes(x) && !isOver(m) ? weakSpots(m, x, s.data, peers).map((k) => ({ slot: k.slot, player: maybePlayer(s, k.id), text: capital(k.text) })) : [])
   return {
     week: m.week,
     matchup: matchupRow(s, m),

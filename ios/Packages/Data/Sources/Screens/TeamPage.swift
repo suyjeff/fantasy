@@ -151,7 +151,7 @@ public enum TeamWords {
     return ["Easy matchup: ", "Tough matchup: "].first { text.hasPrefix($0) }.map { String(text.dropFirst($0.count)) } ?? text
   }
   /// A strength's or a weakness's second line: its first sentence.
-  public static func about(_ fact: Fact) -> String { fact.detail.components(separatedBy: ". ")[0].trimmingSuffix(".") }
+  public static func about(_ fact: Fact) -> String { fact.detail.components(separatedBy: ", league average")[0].components(separatedBy: ". ")[0].trimmingSuffix(".") }
 
   /// "RB12, bye 14".
   public static func detail(_ row: RosterLine) -> String? {

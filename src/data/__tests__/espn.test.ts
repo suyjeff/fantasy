@@ -230,7 +230,7 @@ describe('ESPN lineup slots', () => {
 })
 
 describe('ESPN scoring', () => {
-  const { scoring, unmapped, notes } = espnScoring(raw.settings!.scoringSettings!.scoringItems!)
+  const { scoring, unmapped } = espnScoring(raw.settings!.scoringSettings!.scoringItems!)
 
   it('maps the standard rules to Sleeper keys', () => {
     expect(scoring).toMatchObject({ pass_yd: 0.04, pass_td: 4, pass_int: -2, rush_yd: 0.1, rush_td: 6, rec_yd: 0.1, rec_td: 6, rec: 1, fum_lost: -2 })
@@ -247,9 +247,8 @@ describe('ESPN scoring', () => {
     expect(scoring.bonus_pass_yd_400).toBe(3)
   })
 
-  it('reports rules with no Sleeper stat and merged ranges that disagree', () => {
+  it('reports rules with no Sleeper stat', () => {
     expect(unmapped).toEqual([155])
-    expect(notes).toEqual(["ESPN’s 18–21 points allowed rule (0) has no separate Sleeper stat; it scores 1, like 14–17 points allowed."])
   })
 
   it('scores "every 25 yards" rules per yard', () => {

@@ -397,9 +397,9 @@ export const acceptRead = (
     if (sweetener) say(`add $${sweetener} FAAB to make it look fair`, 'pos')
     // A deal past fair has said so in its tier's own words.
     else if (tier.tier === 'fair') {
-      if (perceivedAsk > 1.5) say('experts would call it an overpay for them', 'neg')
-      else if (perceivedAsk < -0.5) say('experts say they win it', 'pos')
-      else say('experts call it fair', 'neutral')
+      if (perceivedAsk > 1.5) say('expert rankings favor you', 'neg')
+      else if (perceivedAsk < -0.5) say('expert rankings favor them', 'pos')
+      else say('even by expert rankings', 'neutral')
     }
   } else if (sweetener) say(`add $${sweetener} FAAB to even it`, 'pos')
   const team = behavior?.teams[idea.partnerId]
@@ -413,9 +413,10 @@ export const acceptRead = (
         'neg',
       )
     } else if (team.engagement >= 0.75) say('one of the most active managers', 'pos')
-    else if (team.engagement <= 0.25) say('rarely changes their roster', 'neg')
-    if (team.trades + team.tradesLast > 0) say(`${team.trades + team.tradesLast} trade${team.trades + team.tradesLast === 1 ? '' : 's'} on record`, 'pos')
-    else say('no trades on record', 'neg')
+    else if (team.engagement <= 0.25) say('one of the least active managers', 'neg')
+    const trades = team.trades + team.tradesLast
+    if (trades > 0) say(`${trades} trade${trades === 1 ? '' : 's'} this season and last`, 'pos')
+    else say('no trades this season or last', 'neg')
     if (team.partners[me]) {
       x += W.partner
       say('has traded with you before', 'pos')

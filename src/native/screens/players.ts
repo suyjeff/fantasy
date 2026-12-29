@@ -17,7 +17,6 @@ import { count, dayText, fig, gameText, maybeTeam, NONE, playerRef, projection, 
 import { once, playoffsOf, statusOf, trendingOf, weekOf, type Session } from '../session'
 import type { Figure, PlayerRow, PlayerSlice, PlayersSlice, SearchSlice, SettingsSlice } from '../types'
 import { newsLine, posRankOf, reasonsOn } from './team'
-import { warningsOf } from '../warnings'
 
 const standingOf = (s: Session, id: string) => availabilityText(statusOf(s)(id), (r) => s.analysis.teamById[r]?.name)
 /** What he would add to your lineup a week; worked out for each player asked for, once a build. */
@@ -207,7 +206,7 @@ export const settings = (s: Session): SettingsSlice => {
     playoffWeight: data.playoffWeight,
     weeksAhead: data.horizon.map((h) => h.week),
     scoring: scoringText(data.league.scoring_settings),
-    warnings: warningsOf(data.warnings),
+    warnings: data.warnings,
     reads: Object.entries(s.reads).sort(([x], [y]) => x.localeCompare(y)).map(([id, r]) => ({ player: playerRef(s, id), read: readText(r.pct), scope: r.scope, week: r.week })),
     grades: Object.keys(s.grades).length,
   }

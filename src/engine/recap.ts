@@ -276,7 +276,7 @@ export const buildRecap = (input: RecapInput): Recap => {
     if (n > 2 && t.weekRank === 1) out.push({ w: 8, r: { tone: 'pos', parts: [`Week-high ${t.points.toFixed(1)}`] } })
     else if (n > 2 && t.weekRank === n) out.push({ w: 8, r: { tone: 'neg', parts: [`Week-low ${t.points.toFixed(1)}`] } })
     else if (t.result === 'L' && t.weekRank <= 3) out.push({ w: 7, r: { tone: 'neutral', parts: [`Lost with the ${ordinal(t.weekRank)}-most points`] } })
-    else if (t.result === 'W' && t.weekRank > n - 3) out.push({ w: 7, r: { tone: 'neutral', parts: [`Won with the ${ordinal(t.weekRank)}-most points`] } })
+    else if (t.result === 'W' && t.weekRank > n - 3) out.push({ w: 7, r: { tone: 'neutral', parts: [`Won with the ${t.weekRank === n ? '' : `${ordinal(n - t.weekRank + 1)}-`}fewest points`] } })
     else if (t.weekRank <= 3) out.push({ w: 4, r: { tone: 'pos', parts: [`${ordinal(t.weekRank)}-most points, ${t.points.toFixed(1)}`] } })
     if (t.miss?.decisive) out.push({ w: 8.5, r: { tone: 'neg', parts: [`Bench call cost the game: ${t.miss.diff.toFixed(1)} pts`] } })
     else if (t.bench >= 25) out.push({ w: 2, r: { tone: 'neg', parts: [`Left ${t.bench.toFixed(1)} on the bench`] } })
