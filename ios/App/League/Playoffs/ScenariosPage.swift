@@ -389,7 +389,6 @@ private struct ResultTile: View {
     let isSmall: Bool
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var size
-    @ScaledMetric(relativeTo: .footnote) private var names = 36.0
 
     var body: some View {
         switch call {
@@ -418,11 +417,11 @@ private struct ResultTile: View {
         VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
             HStack(spacing: 8) {
                 if !trails { crest(30) }
-                // As tall for a long name as for a short one, so that the two figures stand level.
-                name.frame(minHeight: size.isAccessibilitySize ? nil : names)
+                name
                 if trails { crest(30) }
             }
-            .padding(.bottom, 8)
+            // The two figures stand level, however many lines either name takes.
+            Spacer(minLength: 8)
             Text(call == .open ? team.mine ? "If you win" : "If they win" : "Picked to").textRole(.detail)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 switch call {
@@ -447,7 +446,7 @@ private struct ResultTile: View {
     private var small: some View {
         HStack(spacing: 7) {
             if !trails { crest(28) }
-            VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
+            VStack(alignment: trails ? .trailing : .leading, spacing: 1) {
                 name
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     switch call {
@@ -469,7 +468,7 @@ private struct ResultTile: View {
     }
 
     private var name: some View {
-        Text(team.name).textRole(.label).lineLimit(size.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.85).truncationMode(.middle)
+        Text(team.name).textRole(.title).lineLimit(size.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.85).truncationMode(.middle)
     }
 
     private func crest(_ size: CGFloat) -> some View { Crest(team: team, size: size).opacity(call == .loses ? 0.5 : 1) }
