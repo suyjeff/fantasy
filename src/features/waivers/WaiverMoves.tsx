@@ -96,12 +96,12 @@ const MoveCard = ({
               <span className={cx('num text-20 font-medium leading-none', gain > 0 ? 'text-ff-pos' : 'text-ff-text')}>{fmtSigned(gain, 1)}</span>
               <span className="font-mono text-10.5 text-ff-muted">{gainUnit}</span>
             </dd>
-            <dd className="mt-1 text-11 leading-snug text-ff-muted">{gainNote}</dd>
+            <dd className="mt-1 text-11 leading-snug text-ff-muted first-letter:uppercase">{gainNote}</dd>
           </div>
           <div className="min-w-0 border-s border-ff-line px-3 py-2" title={bid?.title}>
             <dt className="ff-label">Bid</dt>
             <dd className={cx('num mt-1 text-20 font-medium leading-none', bid ? 'text-ff-text' : 'text-ff-muted')}>{bid ? `$${bid.amount}` : '–'}</dd>
-            <dd className="mt-1 text-11 leading-snug text-ff-muted">{bid ? bid.note : 'no FAAB in this league'}</dd>
+            <dd className="mt-1 text-11 leading-snug text-ff-muted first-letter:uppercase">{bid ? bid.note : 'no FAAB in this league'}</dd>
             {ask && <dd className="mt-1.5">{ask}</dd>}
           </div>
         </dl>

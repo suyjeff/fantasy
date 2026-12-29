@@ -220,10 +220,8 @@ export const teamMood = (streak: number, playoffs: number | null, weeksLeft: num
   }
   urgency = round2(urgency)
   let text: string | null = null
-  if (urgency > 0) {
-    const lost = `lost ${-streak} straight`
-    text = urgency >= 0.5 ? `${lost}${bubble ? ' on the bubble' : ''}, looking to shake things up` : `${lost}${bubble ? ' on the bubble' : ''}, may be open to a move`
-  } else if (urgency < 0) text = `won ${streak} straight, little reason to change`
+  if (urgency > 0) text = `lost ${-streak} straight, may be open to a move`
+  else if (urgency < 0) text = `won ${streak} straight, little reason to change`
   return { streak, urgency, text }
 }
 

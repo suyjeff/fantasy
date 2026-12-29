@@ -106,7 +106,7 @@ export const weekSpan = (po: number[]) => (po.length === 1 ? `wk ${po[0]}` : `wk
 
 /** The bid's basis in words, so a range of "$1-1" never has to explain itself. */
 export const bidNote = (b: BidAdvice, min: number) =>
-  b.tier === 'stream' ? 'the minimum: streamers turn over weekly' : b.low === b.high ? (b.bid <= min ? 'the league minimum' : `league pays about $${b.low}`) : `league pays $${b.low}–${b.high}`
+  b.tier === 'stream' ? 'the minimum: streamers turn over weekly' : b.low === b.high ? (b.bid <= min ? 'the league minimum' : `Players like him go for about $${b.low} here`) : `Players like him go for $${b.low}–${b.high} here`
 
 /** " · wk 17 9.4": a playoff stream's projection in your later playoff weeks, to hold him through them. */
 export const laterText = (later?: { week: number; proj: number }[]) => (later?.length ? later.map((l) => ` · wk ${l.week} ${l.proj > 0 ? fmt(l.proj) : 'bye'}`).join('') : '')
@@ -153,7 +153,7 @@ export const holdFaab = (plan: Pick<WaiverPlan, 'upgrades'>) => plan.upgrades.le
 export const stashWhy = (data: LeagueData, s: WaiverPlan['stashes'][number]) => {
   const ctx = contextReasons(data.context[s.id], data.players)[0]
   return ctx
-    ? `${ctx.label}: ${typeof ctx.text === 'string' ? ctx.text.charAt(0).toLowerCase() + ctx.text.slice(1) : ctx.text}`
+    ? `${ctx.label}${typeof ctx.text === 'string' && ctx.text ? `: ${ctx.text.charAt(0).toLowerCase()}${ctx.text.slice(1)}` : ''}`
     : s.trend >= 1000
       ? `A hot add (${compact(s.trend)} today): grab ${objectOf(s.pos)} first`
       : `One of the best ${s.pos}s left; not a starter for you yet`

@@ -269,7 +269,7 @@ const caseFor = (facts: Facts[]): Reason[] =>
   facts.flatMap((f) => [
     ...(f.matchup === 'favorable' ? [{ tone: 'pos' as const, text: `${f.name} draws a soft matchup for a ${f.pos}` }] : []),
     ...(f.matchup === 'unfavorable' ? [{ tone: 'neg' as const, text: `${f.name} draws a tough matchup for a ${f.pos}` }] : []),
-    ...(f.status && f.play < 1 ? [{ tone: 'warn' as const, text: `${f.name} is ${f.status.toLowerCase()}: ${pct(f.play)} to play` }] : []),
+    ...(f.status && f.play < 1 ? [{ tone: 'warn' as const, text: `${f.name} is listed ${f.status.toLowerCase()}, ${pct(f.play)} to play` }] : []),
   ])
 
 /** The comparison read: `options` are player ids (head to head) or two sets of two (combos). */

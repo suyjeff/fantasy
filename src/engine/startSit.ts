@@ -531,9 +531,9 @@ export const whyClose = (v: Verdict, sum: Record<string, Summary>, name: (key: s
   if (v.pBeat < 0.5 && v.dMean >= 0.05) return `${edge}, but ${B} wins more weeks: ${A}’s average leans on ${pron(v.pick).his} big games.`
   const back =
     b.p90 - a.p90 >= 1
-      ? `${B} has the higher ceiling`
+      ? `${B} has more upside`
       : b.p10 - a.p10 >= 1
-        ? `${B} has the safer floor`
+        ? `${B} is steadier`
         : matchup(v.next) === 'favorable' && matchup(v.pick) !== 'favorable'
           ? `${B} has the softer matchup`
           : a.zero - b.zero >= 0.05

@@ -316,7 +316,7 @@ describe('the call', () => {
     const v = decide([opt('a', 15), opt('b', 14.4)])!
     const sum = { a: summarize(draws.a, { boom: 20, bust: 5 }), b: { ...summarize(draws.b, { boom: 20, bust: 5 }), p90: 40 } }
     const text = whyClose(v, sum, (k) => k.toUpperCase(), () => null)
-    expect(text).toBe('A projects more, but B has the higher ceiling.')
+    expect(text).toBe('A projects more, but B has more upside.')
     // Nothing back: the figures say it.
     expect(whyClose(v, { a: sum.a, b: sum.a }, (k) => k.toUpperCase(), () => null)).toBeNull()
   })

@@ -8,7 +8,7 @@ import type { Schedule } from './context'
 import type { MarketWeek } from '@/data/lines'
 import type { PlayerMap, TrendingEntry, WeekStats } from '@/data/types'
 import type { LeagueData } from '@/data/loadLeague'
-import { ordinal } from '@/shared/lib/format'
+import { compact, ordinal } from '@/shared/lib/format'
 import { mean, phi } from '@/shared/lib/num'
 
 export type StreamPos = 'QB' | 'RB' | 'WR' | 'TE' | 'K' | 'DEF'
@@ -298,8 +298,8 @@ export const streamReasons = (r: StreamRow, pos: StreamPos, teamCount = 32): Str
     const takeaways = (r.stats.int ?? 0) + (r.stats.fum_rec ?? 0)
     if (takeaways >= 1.3) out.push({ text: `Takeaway upside (${takeaways.toFixed(1)} projected)`, tone: 'pos' })
   } else {
-    if (r.teamTotal && r.teamTotal.pts >= 26) out.push({ text: `High-scoring offense (${pts(r.teamTotal)} implied)`, tone: 'pos' })
-    if (r.teamTotal && r.teamTotal.pts <= 19) out.push({ text: `Low-scoring offense (${pts(r.teamTotal)} implied)`, tone: 'neg' })
+    if (r.teamTotal && r.teamTotal.pts >= 26) out.push({ text: `High-scoring offense (${pts(r.teamTotal)} points expected)`, tone: 'pos' })
+    if (r.teamTotal && r.teamTotal.pts <= 19) out.push({ text: `Low-scoring offense (${pts(r.teamTotal)} points expected)`, tone: 'neg' })
     if (r.matchup && r.matchup.rank <= third) out.push({ text: `Soft matchup: ${r.opp} allows ${mostWords(r.matchup.rank, teamCount)} ${pos} points`, tone: 'pos' })
     if (r.matchup && r.matchup.rank > teamCount - third) out.push({ text: `Tough matchup: ${r.opp} allows ${mostWords(r.matchup.rank, teamCount)} ${pos} points`, tone: 'neg' })
     if (pos === 'QB' && (r.stats.rush_yd ?? 0) >= 25) out.push({ text: `Rushing floor (${Math.round(r.stats.rush_yd)} yds projected)`, tone: 'pos' })
@@ -307,7 +307,7 @@ export const streamReasons = (r: StreamRow, pos: StreamPos, teamCount = 32): Str
     if (pos === 'RB' && (r.stats.rush_att ?? 0) >= 12) out.push({ text: `Real share of the backfield (${Math.round(r.stats.rush_att)} carries)`, tone: 'pos' })
     if ((pos === 'WR' || pos === 'TE' || pos === 'RB') && (r.stats.rec_tgt ?? 0) >= 5) out.push({ text: `Steady targets (${r.stats.rec_tgt.toFixed(1)} projected)`, tone: 'pos' })
   }
-  if (r.trending >= 500) out.push({ text: r.trending >= 5000 ? `Hot add: ${r.trending.toLocaleString()} today` : `Picking up adds (${r.trending.toLocaleString()} today)`, tone: r.trending >= 5000 ? 'warn' : 'neutral' })
+  if (r.trending >= 500) out.push({ text: `${compact(r.trending)} adds on Sleeper today`, tone: r.trending >= 5000 ? 'warn' : 'neutral' })
   return out
 }
 

@@ -55,8 +55,11 @@ export const reasonParts = (s: Session, r: Reason) => ({
   tone: r.tone,
   parts: r.parts.map((p): Part => (typeof p === 'string' ? say(p) : { text: teamRef(s, p.team).name, player: null, team: String(p.team) })),
 })
-/** A reason the engine words for a list: plain text wherever the engine writes it. */
-export const line = (r: { text: unknown; label?: unknown; tone?: Tone }): ReasonLine => ({ tone: r.tone ?? 'neutral', label: typeof r.label === 'string' ? r.label : null, text: String(r.text) })
+/** A reason the engine words for a list: plain text wherever the engine writes it. A label that says it all is the text. */
+export const line = (r: { text: unknown; label?: unknown; tone?: Tone }): ReasonLine => {
+  const label = typeof r.label === 'string' ? r.label : null
+  return label && !r.text ? { tone: r.tone ?? 'neutral', label: null, text: label } : { tone: r.tone ?? 'neutral', label, text: String(r.text) }
+}
 
 /** Our projection for a week, and Sleeper's. */
 export const projection = (s: Session, id: string, week: number): Projection => ({ ours: fig(s.data.projectionsByWeek[week]?.[id]), sleeper: fig(s.data.sleeperByWeek[week]?.[id]) })

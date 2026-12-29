@@ -6,7 +6,7 @@
 //   Position groups  The lineup ahead, slot by slot, against the league's
 //                    average lineup. A room two points a week better than
 //                    average at each of two slots is a four-point strength.
-//   Lineup calls     Points scored per point of the best projected lineup,
+//   Lineup choices   Points scored per point of the best projected lineup,
 //                    against the league's rate, applied to this lineup.
 //   Injuries         Points a week the expected absences cost the lineup ahead.
 //   Luck             Wins against what the team's scores would earn if it
@@ -96,17 +96,17 @@ export const scoutTeam = (data: LeagueData, analysis: Analysis, models: Models, 
     }
   }
 
-  // Lineup calls, against the league's own rate.
+  // Lineup efficiency, against the league's own rate.
   const rating = models.forecast?.byId[rosterId]
   if (rating && models.forecast) {
     const edge = rating.lineupGap - models.forecast.leagueGap
     if (Math.abs(edge) >= MIN.efficiency) {
       facts.push({
         key: 'efficiency',
-        label: 'Lineup calls',
+        label: 'Lineup efficiency',
         value: edge,
         unit: '/wk',
-        detail: `starts ${Math.abs(rating.lineupGap).toFixed(1)} projected points a week below its best lineup, league ${Math.abs(models.forecast.leagueGap).toFixed(1)}`,
+        detail: `Loses ${Math.abs(rating.lineupGap).toFixed(1)} pts/wk to lineup choices, league average ${Math.abs(models.forecast.leagueGap).toFixed(1)}`,
         weight: Math.abs(edge),
       })
     }

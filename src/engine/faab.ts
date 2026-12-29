@@ -156,7 +156,7 @@ export const suggestBid = (
     return { bid, low: Math.min(mine, minBid), high: Math.max(Math.min(mine, minBid), bid), tier, reasons }
   }
   if (f.going.n) reasons.push({ text: `League pays $${low}–${high} for players like him`, tone: 'neutral' })
-  reasons.push({ text: `${input.gain >= 2 ? 'A clear upgrade' : input.gain >= 0.75 ? 'A real upgrade' : 'A small upgrade'} for you, worth about $${Math.round(worth)}`, tone: input.gain >= 0.75 ? 'pos' : 'neutral' })
+  reasons.push({ text: `${input.gain >= 2 ? 'A clear upgrade' : input.gain >= 0.75 ? 'A solid upgrade' : 'A small upgrade'} for you, worth about $${Math.round(worth)}`, tone: input.gain >= 0.75 ? 'pos' : 'neutral' })
   if (rush > 1) reasons.push({ text: 'A hot add: expect competition', tone: 'warn' })
   if (rich + 1 < Math.min(worth, market * 1.1) && rich + 1 <= mine) reasons.push({ text: `$${rich + 1} wins outright: no rival has more`, tone: 'pos' })
   if (f.weeksLeft <= 3) reasons.push({ text: 'Late in the season: spend it now', tone: 'warn' })

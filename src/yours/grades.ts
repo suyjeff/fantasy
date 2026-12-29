@@ -175,7 +175,7 @@ export const applyLessons = (
       signals.unshift({ text: 'you marked this manager as checked out', tone: 'neg' })
     } else if (Math.abs(p.offset) >= 0.2) {
       const up = p.offset > 0
-      signals.unshift({ text: `${up ? 'raised' : 'lowered'} by your ${p.n} grade${p.n === 1 ? '' : 's'} of this team`, tone: up ? 'pos' : 'neg' })
+      signals.unshift({ text: `${up ? 'raised' : 'lowered'} by your ${p.n} guess${p.n === 1 ? '' : 'es'} about this team`, tone: up ? 'pos' : 'neg' })
     }
   }
   const kept = (lessons.untouchable[idea.partnerId] ?? []).filter((id) => idea.get.includes(id))
@@ -186,7 +186,7 @@ export const applyLessons = (
   const cap = lessons.askCap[idea.partnerId]
   if (cap != null && read.perceivedAsk != null && read.perceivedAsk >= cap * 0.9) {
     x -= 1.2
-    signals.unshift({ text: 'as big an ask as one you said they refused', tone: 'neg' })
+    signals.unshift({ text: 'as big an ask as one you said they’d refuse', tone: 'neg' })
   }
   const useless = lessons.noUse[idea.partnerId]
   if (useless?.length && idea.give.every((id) => useless.includes(posOf(id) ?? ''))) {
