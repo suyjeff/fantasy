@@ -6,6 +6,7 @@ import { slotName } from '@/engine/lineup'
 import { closestFirst, decidedBy, winText, type MatchupRead } from '@/engine/matchupRead'
 import { kickoffDays, peersAt, playoffRoundOf, thinSides, weakSpots } from '@/engine/matchupPreview'
 import { findMoves, type Move } from '@/engine/moves'
+import { myPlayoffs } from '@/engine/playoffMode'
 import { playoffHome, finalPlaces } from '@/engine/playoffRoad'
 import { gameWinProb } from '@/engine/playoffPaths'
 import { hasScores, opponentRow } from '@/engine/power'
@@ -14,15 +15,17 @@ import { opensItself, revealRead, staleNow } from '@/engine/reveal'
 import { benchIds, rosterRows } from '@/engine/roster'
 import { nextGameOf } from '@/engine/sheets'
 import { not, type SlateGame, type SlatePlayer, type SlateSide } from '@/engine/slate'
+import { weeksToPlay } from '@/engine/waiverRead'
 import { boxScore, type PtsKind } from '@/engine/weekNow'
 import { ago, fmt, pct, recordText } from '@/shared/lib/format'
 import { injuryLabel, injuryWords, isOut } from '@/shared/lib/labels'
 import { isTeamUnit } from '@/shared/lib/pronoun'
 import { readStored } from '@/shared/lib/storage'
-import { chance, dayText, fig, gameText, holdFor, maybePlayer, maybeTeam, nameOf, NONE, playerRef, projection, rosterId, said, say, sayPlayer, signed, share, surnameOf, teamRef } from '../refs'
+import { capital, chance, dayText, fig, gameText, holdFor, maybePlayer, maybeTeam, nameOf, NONE, playerRef, projection, rosterId, said, sayPlayer, signed, share, surnameOf, teamRef } from '../refs'
 import { once, playoffsOf, weekOf, type Session } from '../session'
 import type { SleeperMatchup } from '@/data/types'
-import type { ChampionHead, Figure, GameRow, GameSlice, InjuryLine, LastResult, MatchupRow, MatchupSlice, MoveLine, Part, PastResult, PastWeekSlice, PlayoffHead, PlayingNow, RevealCard, Score, ScoreKind, SideScore, SlotSide, Stake, WeakSpot, WeekPhase, WeekSlice, WidgetSlice } from '../types'
+import type { ChampionHead, Figure, GameRow, GameSlice, InjuryLine, LastResult, MatchupRow, MatchupSlice, MoveLine, NextGame, PastResult, PastWeekSlice, PlayoffHead, PlayingNow, RevealCard, Score, ScoreKind, SideScore, SlotSide, Stake, WeakSpot, WeekPhase, WeekSlice, WidgetSlice } from '../types'
+import { warningsOf } from '../warnings'
 
 export const score = (kind: ScoreKind, value: number | null | undefined): Score => ({ kind, value: fig(value) })
 
@@ -81,7 +84,7 @@ const stakeOf = (s: Session, t: number): Stake | null => {
     const g = gameStakes(po, t, nameOf(s))
     // A game that can end your season has all three figures: where you stand, with a win, and with a loss.
     if (g?.kind === 'title') return { label: 'Title odds', now: chance(po.status(t)?.title), win: said(g.gap, g.value), loss: chance(0, 'out') }
-    return g && { win: said(null, g.value), loss: NONE, now: NONE, label: [g.label, g.sub].filter(Boolean).join(', ') }
+    return g && { win: said(null, g.value), loss: NONE, now: NONE, label: g.label }
   }
   const st = weekOf(s).slate.managers[t]?.stakes
   const now = s.models.forecast?.sim[t]
@@ -97,65 +100,78 @@ const storyOn = (s: Session, m: Move) => {
 }
 /** A lineup slot inside a sentence: "superflex", "flex", "WR". */
 const slotWord = (slot: string) => (slot === 'SF' || slot === 'SUPER_FLEX' ? 'superflex' : slot.endsWith('FLEX') ? 'flex' : slotName(slot))
-/** What to do, then the fact that makes it worth doing: the web's sentence (src/shared/ui/Moves), as parts, without the
- *  projections in it: what the move is worth stands beside it, and what it opens has the rest. */
-const sentence = (s: Session, m: Move): Part[] => {
-  const who = (id: string | null | undefined): Part => (id ? sayPlayer(s, id) : say('nobody'))
+type Said = Pick<MoveLine, 'title' | 'why' | 'brief'>
+/** A sentence's end, which "Kyle Pitts Sr." has already. */
+const stop = (text: string) => (text.endsWith('.') ? text : `${text}.`)
+/** What to do, and the fact that makes it worth doing: a row has one over the other, and a banner has both as one sentence,
+ *  `brief`. What the move is worth stands beside it, and what it opens has the rest. */
+const saying = (s: Session, m: Move): Said => {
+  const who = (id: string | null | undefined) => (id ? sayPlayer(s, id).text : 'nobody')
   const at = m.slot ? slotWord(m.slot) : ''
+  const start = (title: string, why: string): Said => ({ title, why, brief: `${stop(why)} ${title}` })
   switch (m.kind) {
-    case 'start':
-    {
-      const start = [say('Start '), who(m.inId), ...(m.outId ? [say(' over '), who(m.outId), ...(at ? [say(` at ${at}`)] : [])] : [say(` in your empty ${at} slot`)])]
-      if (m.play == null) return start
+    case 'start': {
+      const title = `Start ${who(m.inId)}`
       const he = m.inId && isTeamUnit(s.data.players[m.inId]?.pos) ? 'It’s' : 'He’s'
-      return [...start, say(`. ${he} ${pct(m.play)} to play.`), ...(m.backup ? [say(' If he sits, start '), who(m.backup)] : [])]
+      const risk = m.play == null ? '' : `. ${he} ${pct(m.play)} to play`
+      if (!m.outId) return { title, why: `Your ${at} slot is empty${risk}`, brief: `${title} at ${at}${risk}` }
+      return { title, why: risk ? `${stop(`Over ${who(m.outId)}${at ? ` at ${at}` : ''}`)} ${risk.slice(2)}` : `Over ${who(m.outId)}${at ? ` at ${at}` : ''}`, brief: risk ? `${stop(`${title} over ${who(m.outId)}`)} ${risk.slice(2)}` : `${title} over ${who(m.outId)}` }
     }
     case 'fill':
-      return [say('Add '), who(m.inId), ...(m.outId ? [say(' for '), who(m.outId), say(', who can’t score this week')] : [say(` for the empty ${at} slot`)])]
+      return start(`Add ${who(m.inId)}`, m.outId ? `${who(m.outId)} can’t score this week` : `Your ${at} slot is empty`)
     case 'cover': {
-      // "Out" early in the week is often last week's tag: with a chance he plays, he is only listed so.
-      const status = injuryWords(m.status ?? '')
-      const lead = [who(m.outId), say(!m.play ? ` is ${status}. ` : status === 'out' ? ' is listed out. ' : ` is ${status}, ${pct(m.play)} to play. `)]
-      if (!m.inId) return [...lead, say('If he sits, start '), who(m.backup)]
-      const have = m.backup ? [say(`Your backup ${at} is `), who(m.backup), say('. Add ')] : [say(`You have no other ${at}. Add `)]
-      return [...lead, ...have, who(m.inId)]
+      const out = `${who(m.outId)} is ${injuryWords(m.status ?? '')}`
+      if (m.inId) return start(`Add ${who(m.inId)}`, out)
+      if (m.play === 0) return start(`Start ${who(m.backup)}`, out)
+      return { title: `Start ${who(m.backup)}`, why: `If ${who(m.outId)} sits`, brief: `${stop(out)} Start ${who(m.backup)} if he sits` }
     }
-    case 'bye':
-    {
+    case 'bye': {
       const bye = !!m.outId && gameText(s, s.data.players[m.outId]?.team, m.week ?? 0) === 'BYE'
-      return [say(`Week ${m.week}: `), ...(m.outId ? [who(m.outId), say(bye ? ' has a bye' : ' can’t play')] : [say(`${at} is empty`)]), say(` and you have no other ${at}. Add `), who(m.inId)]
+      return start(`Add ${who(m.inId)}`, m.outId ? `${who(m.outId)} ${bye ? 'has a bye' : 'can’t play'} in week ${m.week}` : `Your ${at} slot is empty in week ${m.week}`)
     }
-    case 'add':
-      return [say('Add '), who(m.inId), ...(m.outId ? [say(', drop '), who(m.outId)] : []), ...(at ? [say(`: starts at ${at}`)] : [])]
+    case 'add': {
+      const title = `Add ${who(m.inId)}`
+      return m.outId ? { title, why: `Drop ${who(m.outId)}`, brief: `${title}, drop ${who(m.outId)}` } : { title, why: at ? `He starts at ${at}` : null, brief: title }
+    }
     case 'role': {
-      const id = m.inId ?? m.outId ?? ''
-      const had = ` had ${m.last} touches last game, ${m.inId ? 'up' : 'down'} from ${fmt(m.prior, 0)}. `
-      return [sayPlayer(s, id), say(had + (m.inId ? 'Consider starting him.' : 'Check why before you start him.'))]
+      const title = who(m.inId ?? m.outId)
+      const why = `${m.last} carries and targets last game, ${m.inId ? 'up' : 'down'} from ${fmt(m.prior, 0)}`
+      return { title, why, brief: `${title} had ${why}` }
     }
     case 'news': {
-      // Its age stands apart, as the move's figure.
-      return [who(m.outId), say(`: ${storyOn(s, m)?.headline ?? ''}`)]
+      const [title, why] = [who(m.outId), storyOn(s, m)?.headline ?? '']
+      return { title, why, brief: `${title}: ${why}` }
     }
   }
 }
 /** This week's lineup is set player by player, as their games kick off: a move with one who has played is no move. */
 const isLocked = (s: Session, m: Move) =>
   m.week === weekOf(s).week && [m.inId, m.outId, m.backup].some((id) => id && scoreNow(s, id).kind !== 'proj')
-const movesOf = (s: Session): MoveLine[] =>
-  s.me == null
-    ? []
-    : findMoves(s.data, s.analysis, s.me, { perceived: s.models.perceived }).filter((m) => !isLocked(s, m) && (m.kind !== 'news' || storyOn(s, m))).map((m) => ({
+/** Once the playoffs are on, a move is for a week you still have a game in. News of your players is news all the same. */
+const canHelp = (s: Session) => {
+  const pm = myPlayoffs(s.data, s.me)
+  const weeks = s.me == null ? null : weeksToPlay(pm, playoffsOf(s).status(s.me))
+  return (m: Move) => m.kind === 'news' || m.kind === 'role' || !pm.on || (weeks != null && (m.week == null || weeks.includes(m.week)))
+}
+const movesOf = (s: Session): MoveLine[] => {
+  if (s.me == null) return []
+  const helps = canHelp(s)
+  return findMoves(s.data, s.analysis, s.me, { perceived: s.models.perceived })
+    .filter((m) => !isLocked(s, m) && helps(m) && (m.kind !== 'news' || storyOn(s, m)))
+    .map((m) => ({
         key: m.key,
         kind: m.kind,
         week: m.week,
-        parts: sentence(s, m),
-        worth: m.kind === 'news' ? said(null, ago(storyOn(s, m)!.at)) : m.kind === 'role' ? signed((m.last ?? 0) - (m.prior ?? 0), 0) : signed(m.gain),
-        worthOf: m.kind === 'news' ? null : m.kind === 'role' ? 'touches' : m.week != null ? 'pts' : 'pts/wk',
+        ...saying(s, m),
+        // What a backup is worth counts the chance he is needed, which a figure beside him can't say.
+        worth: m.kind === 'cover' ? null : m.kind === 'news' ? said(null, ago(storyOn(s, m)!.at)) : m.kind === 'role' ? signed((m.last ?? 0) - (m.prior ?? 0), 0) : signed(m.gain),
+        worthOf: m.kind === 'news' || m.kind === 'cover' ? null : m.kind === 'role' ? 'chances' : m.week != null ? 'pts' : 'pts/wk',
         tone: m.kind === 'news' ? 'neutral' : m.kind === 'role' && !m.inId ? 'warn' : 'pos',
         in: maybePlayer(s, m.inId),
         out: maybePlayer(s, m.outId),
         urgency: m.urgency,
       }))
+}
 
 // ---------- The NFL's games ----------
 
@@ -217,7 +233,8 @@ const injuriesOf = (s: Session): InjuryLine[] => {
   const team = s.analysis.teamById[s.me]
   const starting = new Set(team.roster.starters ?? [])
   return team.players
-    .filter((id) => s.data.players[id]?.injury)
+    // One who has played this week is no longer in doubt.
+    .filter((id) => s.data.players[id]?.injury && scoreNow(s, id).kind === 'proj')
     .map((id) => {
       const status = s.data.players[id].injury!
       const note = s.data.context[id]?.notes.find((n) => n.kind === 'status')
@@ -244,20 +261,19 @@ const pastResult = (s: Session, week: number): PastResult => {
   const other = opponentRow(ms, mine)
   return { week, result: mine && other ? resultOf(mine.points, other.points) : null, mine: fig(mine?.points), theirs: fig(other?.points), opponent: maybeTeam(s, other?.roster_id) }
 }
-/** The next game past this week's, or this week's until the season is on: from the forecast where it is the coming week's, else the league's schedule. */
-const nextUp = (s: Session): WeekSlice['next'] => {
-  if (s.me == null) return null
-  const { data, models } = s
+/** Your next games past this week's, three at most: from the forecast where it is the coming week's, else the league's schedule. */
+const nextUp = (s: Session): NextGame[] => {
+  if (s.me == null) return []
+  const { data, models, me } = s
   const w = weekOf(s)
   const now = w.on ? w.week : w.week - 1
-  const soon = nextGameOf(models, s.me)
-  if (soon && soon.week > now) return { week: soon.week, opponent: teamRef(s, soon.opp), win: chance(soon.p) }
-  for (const week of data.futureWeeks.filter((x) => x > now)) {
-    const row = data.matchupsByWeek[week]?.find((m) => m.roster_id === s.me)
+  const soon = nextGameOf(models, me)
+  return data.futureWeeks.filter((x) => x > now).flatMap((week): NextGame[] => {
+    if (soon?.week === week) return [{ week, opponent: teamRef(s, soon.opp), win: chance(soon.p) }]
+    const row = data.matchupsByWeek[week]?.find((m) => m.roster_id === me)
     const opp = opponentRow(data.matchupsByWeek[week] ?? [], row)?.roster_id
-    if (opp != null) return { week, opponent: teamRef(s, opp), win: models.forecast ? chance(gameWinProb(models.forecast, { week, a: s.me, b: opp })) : NONE }
-  }
-  return null
+    return opp == null ? [] : [{ week, opponent: teamRef(s, opp), win: models.forecast ? chance(gameWinProb(models.forecast, { week, a: me, b: opp })) : NONE }]
+  }).slice(0, 3)
 }
 
 export const revealCard = (s: Session): RevealCard => {
@@ -328,7 +344,7 @@ export const week = (s: Session): WeekSlice => {
     champion: championHead(s),
     poll: w.on && w.poll,
     wake: w.on ? w.wake : null,
-    warnings: s.data.warnings,
+    warnings: warningsOf(s.data.warnings),
   }
 }
 
@@ -426,7 +442,7 @@ export const matchup = (s: Session, arg: { a: string; b: string; week: number | 
   if (!m) return null
   const peers = peersAt(s.data, s.analysis, m.week)
   const thin = thinSides(m, s.me)
-  const weak = (x: 'a' | 'b'): WeakSpot[] => (thin.includes(x) && !isOver(m) ? weakSpots(m, x, s.data, peers).map((k) => ({ slot: k.slot, player: maybePlayer(s, k.id), text: k.text })) : [])
+  const weak = (x: 'a' | 'b'): WeakSpot[] => (thin.includes(x) && !isOver(m) ? weakSpots(m, x, s.data, peers, 0.75).map((k) => ({ slot: k.slot, player: maybePlayer(s, k.id), text: capital(k.text) })) : [])
   return {
     week: m.week,
     matchup: matchupRow(s, m),

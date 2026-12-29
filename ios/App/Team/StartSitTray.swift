@@ -52,11 +52,11 @@ private struct StartSitPage: View {
             several(choices)
         }
         edge
-        let reasons = (slice.why.map { [Reason($0, .pos)] } ?? []) + slice.reasons.map { Reason($0) }
+        let reasons = (slice.why.map { [Reason($0)] } ?? []) + slice.reasons.map { Reason($0) }
         if !reasons.isEmpty { Panel("Reasons") { Reasons(reasons) } }
         let faced = choices.filter { $0.facts?.matchup != nil }
         if !faced.isEmpty { Panel("Matchups") { Lines(faced) { choice in if let matchup = choice.facts?.matchup { Faced(player: choice.player, matchup: matchup) } } } }
-        if !slice.scenarios.isEmpty { Panel("Reasons to Switch") { Reasons(slice.scenarios.map { Reason($0.text) }) } }
+        if !slice.scenarios.isEmpty { Panel("Switch If") { Reasons(slice.scenarios.map { Reason($0.text) }) } }
     }
 
     /// Two of them: their odds as the figures, and under them everything else that is measured of both.
@@ -77,7 +77,9 @@ private struct StartSitPage: View {
     /// Three or four: each at the head of his column.
     private func several(_ choices: [Choice]) -> some View {
         let isLong = choices.contains { $0.player.brief.count > (choices.count > 3 ? 7 : 10) }
-        return Panel {
+        return Panel(choices.first(where: \.picked).map { "Start \($0.player.brief)" } ?? "No Clear Start") {
+            verdict
+        } content: {
             MeasureRow {
                 ForEach(choices) { choice in
                     Opens(.player(choice.id), said: choice.spoken, press: .tile) {
@@ -97,23 +99,20 @@ private struct StartSitPage: View {
                     }
                 }
             } corner: {
-                verdict.frame(height: size.isAccessibilitySize ? nil : 5 + (choices.count > 3 ? 48 : 58) + 5)
+                Text("Players").detailed().accessibilityHidden(true).frame(height: size.isAccessibilitySize ? nil : 5 + (choices.count > 3 ? 48 : 58) + 5)
             }
             .padding(.bottom, 10)
             Comparison([row("Top score", choices.map(\.option.top))] + rows(choices), names: choices.map(\.player.full))
         }
     }
 
-    /// How sure the pick is, in the middle of the pictures' height.
+    /// How sure the pick is.
     private var verdict: some View {
         let call = TeamWords.verdict(slice)
-        return VStack(alignment: .leading, spacing: 4) {
-            switch call {
-            case .clear: IconImage(.helps, size: 24).foregroundStyle(Ink.up)
-            case .close: IconImage(.balance, size: 24).foregroundStyle(Ink.warn)
-            case .none: IconImage(.unsure, size: 24).foregroundStyle(Ink.detail)
-            }
-            Text(call.rawValue).textRole(.label).lineLimit(2).minimumScaleFactor(0.8)
+        return switch call {
+        case .clear: Pill(call.rawValue, tone: .pos, icon: .helps)
+        case .close: Pill(call.rawValue, tone: .warn, icon: .balance)
+        case .none: Pill(call.rawValue, icon: .unsure)
         }
     }
 
@@ -124,7 +123,7 @@ private struct StartSitPage: View {
             slice.points.isNone ? nil : StatItem("Points gained", slice.points.text), odds ? StatItem("Win odds", slice.odds.text, tone: Tone.of(slice.odds.n ?? 0, edge: 0)) : nil,
         ].compactMap { $0 }
         if !items.isEmpty { FigureTiles(items) }
-        if let tip = slice.tip { Banner(tip, icon: .tip).onPage() }
+        if let tip = slice.tip { Banner(tip, icon: .info).onPage() }
     }
 
     private func rows(_ choices: [Choice]) -> [ComparisonRow] {

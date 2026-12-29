@@ -36,14 +36,14 @@ private func week(_ league: String) throws -> WeekSlice {
     }
   }
   @Test("The next decision is the first that is one; news isn't") func decision() throws {
-    let (next, rest) = WeekWords.moves(try week("asgm11").moves)
+    let (next, rest, _) = WeekWords.moves(try week("asgm11").moves)
     #expect(next?.kind == .add)
     #expect(rest.map(\.kind) == [.add])
     #expect(next.flatMap(WeekWords.route) == .waiver("4227"))
     // News with no headline is not sent, and no recording has one: the adds stand in for it.
     let news = rest.map { move in var copy = move; copy.kind = .news; return copy }
     #expect(WeekWords.moves(news).next == nil)
-    #expect(WeekWords.moves(news).rest == news)
+    #expect(WeekWords.moves(news).rest.isEmpty && WeekWords.moves(news).news == news)
     for league in try Golden.leagues() { for move in try week(league).moves { #expect(WeekWords.route(move) != nil, "\(league) \(move.key)") } }
   }
   @Test("Who is left, and where a live score is heading") func sides() throws {
@@ -74,9 +74,9 @@ private func week(_ league: String) throws -> WeekSlice {
     }
   }
   @Test("Stakes in the season, and in the playoffs where a loss ends it") func stakes() throws {
-    #expect(WeekWords.stakes(try week("live13").stakes).map(\.value) == ["87%", ">99%", "75%"])
-    #expect(WeekWords.stakes(try week("playoffs15").stakes) == [.init(label: "Now", value: "8%"), .init(label: "With a win", value: "15%"), .init(label: "With a loss", value: "0%")])
-    #expect(WeekWords.stakes(nil).isEmpty)
+    #expect(WeekWords.stakes(try week("live13").stakes) == .init(now: "87%", win: ">99%", loss: "75%"))
+    #expect(WeekWords.stakes(try week("playoffs15").stakes) == .init(now: "8%", win: "15%", loss: "0%"))
+    #expect(WeekWords.stakes(nil) == nil)
   }
   @Test("NFL games: the score once there is one, and no swing once it's over") func games() throws {
     let games = try week("live13").games

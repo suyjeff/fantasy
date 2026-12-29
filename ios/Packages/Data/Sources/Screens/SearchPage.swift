@@ -35,7 +35,8 @@ public enum SearchWords {
   /// Where a page of the web app's is here, from its address ("teams/standings"). Nil for one with no place yet.
   public static func route(_ page: String) -> Route? {
     switch page.prefix(while: { $0 != "/" }) {
-    case "dash", "slate": .tab(.week)
+    case "dash": .tab(.week)
+    case "slate": .games
     case "me": page == "me/lineup" ? .part(.lineup) : page == "me/roster" || page == "me/news" ? .part(.roster) : .tab(.team)
     case "waivers": .part(.waivers)
     case "startsit": .part(.lineup)

@@ -4,7 +4,7 @@ import Screens
 import Slices
 import SwiftUI
 
-/// A trade put together by hand: a card for each team and whom it sends, with what it comes to always in view. Swiping it down
+/// A trade put together by hand: a card for each team and whom it sends, with what it comes to always in view. Closing it
 /// puts it over the tab bar; only Discard throws it away, and that can be taken back.
 struct Builder: View {
     let app: AppModel
@@ -36,7 +36,7 @@ struct Builder: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: TeamID.self) { DealRosterPage(team: $0, league: league, edit: edit) }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Label("Minimize", icon: .down) } }
+                ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Label("Close", icon: .close) } }
                 ToolbarItem(placement: .topBarTrailing) { Button(role: .destructive) { app.discard() } label: { Label("Discard", icon: .trash) }.tint(Ink.down.color(in: app.theme)) }
             }
         }
@@ -108,7 +108,7 @@ struct Builder: View {
                 trouble = nil
             } catch is CancellationError {
             } catch {
-                trouble = error.localizedDescription
+                trouble = error.said(or: "That didn’t work. Try again.")
                 Feel.error.play()
             }
         }
@@ -228,7 +228,7 @@ private struct Verdict: View {
                 IconImage(.trades, size: 24).foregroundStyle(Ink.detail)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(!slice.active ? TradeWords.start(slice) : slice.unpriced ? "No games left to project" : slice.word)
+                Text(!slice.active ? TradeWords.start(slice) : slice.unpriced ? "No games left this season" : slice.word)
                     .textRole(.label)
                 if problems > 0 {
                     Text(problems == 1 ? "1 problem" : "\(problems) problems").textRole(.detail).toned(.warn)
@@ -281,7 +281,7 @@ private struct DealRosterPage: View {
         let toYou = mine || row.toYou.isNone ? nil : row.toYou.text
         return Button { edit(.toggle(row.player.id, in: deal)) } label: {
             HStack(spacing: 12) {
-                Chosen(isOn: row.inDeal)
+                CheckMark(isOn: row.inDeal)
                 ListRow(row.player.full, detail: Spoken.sentence([row.player.pos, toYou.map { "\($0) for you" }])) { Face(player: row.player) } figures: {
                     ScoreText(row.perWeek.text, .projected)
                 }
@@ -297,29 +297,60 @@ private struct DealRosterPage: View {
 
     private func money(_ deal: DealArg, most: Int) -> some View {
         let paid = deal.faab.first { $0.from == team }?.dollars ?? 0
-        return Stepper(value: Binding { paid } set: { edit(.pay($0, from: team, in: deal)) }, in: 0...max(most, paid)) {
-            Text("$\(paid) of $\(most)").textRole(.body)
-        }
-        .frame(minHeight: 44)
+        return MoneyField(paid: paid, most: max(most, paid)) { edit(.pay($0, from: team, in: deal)) }
     }
 }
 
-/// Whether somebody is in the trade: a tick on your colour, or an empty ring.
-private struct Chosen: View {
-    let isOn: Bool
+/// Dollars to send: typed, or a dollar at a time.
+private struct MoneyField: View {
+    let paid: Int
+    let most: Int
+    let pay: (Int) -> Void
+    /// What is being typed, until it is done.
+    @State private var typed: String?
+    @FocusState private var isTyping: Bool
+    @ScaledMetric(relativeTo: .body) private var width = 64.0
 
     var body: some View {
-        ZStack {
-            if isOn {
-                Circle().fill(Ink.hero)
-                IconImage(.check, size: 15).foregroundStyle(Ink.onHero)
-            } else {
-                Circle().strokeBorder(Ink.detail.opacity(0.6), lineWidth: 1.5)
+        Beside(spacing: 12) {
+            HStack(spacing: 8) {
+                HStack(spacing: 2) {
+                    Text("$").foregroundStyle(Ink.detail)
+                    TextField("FAAB to send", text: Binding { typed ?? "\(paid)" } set: { typed = String($0.filter(\.isNumber).prefix(5)) })
+                        .keyboardType(.numberPad)
+                        .focused($isTyping)
+                        .accessibilityIdentifier("faab")
+                }
+                .textRole(.figure)
+                .padding(.horizontal, 14)
+                .frame(width: width + 28)
+                .frame(minHeight: 44)
+                .ground(.box, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay { if isTyping { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Ink.accent, lineWidth: 2) } }
+                .contentShape(Rectangle())
+                .onTapGesture { isTyping = true }
+                Text("of $\(most)").detailed()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Stepper("FAAB to send", value: Binding { paid } set: { pay($0) }, in: 0...most).labelsHidden()
+        }
+        .frame(minHeight: 44)
+        .onChange(of: isTyping) { if isTyping { typed = paid == 0 ? "" : "\(paid)" } else { settle() } }
+        .onDisappear(perform: settle)
+        // The number pad has no key that ends it.
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { isTyping = false }
             }
         }
-        .frame(width: 24, height: 24)
-        .dynamicTypeSize(...DynamicTypeSize.large)
-        .accessibilityHidden(true)
+    }
+
+    private func settle() {
+        guard let typed else { return }
+        self.typed = nil
+        let new = min(most, Int(typed) ?? 0)
+        if new != paid { pay(new) }
     }
 }
 

@@ -30,8 +30,6 @@ import Testing
     #expect(SettingsWords.seasons(espn, slice)[1].opens == LoadArg(provider: .espn, leagueId: "1234567", teamId: "4", season: "2025"))
   }
   @Test("Words") func words() {
-    #expect(SettingsWords.account(open) == ("Sleeper user", "@manager5"))
-    #expect(SettingsWords.account(LoadArg(provider: .espn, leagueId: "1234567")) == ("ESPN league", "1234567"))
     #expect(SettingsWords.ahead(slice.weeksAhead) == "Trades and free agents are valued on weeks 13–17.")
     #expect(SettingsWords.ahead([14]) == "Trades and free agents are valued on week 14.")
     #expect([1, 1.5].map(SettingsWords.weight) == ["1×", "1.5×"])

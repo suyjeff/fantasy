@@ -4,21 +4,14 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Your team's picture, at the end of Week's title: it opens Settings, and held, another league or an earlier season.
+/// Your team's picture, at the end of Week's title: it opens Settings, and held, another of your leagues.
 struct LeagueButton: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
         Menu {
-            if let league = app.league, let asked = league.asked {
-                let (leagues, seasons) = (SettingsWords.leagues(asked, league.settings), SettingsWords.seasons(asked, league.settings))
-                if !leagues.isEmpty {
-                    Picker("League", selection: app.choice(of: leagues)) { ForEach(leagues) { Text($0.name).tag($0.id) } }.pickerStyle(.inline)
-                }
-                if !seasons.isEmpty {
-                    Picker("Season", selection: app.choice(of: seasons)) { ForEach(seasons) { Text($0.name).tag($0.id) } }.pickerStyle(.menu)
-                }
-            }
+            Picker("League", selection: app.openLeague) { ForEach(app.leagues.all) { Label($0.title, icon: .league).tag($0.id) } }.pickerStyle(.inline)
+            Button { app.isAdding = true } label: { Label("Add League", icon: .add) }
             Button { app.trail.open(.settings) } label: { Label(SettingsWords.title, icon: .settings) }
         } label: {
             Group {
@@ -36,6 +29,13 @@ struct LeagueButton: View {
 }
 
 extension AppModel {
+    /// The open one of the app's leagues, and opening another.
+    var openLeague: Binding<String> {
+        Binding { self.leagues.openID ?? "" } set: { id in
+            guard id != self.leagues.openID, let league = self.leagues.all.first(where: { $0.id == id }) else { return }
+            self.choose(league.arg)
+        }
+    }
     /// The open one of these, and opening another.
     func choice(of choices: [SettingsWords.Choice]) -> Binding<String> {
         Binding { choices.first { $0.isOpen }?.id ?? "" } set: { id in

@@ -31,7 +31,11 @@ const record = (s: Session, id: number) => (s.analysis.seasonById[id] ? recordTe
 const oddsOf = (s: Session, id: number): { playoffs: Figure; title: Figure; status: string | null } => {
   const po = playoffsOf(s)
   const sim = s.models.forecast?.sim[id]
-  if (!po.set) return { playoffs: simChance(sim, 'playoffs'), title: simChance(sim, 'title'), status: null }
+  if (!po.set) {
+    // Who is in or out comes with the odds, so it is held with them until the reveal.
+    const clinch = holdOf(s) ? null : sim?.clinch
+    return { playoffs: simChance(sim, 'playoffs'), title: simChance(sim, 'title'), status: clinch === 'in' ? 'Clinched' : clinch === 'out' ? 'Eliminated' : null }
+  }
   const at = po.status(id)
   const title = po.title(id)
   const made = at?.kind === 'bowl' ? 'out' : 'in'
@@ -296,6 +300,8 @@ export const roundRecap = (s: Session, a: { round: number | null }): RoundRecapS
 
 // ---------- The reveal ----------
 
+const SHOWN_BESIDE = /^(Week-high |Week-low |\d+\w\w-most points, |Left [\d.]+ on the bench|Bench call cost the game)/
+
 /** The week a reveal asked for gets, or why it can't be shown. */
 export const revealFor = (s: Session, week: number | null) => revealAsked(s.data, revealRead(s.data, Date.now()), week ?? 'latest')
 export const revealSource = recapOf
@@ -336,7 +342,8 @@ export const reveal = (s: Session, a: { week: number | null }): RevealSlice => {
       win: chance(t.winProb),
       accuracy: share(t.accuracy),
       bench: fig(t.bench),
-      reasons: t.reasons.map((r) => reasonParts(s, r)),
+      // The figures beside them have the score, the place and the bench, and `miss` the call that cost it.
+      reasons: t.reasons.map((r) => reasonParts(s, r)).filter((r) => !SHOWN_BESIDE.test(r.parts.map((x) => x.text).join(''))),
       miss: miss && { sat: playerRef(s, miss.sat), started: playerRef(s, miss.started), satPts: fig(miss.satPts), startedPts: fig(miss.startedPts), decisive: !!miss.decisive },
       oddsBefore: o ? simChance(o.before, 'playoffs') : null,
       oddsAfter: o ? simChance(o.after, 'playoffs') : null,
@@ -455,16 +462,17 @@ export const method = (s: Session): MethodSlice => {
   const { data, analysis, models } = s
   const f = models.forecast
   const games = data.regularWeeks.length * analysis.teams.length
+  const built = [games && `${games} team games this season`, data.history && `${data.history.weeks.length} weeks of last season`].filter(Boolean)
   return {
     steps: [
-      { title: 'Projections', text: 'Points for every player in every week left, from Sleeper’s projections, expert ranks, prop lines and injuries.', figure: data.horizon.length ? `${data.horizon.length} ${data.horizon.length === 1 ? 'week' : 'weeks'} ahead` : null },
+      { title: 'Projections', text: 'Points for every player in every week ahead, from Sleeper’s projections, expert ranks, prop lines and injuries.', figure: data.horizon.length ? `${data.horizon.length} ${data.horizon.length === 1 ? 'week' : 'weeks'} ahead` : null },
       { title: 'Player Values', text: 'A player is worth his points over the best free agent, given your league’s size and lineup slots.', figure: `${Object.keys(analysis.market).length.toLocaleString('en-US')} players` },
       { title: 'Season Simulation', text: 'Plays the rest of the season out, with every team’s good and bad weeks. The odds are how often each thing happens.', figure: f ? `${f.sims.toLocaleString('en-US')} seasons` : null },
-      { title: 'Trade Ideas', text: 'Searches for trades that help both lineups, and reads how likely each manager is to say yes from how they have traded.', figure: `${models.behavior.trades.length} ${models.behavior.trades.length === 1 ? 'trade' : 'trades'} read` },
+      { title: 'Trade Ideas', text: 'Searches for trades that help both lineups, and reads how likely each manager is to say yes, from their past trades and how active they are.', figure: `${models.behavior.trades.length} ${models.behavior.trades.length === 1 ? 'trade' : 'trades'} read` },
     ],
     trust: [
-      ...(f ? [`A team strays about ${fmt(f.sigma, 0)} points from its projection in a week, so a single game stays close to a coin flip.`] : []),
-      `Built on ${games} team games this season${data.history ? `, and ${data.history.weeks.length} weeks of last season` : ''}.`,
+      ...(f ? [`Teams finish about ${fmt(f.sigma, 0)} points off their projection in a typical week, so upsets are common.`] : []),
+      ...(built.length ? [`Built on ${built.join(', and ')}.`] : []),
       'Your own projections and trade guesses count only for you, on this iPhone.',
     ],
   }

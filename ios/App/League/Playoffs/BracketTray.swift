@@ -226,7 +226,7 @@ private struct FinalPair: View {
     let before: ArraySlice<BracketDraw.Round>
 
     var body: some View {
-        Pair(.small, mine: game.a.team?.mine == true ? .first : game.b.team?.mine == true ? .second : nil, mark: .icon(.trophy)) { place in
+        Pair(.small, mine: game.a.team?.mine == true ? .first : game.b.team?.mine == true ? .second : nil, mark: .gold(.trophy)) { place in
             let side = place == .first ? game.a : game.b
             if let team = side.team {
                 let (figure, won) = (BracketWords.figure(side, in: game), game.winner == team.id)

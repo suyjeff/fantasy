@@ -127,7 +127,7 @@ extension JSON {
       }
     }
     #expect(refused.sorted() == [
-      "action", "basis", "clinch", "graded", "horizon", "key", "kind", "lean", "leverageState", "luck", "matchup", "mode",
+      "action", "basis", "clinch", "graded", "horizon", "key", "kind", "leverageState", "luck", "matchup", "mode",
       "oddsState", "own", "phase", "pick", "provider", "result", "risk", "scope", "search", "side", "sort", "state", "strength",
       "tier", "tone", "totalFrom", "unit", "why",
     ])

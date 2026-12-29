@@ -169,7 +169,7 @@ public final class League {
       try check(turn)
       stage = .ready
     } catch {
-      if turn == self.turn { stage = .failed(error.localizedDescription) }
+      if turn == self.turn { stage = .failed(error.said(or: "Check your connection and try again.")) }
       throw error
     }
   }
@@ -262,7 +262,7 @@ public final class League {
       saved.write(settings, at: asOf.at, for: .settings, of: asked)
       saveSoon()
     } catch {
-      if turn == self.turn { trouble = error.localizedDescription }
+      if turn == self.turn { trouble = error.said(or: "Your league couldn’t be updated.") }
     }
   }
 
@@ -364,7 +364,7 @@ public final class League {
       try await engine.extras()
       await show(turn)
     } catch {
-      if turn == self.turn { trouble = error.localizedDescription }
+      if turn == self.turn { trouble = error.said(or: "Your league couldn’t be updated.") }
     }
     return isNew
   }

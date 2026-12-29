@@ -3,30 +3,40 @@
 import { contextReasons } from '@/engine/contextNotes'
 import { availabilityReader, type FaSort, type PosFilter } from '@/engine/availability'
 import { playRisk } from '@/engine/context'
-import { eliminationGame } from '@/engine/elimination'
 import type { BidAdvice } from '@/engine/faab'
-import { slotName } from '@/engine/lineup'
+import { optimalLineup, slotName, type LineupPlayer } from '@/engine/lineup'
 import { dropCandidates } from '@/engine/moves'
 import { checkLineup, closestStart, freshNews, lineupRowsOf, newsPulledAt, slotStrengths, teamKpis } from '@/engine/myTeam'
 import { findFreeAgents, freeAgents as freePool, startableAt } from '@/engine/playerList'
 import { myPlayoffs } from '@/engine/playoffMode'
 import { benchIds, rosterRows } from '@/engine/roster'
 import { scoutTeam, type ScoutFact } from '@/engine/scout'
-import { addFacts, bidNote, bidOn, bidReasons, faabStanding, holdFaab, pickupNote, stashWhy, streamBoard, streamPicks, streamPositions, streamWeeks, tier, weeksToPlay } from '@/engine/waiverRead'
+import { pairSwaps } from '@/engine/swaps'
+import { addFacts, bidNote, bidOn, bidReasons, faabStanding, holdFaab, pickupNote, streamBoard, streamPicks, streamPositions, streamWeeks, tier, weeksToPlay } from '@/engine/waiverRead'
 import { waiverTargets } from '@/engine/waiverTargets'
 import { streamReasons, waiverPlan, type StreamPos } from '@/engine/waivers'
 import type { NewsItem } from '@/data/news'
-import { fmt, fmtSigned, listAnd, ordinal, signedPct } from '@/shared/lib/format'
+import { compact, fmt, fmtSigned, listAnd, ordinal, signedPct } from '@/shared/lib/format'
 import { availabilityText } from '@/shared/lib/labels'
 import { objectOf, pronouns } from '@/shared/lib/pronoun'
 import { startSitEnv, startSitRead, startSitSeeds, type Read } from '@/yours/startSitRead'
-import { chance, count, dollars, fig, gameText, line, maybePlayer, NONE, playerRef, projection, said, share, signed, teamRef } from '../refs'
+import { chance, count, dollars, fig, gameText, line, maybePlayer, NONE, playerRef, projection, said, share, signed } from '../refs'
 import { aheadWeek, holdOf, once, playoffsOf, statusOf, trendingOf, weekOf, type Session } from '../session'
 import type { Bid, Fact, Figure, FreeAgentsSlice, LineupSlice, NewsLine, ReasonLine, RosterLine, RosterSlice, StartSitSlice, StreamersSlice, WaiverMove, WaiversSlice, WaiverSlice } from '../types'
 import { scoreNow } from './week'
 
 const mine = (s: Session) => (s.me != null ? s.analysis.teamById[s.me] : null)
-export const reasonsOn = (s: Session, id: string): ReasonLine[] => contextReasons(s.data.context[id], s.data.players).map(line)
+export const reasonsOn = (s: Session, id: string): ReasonLine[] =>
+  contextReasons(s.data.context[id], s.data.players).map((r) => {
+    const x = line(r)
+    // One big game isn't good news for the weeks to come.
+    if (x.label === 'A spike, likely to cool') return { ...x, tone: 'warn' }
+    // The week he is back says that there is nothing before it.
+    if (x.label?.startsWith('Out until ')) return { ...x, label: null, text: x.label }
+    return x
+  })
+/** "23k adds on Sleeper today". */
+const addsText = (n: number) => `${compact(n)} adds on Sleeper today`
 export const readOn = (s: Session, id: string): Figure | null => (s.reads[id] ? said(s.reads[id].pct, signedPct(s.reads[id].pct)) : null)
 export const posRankOf = (s: Session, id: string) => (s.analysis.marketRanks[id] ? `${s.data.players[id]?.pos ?? ''}${s.analysis.marketRanks[id]}` : null)
 export const newsLine = (n: NewsItem): NewsLine => ({ headline: n.headline, text: n.body ?? '', source: n.source, at: n.at })
@@ -37,7 +47,7 @@ export const scoutOf = (s: Session, id: number) => once(s, `scout:${id}`, () => 
 export const fact = (f: ScoutFact): Fact => ({
   key: f.key,
   label: f.label,
-  value: f.unit === 'rank' ? said(f.value, f.value > 0 ? 'easy' : 'hard') : signed(f.value),
+  value: f.unit === 'rank' ? said(f.value, f.value > 0 ? 'easy' : 'tough') : signed(f.value),
   unit: f.unit === '/wk' ? 'pts/wk' : f.unit,
   detail: f.detail,
   good: f.value > 0,
@@ -46,21 +56,36 @@ export const fact = (f: ScoutFact): Fact => ({
 
 // ---------- Lineup ----------
 
+/** The lineup as set and the best one still open to you: whoever has kicked off stays where he is, in it or out of it. */
+const openLineup = (s: Session, open: (id: string) => boolean): ReturnType<typeof checkLineup> => {
+  const { data, analysis: { slots } } = s
+  const me = mine(s)
+  const check = checkLineup(data, s.analysis)
+  if (!me || !check || me.players.every(open)) return check
+  const proj = data.projections ?? {}
+  const set = slots.map((_, i) => me.roster.starters?.[i]).map((id) => (id && id !== '0' ? id : null))
+  const stays = (id: string | null): id is string => id != null && !open(id)
+  const player = (id: string): LineupPlayer => ({ id, fpos: data.players[id]?.fpos ?? [], pts: proj[id] ?? 0 })
+  const free = slots.flatMap((_, i) => (stays(set[i]) ? [] : [i]))
+  const best = optimalLineup(free.map((i) => slots[i]), me.players.filter((id) => data.players[id] && open(id)).map(player))
+  const seats = set.map((id, i) => (stays(id) ? player(id) : best.assignments[free.indexOf(i)]))
+  const plan = pairSwaps(slots, set, seats)
+  return { ...check, best: best.total + set.filter(stays).reduce((a, id) => a + (proj[id] ?? 0), 0), plan, changes: plan.count }
+}
+
 export const lineup = (s: Session): LineupSlice | null => {
   const { data, analysis } = s
   const me = mine(s)
   if (!me) return null
   const week = aheadWeek(s)
   const proj = data.projections ?? {}
-  const check = once(s, 'lineup', () => checkLineup(data, analysis))
-  const rows = lineupRowsOf(analysis, check, once(s, 'slots', () => slotStrengths(data, analysis, 'ahead')))
   const on = week === weekOf(s).week
   const scoreOf = (id: string) => (on ? scoreNow(s, id) : ({ kind: 'proj', value: fig(proj[id]) } as const))
+  const open = (id: string) => !on || scoreOf(id).kind === 'proj'
+  const check = openLineup(s, open)
+  const rows = lineupRowsOf(analysis, check, once(s, 'slots', () => slotStrengths(data, analysis, 'ahead')))
   const kpis = teamKpis(data, analysis)
   const close = !data.projections || (on && weekOf(s).now.started) ? null : closestStart(data.players, me.players, rows, proj)
-  const w = weekOf(s)
-  const one = eliminationGame(data, s.me, w.slate, w.proj)
-  const open = (id: string) => !on || scoreOf(id).kind === 'proj'
   const sitting = benchIds(me).filter((id) => (proj[id] ?? 0) > 0 && open(id)).sort((a, b) => proj[b] - proj[a])
   /** Up to three who could take a slot, the change it needs first: four is as many as start or sit weighs. */
   const against = (r: (typeof rows)[number]) => {
@@ -103,7 +128,6 @@ export const lineup = (s: Session): LineupSlice | null => {
     leagueAvg: fig(kpis?.avg),
     drag: signed(kpis?.drag),
     hole: kpis?.hole ?? null,
-    elimination: one && { opponent: teamRef(s, one.opponent), win: chance(one.p), lean: one.lean },
   }
 }
 
@@ -123,10 +147,7 @@ const asides = (s: Session, r: Read, mode: 'players' | 'combos', name: (key: str
   const short = (id: string) => r.short[id] ?? playerRef(s, id).short
   const he = (key: string) => (mode === 'combos' ? 'they' : pronouns(players[key]?.pos).he)
   const out: string[] = []
-  // A pair takes a plural verb.
-  const s_ = mode === 'combos' ? '' : 's'
-  if (v.strength === 'toss-up') out.push(v.dMean >= 0.05 ? `${name(v.pick)} project${s_} slightly more points.` : `${name(v.pick)} give${s_} you slightly better win odds.`)
-  if (r.reads.length) out.push(`Your ${r.reads.length === 1 ? 'projection' : 'projections'}: ${r.reads.map((x) => `${short(x.id)} ${signedPct(x.pct)}`).join(', ')}.`)
+  if (r.reads.length) out.push(`Counts your ${r.reads.length === 1 ? 'projection' : 'projections'} for ${listAnd(r.reads.map((x) => `${short(x.id)} (${signedPct(x.pct)})`))}.`)
   if (r.outside) out.push(`${r.options.length > 2 ? 'None of them' : 'Neither'} would start for you this week.`)
   if (r.benched.length) {
     const many = r.benched.length > 1
@@ -136,7 +157,7 @@ const asides = (s: Session, r: Read, mode: 'players' | 'combos', name: (key: str
   for (const o of r.outranked) out.push(`${name(o.key)} projects more, but adds less: ${he(o.key)}’d push out ${short(o.pushes)} (${fmt(o.pts)}).`)
   if (v.basis === 'odds')
     out.push(
-      `You’re the ${v.lean === 'ceiling' ? 'underdog' : 'favorite'}: ${name(v.pick)}’s ${v.lean === 'ceiling' ? 'bigger weeks' : 'steadier floor'} win${mode === 'combos' ? '' : 's'} you more often${v.dMean < -0.05 ? `, though ${name(v.next)} projects more` : ''}.`,
+      `You’re the ${v.lean === 'ceiling' ? 'underdog' : 'favorite'}: ${name(v.pick)}’s ${v.lean === 'ceiling' ? 'bigger weeks' : 'steadier floor'} win${v.lean === 'ceiling' ? '' : 's'} you more often${v.dMean < -0.05 ? `, though ${name(v.next)} projects more` : ''}.`,
     )
   return out.map((text) => ({ tone: 'neutral', label: null, text }))
 }
@@ -163,7 +184,7 @@ export const startSit = (s: Session, arg: { mode: 'players' | 'combos'; players:
     beats: share(v?.pBeat),
     points: signed(v?.dMean),
     odds: pick?.win != null && cur?.win != null ? said(pick.win - cur.win, `${fmtSigned((pick.win - cur.win) * 100, 1)}%`) : NONE,
-    why: r.why,
+    why: r.why?.replace('has the higher ceiling', 'has more upside').replace('has the safer floor', 'is steadier') ?? null,
     tip: r.tip,
     options: r.options.map((o) => ({ key: o.key, players: o.ids.map((id) => playerRef(s, id)), exp: fig(o.sum.mean), top: share(o.top), win: chance(o.win), slot: o.seat?.slot ?? null, pushes: (o.seat?.displaces ?? []).map((id) => playerRef(s, id)), lineup: fig(o.seat?.total) })),
     players: Object.values(r.players).map((p) => ({
@@ -187,7 +208,8 @@ export const startSit = (s: Session, arg: { mode: 'players' | 'combos'; players:
     })),
     // How the defenses stack up is already in each player's `matchup`, with its rank.
     reasons: [...asides(s, r, mode, name), ...r.reasons.filter((x) => !/ draws a (soft|tough) matchup /.test(String(x.text))).map(line)],
-    scenarios: r.scenarios.map((x) => ({ toward: x.toward, text: x.text })),
+    // What would turn the call round. An open stadium late in the year is no forecast.
+    scenarios: r.scenarios.filter((x) => x.toward !== v?.pick && x.kind !== 'weather').map((x) => ({ toward: x.toward, text: x.text })),
   }
 }
 const rankWords = (rank: number, n: number) => (rank === 1 ? 'most' : rank === n ? 'fewest' : rank <= n / 2 ? `${ordinal(rank)}-most` : `${ordinal(n + 1 - rank)}-fewest`)
@@ -210,7 +232,13 @@ const wire = (s: Session) =>
     return { weeks, po: weeks?.length ? weeks : null, note: pickupNote(pm, st, po), targets, drops, gains: Object.fromEntries(targets.map((t) => [t.id, t.add])) as Record<string, number> }
   })
 const adviceOn = (s: Session, id: string, gain: number) => bidOn(s.models, s.analysis, { id, gain, pos: s.data.players[id]?.pos ?? '', trending: trendingOf(s)[id] ?? 0, playoffWeeks: wire(s).po })
-const bidOf = (s: Session, b: BidAdvice | null): Bid | null => b && { bid: dollars(b.bid), low: b.low, high: b.high, tier: b.tier, note: bidNote(b, s.models.faab?.minBid ?? 0), reasons: bidReasons(b).map(line) }
+const bidOf = (s: Session, b: BidAdvice | null): Bid | null => {
+  if (!b) return null
+  const { faab } = s.models
+  const note = bidNote(b, faab?.minBid ?? 0)
+  // What the league pays is known once it has paid something, and a bid of the minimum shows as one.
+  return { bid: dollars(b.bid), low: b.low, high: b.high, tier: b.tier, note: faab?.going.n && note !== 'League minimum' ? note : null, reasons: bidReasons(b).map(line) }
+}
 
 /** The case for an add: what the experts and the rest of Sleeper think, and who else wants him. */
 const caseFor = (s: Session, id: string): ReasonLine[] => {
@@ -219,13 +247,22 @@ const caseFor = (s: Session, id: string): ReasonLine[] => {
   const out: ReasonLine[] = []
   if (x) {
     const [theirs, ours, him] = [`${pos}${x.theirs}`, `${pos}${x.ours}`, objectOf(pos)]
-    const text = x.ahead || x.behind ? `Experts rank ${him} ${theirs}, we rank ${pos === 'DEF' ? 'it' : him} ${ours}` : `Experts agree: ${theirs}`
+    const text = x.ahead || x.behind ? `Experts rank ${him} ${theirs}, we rank ${pos === 'DEF' ? 'it' : him} ${ours}` : `Experts rank ${him} ${theirs}${x.ours ? ', and so do we' : ''}`
     out.push({ tone: x.ahead ? 'pos' : 'neutral', label: null, text })
   }
-  if (hot) out.push({ tone: hot === 'hot' ? 'warn' : 'neutral', label: null, text: hot === 'hot' ? 'One of the most added players on Sleeper today' : 'Adds rising on Sleeper today' })
+  if (hot) out.push({ tone: hot === 'hot' ? 'warn' : 'neutral', label: null, text: addsText(trendingOf(s)[id] ?? 0) })
   if (rivals) out.push({ tone: 'warn', label: null, text: `${rivals} ${rivals === 1 ? 'other team needs' : 'other teams need'} ${pos === 'RB' ? 'an' : 'a'} ${pos} most and may bid` })
   return [...out, ...reasonsOn(s, id)]
 }
+
+/** The case for a stash: a note of his that is one, or else who wants him. */
+const stashText = (s: Session, x: { id: string; pos: string; trend: number }) => {
+  const [note] = reasonsOn(s, x.id)
+  if (note?.tone === 'pos') return oneLine(note)
+  return x.trend >= 1000 ? addsText(x.trend) : `One of the best free agent ${x.pos}s`
+}
+/** A note as one line: "More work with Bowers out: about 2.1 more points a week while he is out". */
+const oneLine = (note: ReasonLine) => (note.label ? `${note.label}: ${note.text.charAt(0).toLowerCase()}${note.text.slice(1)}` : note.text)
 
 export const waivers = (s: Session): WaiversSlice => once(s, 'waivers', () => planned(s))
 const planned = (s: Session): WaiversSlice => {
@@ -236,7 +273,7 @@ const planned = (s: Session): WaiversSlice => {
   const plan = waiverPlan(data, analysis, s.me, { targets, drops, playoffWeeks: po })
   const week = po ? po[0] : (data.horizon[0]?.week ?? null)
   const refs = (xs: { id: string }[]) => xs.map((a) => playerRef(s, a.id))
-  const minimum: Bid | null = faab && { bid: dollars(faab.minBid), low: faab.minBid, high: faab.minBid, tier: 'stream', note: 'League minimum', reasons: [] }
+  const minimum: Bid | null = faab && { bid: dollars(faab.minBid), low: faab.minBid, high: faab.minBid, tier: 'stream', note: null, reasons: [] }
   const moves: WaiverMove[] = [
     ...plan.upgrades.map((u): WaiverMove => {
       const bid = adviceOn(s, u.id, u.gain)
@@ -250,7 +287,7 @@ const planned = (s: Session): WaiversSlice => {
       const later = (x.later ?? []).map((l) => ` Week ${l.week}: ${l.proj > 0 ? fmt(l.proj) : 'bye'}.`).join('')
       return { key: `stream:${x.id}`, kind: 'stream', player: playerRef(s, x.id), gain: signed(x.gain), gainOf: at != null ? `week ${at}` : 'this week', drop: maybePlayer(s, x.drop), bid: minimum, text: `Projected ${fmt(x.proj)}${where}. ${over}${later}`, tone: 'pos', alts: refs(x.alts) }
     }),
-    ...plan.stashes.map((x): WaiverMove => ({ key: `stash:${x.id}`, kind: 'stash', player: playerRef(s, x.id), gain: signed(x.value), gainOf: 'over a free agent', drop: null, bid: minimum, text: stashWhy(data, x), tone: 'neutral', alts: [] })),
+    ...plan.stashes.map((x): WaiverMove => ({ key: `stash:${x.id}`, kind: 'stash', player: playerRef(s, x.id), gain: signed(x.value), gainOf: 'over a free agent', drop: null, bid: minimum, text: stashText(s, x), tone: 'neutral', alts: [] })),
     ...plan.handcuffs.map((h): WaiverMove => {
       const starter = playerRef(s, h.starter).name
       return { key: `handcuff:${h.id}`, kind: 'handcuff', player: playerRef(s, h.id), gain: fig(analysis.horizon.perWeek[h.id] ?? 0), gainOf: 'pts/wk', drop: null, bid: minimum, text: h.risk ? `Starts if ${playerRef(s, h.starter).short} sits this week` : `Backs up ${starter}`, tone: h.risk ? 'warn' : 'neutral', alts: [] }
@@ -293,7 +330,7 @@ export const streamers = (s: Session, arg: { pos: string | null; week: number | 
   const week = arg.week != null && weeks.includes(arg.week) ? arg.week : (weeks[0] ?? 0)
   const { stream } = streamBoard({ data, analysis, pos, week, weeks, lines: week === data.state.week ? s.statLines : null })
   // The horizon holds results where projections are missing: nothing to stream on.
-  if (data.horizonSource !== 'projections') return { pos, positions, week: aheadWeek(s), weeks: [], problem: 'Streaming needs projections for the weeks ahead, and there are none right now.', mine: null, rows: [] }
+  if (data.horizonSource !== 'projections') return { pos, positions, week: aheadWeek(s), weeks: [], problem: 'No projections yet for the weeks ahead.', mine: null, rows: [] }
   const picks = streamPicks(stream.rows)
   const teams = Object.keys(data.schedule?.opp ?? {}).length || 32
   const rows = [...stream.rows].sort((a, b) => b.proj - a.proj || a.id.localeCompare(b.id))
@@ -327,6 +364,7 @@ export const waiver = (s: Session, arg: { id: string }): WaiverSlice | null => {
   const t = targets.find((x) => x.id === id)
   const bid = t && t.add > 0 ? adviceOn(s, id, t.add) : null
   const pos = data.players[id].pos
+  const move = waivers(s).moves.find((m) => m.player.id === id) ?? null
   return {
     player: playerRef(s, id),
     standing: availabilityText(statusOf(s)(id), (r) => analysis.teamById[r]?.name),
@@ -338,8 +376,9 @@ export const waiver = (s: Session, arg: { id: string }): WaiverSlice | null => {
     left: s.me != null ? dollars(models.faab?.remaining[s.me]) : NONE,
     adds: count(trendingOf(s)[id] ?? 0),
     rivals: addFacts(data, analysis, id, pos, 0).rivals,
-    reasons: caseFor(s, id),
-    move: waivers(s).moves.find((m) => m.player.id === id) ?? null,
+    // What the move says already isn't said again.
+    reasons: caseFor(s, id).filter((r) => oneLine(r) !== move?.text),
+    move,
   }
 }
 

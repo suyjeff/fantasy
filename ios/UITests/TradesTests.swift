@@ -113,7 +113,7 @@ final class TradesTests: XCTestCase {
         keep(app.screenshot(), as: "trades-builder-light")
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "trades-builder-light")
 
-        app.buttons["Minimize"].firstMatch.tap()
+        app.buttons["Close"].firstMatch.tap()
         // A game is on, so your score has the place over the tab bar, and the way back is on the tab itself.
         XCTAssertTrue(app.buttons["Resume Trade"].firstMatch.waitForExistence(timeout: 10), "There is no way back to it")
         app.terminate()
@@ -135,7 +135,7 @@ final class TradesTests: XCTestCase {
         XCTAssertTrue(with.waitForExistence(timeout: 20), "There is nobody to trade with")
         with.tap()
         XCTAssertTrue(app.buttons["roster 6"].firstMatch.waitForExistence(timeout: 20), "6 has no side")
-        app.buttons["Minimize"].firstMatch.tap()
+        app.buttons["Close"].firstMatch.tap()
         app.tabBars.buttons["Team"].firstMatch.tap()
         let draft = app.buttons["draft"].firstMatch
         XCTAssertTrue(draft.waitForExistence(timeout: 10), "It isn't over the tab bar")

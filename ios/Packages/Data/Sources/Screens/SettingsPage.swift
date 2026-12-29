@@ -13,7 +13,7 @@ public enum SettingsWords {
     public var isOpen: Bool
     public var opens: LoadArg
   }
-  /// Your leagues this season; none where there is only the one.
+  /// All the leagues you are in, the season that is open; none where there is only the one.
   public static func leagues(_ open: LoadArg, _ slice: SettingsSlice?) -> [Choice] {
     guard let slice, slice.leagues.count > 1 else { return [] }
     let now = open.leagueId ?? slice.leagueId
@@ -33,10 +33,6 @@ public enum SettingsWords {
       if open.provider == .sleeper, opens.season != open.season { opens.leagueId = nil }
       return Choice(id: season, name: season, isOpen: season == open.season ?? latest, opens: opens)
     }
-  }
-  /// Who the leagues are read for: "@someone", or an ESPN league's number.
-  public static func account(_ open: LoadArg) -> (label: String, value: String) {
-    open.provider == .espn ? ("ESPN league", open.leagueId?.rawValue ?? "") : ("Sleeper user", "@\(open.username ?? "")")
   }
 
   // ---------- The forecast ----------

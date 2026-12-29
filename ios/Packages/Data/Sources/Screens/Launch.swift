@@ -48,6 +48,16 @@ public struct Remembered: @unchecked Sendable {
     get { defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(LoadArg.self, from: $0) } }
     nonmutating set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.key) }
   }
+  /// The leagues in the app. One from before there could be several is the only one.
+  public var leagues: SavedLeagues {
+    get {
+      if let kept = defaults.data(forKey: "leagues").flatMap({ try? JSONDecoder().decode(SavedLeagues.self, from: $0) }) { return kept }
+      var first = SavedLeagues()
+      if let league { first.open(league) }
+      return first
+    }
+    nonmutating set { defaults.set(newValue.all.isEmpty ? nil : try? JSONEncoder().encode(newValue), forKey: "leagues") }
+  }
   /// A trade being built, which outlives the app being closed.
   public var draft: Draft? {
     get { defaults.data(forKey: "draft").flatMap { try? JSONDecoder().decode(Draft.self, from: $0) } }

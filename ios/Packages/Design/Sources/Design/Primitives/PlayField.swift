@@ -22,10 +22,8 @@ public struct PlayField: View {
       ZStack(alignment: .topLeading) {
         Turf(isPlain: isPlain)
         if let chosen {
-          let path = PlayPath(from: on(chosen.from, lines), to: on(chosen.to, lines))
-          path.stroke(Grass.picked.color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [5, 5]))
-          Arrowhead(of: path).fill(Grass.picked.color)
-          Arrowhead(of: path).stroke(Grass.picked.color, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+          PlayArrow(from: on(chosen.from, lines), to: on(chosen.to, lines))
+            .stroke(Grass.picked.color, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
         }
         // The oldest first, so that the newest lies on top, and the picked one over all.
         ForEach(marks.reversed().filter { $0.id != chosen?.id }) { dot($0, lines) }
@@ -169,37 +167,37 @@ private struct YardLines: Shape {
   }
 }
 
-/// From where the ball was to just short of where the play ended, bent as a ball in the air is.
-private struct PlayPath: Shape {
+/// An arrow from where the ball was to just short of where the play ended, bent as a ball in the air is. It is one line, its
+/// point too, and the point lies along the way the line comes in.
+struct PlayArrow: Shape {
   let from: CGPoint
   let to: CGPoint
-
-  private var over: CGPoint { CGPoint(x: (from.x + to.x) / 2, y: max(-6, min(from.y, to.y) - abs(to.x - from.x) * 0.16)) }
-  /// The way it comes in.
-  var angle: CGFloat { atan2(to.y - over.y, to.x - over.x) }
-  /// Clear of the dot and its ring, unless the play is shorter than that.
-  var end: CGPoint {
-    let back = min(20, hypot(to.x - over.x, to.y - over.y) * 0.8)
-    return CGPoint(x: to.x - cos(angle) * back, y: to.y - sin(angle) * back)
-  }
+  /// Clear of the dot and its ring.
+  static let clear: CGFloat = 21
 
   func path(in _: CGRect) -> Path {
+    let (dx, dy) = (to.x - from.x, to.y - from.y)
+    let over = CGPoint(x: from.x + dx / 2, y: max(0, min(from.y, to.y) - abs(dx) * 0.2))
+    func at(_ t: CGFloat) -> CGPoint {
+      let (a, b, c) = ((1 - t) * (1 - t), 2 * t * (1 - t), t * t)
+      return CGPoint(x: a * from.x + b * over.x + c * to.x, y: a * from.y + b * over.y + c * to.y)
+    }
+    // Where the line, and not the straight way, is that far off.
+    var end: CGFloat = 1
+    while end > 0, hypot(at(end).x - to.x, at(end).y - to.y) < Self.clear { end -= 0.01 }
+    let tip = at(max(0, end))
+    // A play shorter than that is its dot alone.
+    guard end > 0, hypot(tip.x - from.x, tip.y - from.y) > 16 else { return Path() }
     var path = Path()
     path.move(to: from)
-    path.addQuadCurve(to: end, control: over)
-    return path
-  }
-}
-
-private struct Arrowhead: Shape {
-  let of: PlayPath
-
-  func path(in _: CGRect) -> Path {
-    let (end, angle) = (of.end, of.angle)
-    var path = Path()
-    path.move(to: CGPoint(x: end.x + cos(angle) * 6, y: end.y + sin(angle) * 6))
-    for side in [2.5, -2.5] { path.addLine(to: CGPoint(x: end.x + cos(angle + side) * 6, y: end.y + sin(angle + side) * 6)) }
-    path.closeSubpath()
+    // The same curve as far as there: its middle point is on the way to the old one.
+    path.addQuadCurve(to: tip, control: CGPoint(x: from.x + (over.x - from.x) * end, y: from.y + (over.y - from.y) * end))
+    let before = at(max(0, end - 0.02)), angle = atan2(tip.y - before.y, tip.x - before.x)
+    let head = min(9, hypot(dx, dy) * 0.16)
+    let sides = [0.62, -0.62].map { CGPoint(x: tip.x - cos(angle + $0) * head, y: tip.y - sin(angle + $0) * head) }
+    path.move(to: sides[0])
+    path.addLine(to: tip)
+    path.addLine(to: sides[1])
     return path
   }
 }
@@ -214,13 +212,13 @@ public struct FieldKey: View {
   public var body: some View {
     HStack(spacing: 16) {
       HStack(spacing: 6) {
-        Dot(ink: .rival, across: 10)
+        Circle().fill(Ink.rival).frame(width: 10, height: 10)
         Text(theirs)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       HStack(spacing: 6) {
         Text(mine)
-        Dot(ink: .hero, across: 10)
+        Circle().fill(Ink.hero).frame(width: 10, height: 10)
       }
       .frame(maxWidth: .infinity, alignment: .trailing)
     }

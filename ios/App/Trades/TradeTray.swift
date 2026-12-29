@@ -40,7 +40,7 @@ private struct TradePage: View {
     var body: some View {
         let mine = slice.sides.first { $0.team.mine }, theirs = slice.sides.first { !$0.team.mine }
         if !slice.valid, !slice.unpriced { Banner("A player in this trade changed teams.", icon: .alert, urgent: true).onPage() }
-        if slice.active { Banner(TradeWords.outcome(slice), icon: slice.sign, stat: slice.net.isNone ? nil : slice.net.text, unit: "pts/wk").onPage() }
+        if slice.active, slice.valid || slice.unpriced { Banner(TradeWords.outcome(slice), icon: slice.sign, stat: slice.net.isNone ? nil : slice.net.text, unit: "pts/wk").onPage() }
         if let mine { TradePair(first: .init("You send", mine.sends), second: .init("You get", mine.gets), opens: true, isOpen: true).onPage() }
         ActionRow {
             Button { app.build(slice.deal) } label: { Label("Edit", icon: .edit).fixedSize() }.contentAction(main: true, wide: true)

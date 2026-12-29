@@ -67,7 +67,7 @@ struct PairsPage: View {
         Panel("Marks") {
             VStack(spacing: 12) {
                 pair(.swap)
-                pair(.icon(.trades), mine: nil)
+                pair(.gold(.trophy), mine: nil)
                 pair(.none)
             }
         }

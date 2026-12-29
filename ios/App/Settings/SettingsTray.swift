@@ -10,7 +10,7 @@ struct SettingsTray: View {
     let league: League
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var open
-    @State private var switching = false
+    @State private var adding = false
     @State private var asking = false
     #if TEST_LEAGUES
     @State private var timing = false
@@ -19,7 +19,8 @@ struct SettingsTray: View {
     var body: some View {
         TrayPage(SettingsWords.title, shows: .settings) {
             Panel("Theme") { Text(app.theme.name) } content: { ThemePicker() }
-            if let asked = league.asked { account(asked) }
+            leagues
+            if let asked = league.asked { history(asked) }
             notifications
             if let asked = league.asked, let settings = league.settings { Forecast(asked: asked, settings: settings) }
             Onward("How It Works", detail: "Projections, player values and odds", to: .method)
@@ -29,39 +30,62 @@ struct SettingsTray: View {
             #endif
         }
         .flatActions()
-        .fullScreenCover(isPresented: $switching) { Onboarding { switching = false }.environment(app) }
+        .fullScreenCover(isPresented: $adding) { Onboarding { adding = false }.environment(app) }
         #if TEST_LEAGUES
         .fullScreenCover(isPresented: $timing) { TimingsScreen(close: { timing = false }) }
         #endif
     }
 
-    private func account(_ asked: LoadArg) -> some View {
-        let account = SettingsWords.account(asked)
-        let (leagues, seasons) = (SettingsWords.leagues(asked, league.settings), SettingsWords.seasons(asked, league.settings))
-        return Panel("Account") {
-            if !leagues.isEmpty {
-                Setting("League") { OptionMenu("League", selection: app.choice(of: leagues), options: leagues.map { .init($0.id, $0.name) }, look: .value) }
-            } else if let name = league.settings?.league {
-                Setting("League", value: name)
-            }
-            if !seasons.isEmpty {
-                Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }, look: .value) }
-            }
-            Setting(account.label) {
-                Menu {
-                    MenuOption(account.value, isOn: true) {}
-                    Button(asked.provider == .espn ? "Switch League" : "Switch User") { switching = true }
-                } label: {
-                    MenuWords(account.value, role: .body)
+    /// The leagues in the app, the open one with a check. Another opens with a tap.
+    private var leagues: some View {
+        Panel("Leagues") {
+            Lines(app.leagues.all) { saved in
+                let isOpen = saved.id == app.leagues.openID
+                HStack(spacing: 4) {
+                    Button { app.openLeague.wrappedValue = saved.id } label: {
+                        ListRow(saved.title, detail: saved.from) {
+                            CrestPicture(nil, name: saved.title, id: saved.id)
+                        } figures: {
+                            if isOpen { CheckMark(isOn: true) }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.row)
+                    .accessibilityLabel(Spoken.sentence([saved.title, saved.from]))
+                    .accessibilityAddTraits(isOpen ? .isSelected : [])
+                    .accessibilityIdentifier("league \(saved.title)")
+                    if !isOpen {
+                        Button { app.remove(saved) } label: {
+                            IconImage(.close, size: 18).foregroundStyle(Ink.detail).frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.trailing, -13)
+                        .accessibilityLabel("Remove \(saved.title)")
+                    }
                 }
-                .menuInLine()
-                .accessibilityLabel(account.label)
-                .accessibilityValue(account.value)
             }
-            // ESPN has no way back to the seasons before.
-            if asked.provider != .espn {
-                Opens(.champions, said: "Past Champions") {
-                    Setting("Past Champions") { IconImage(.forward, size: 18).foregroundStyle(Ink.detail) }
+            .motion(.move, value: app.leagues)
+            Button { adding = true } label: { Label("Add League", icon: .add) }.contentAction(wide: true).padding(.top, 16)
+        }
+    }
+
+    /// The open league's seasons. In an earlier one of them you may have been in several leagues, and this one has no name there.
+    @ViewBuilder private func history(_ asked: LoadArg) -> some View {
+        let seasons = SettingsWords.seasons(asked, league.settings)
+        let leagues = asked.season == nil ? [] : SettingsWords.leagues(asked, league.settings)
+        if !seasons.isEmpty || asked.provider != .espn {
+            Panel("History") {
+                if !seasons.isEmpty {
+                    Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }, look: .value) }
+                }
+                if !leagues.isEmpty {
+                    Setting("League") { OptionMenu("League", selection: app.choice(of: leagues), options: leagues.map { .init($0.id, $0.name) }, look: .value) }
+                }
+                // ESPN has no way back to the seasons before.
+                if asked.provider != .espn {
+                    Opens(.champions, said: "Past Champions") {
+                        Setting("Past Champions") { IconImage(.forward, size: 18).foregroundStyle(Ink.detail) }
+                    }
                 }
             }
         }
@@ -96,7 +120,7 @@ struct SettingsTray: View {
                 .confirmationDialog("Erase Everything?", isPresented: $asking, titleVisibility: .visible) {
                     Button("Erase Everything", role: .destructive) { app.startOver() }
                 } message: {
-                    Text("This removes your league, your projections and your trade guesses from this iPhone. Nothing changes on Sleeper or ESPN.")
+                    Text("This removes your leagues, your projections and your trade guesses from this iPhone. Nothing changes on Sleeper or ESPN.")
                 }
         }
     }
@@ -227,20 +251,6 @@ private struct Setting<Control: View>: View {
             control
         }
         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-    }
-}
-
-extension Setting where Control == Fixed {
-    init(_ name: String, value: String) { self.init(name) { Fixed(name: name, value: value) } }
-}
-
-/// A setting there is no choice of.
-private struct Fixed: View {
-    let name: String
-    let value: String
-
-    var body: some View {
-        Text(value).textRole(.body).foregroundStyle(Ink.detail).multilineTextAlignment(.trailing).accessibilityLabel(Spoken.sentence([name, value]))
     }
 }
 

@@ -64,11 +64,10 @@ final class TeamTests: XCTestCase {
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "team-streamers-dark")
     }
 
-    /// An elimination game, then everyone you have.
+    /// A lineup in the playoffs, then everyone you have.
     @MainActor func testRoster() throws {
         continueAfterFailure = true
         let app = try team("playoffs15", "-appearance", "dark")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Elimination Game, '")).firstMatch.waitForExistence(timeout: 10), "Nothing says that it's one game")
         keep(app.screenshot(), as: "team-lineup-dark")
         go(app, to: "Team", "Roster")
         let rows = try Fixture.read("playoffs15", "roster").rows.items

@@ -29,7 +29,11 @@ public struct MoveLine: Codable, Equatable, Sendable {
   public var key: String
   public var kind: Kind
   @Nullable public var week: Int?
-  public var parts: [Part]
+  /// "Add Devin Singletary", and "Cam Skattebo is out".
+  public var title: String
+  @Nullable public var why: String?
+  /// Both as one line: "Cam Skattebo is out. Add Devin Singletary".
+  public var brief: String
   /// What it is worth, and what that counts: "wk 13", "per wk", "touches". Nil for news.
   @Nullable public var worth: Figure?
   @Nullable public var worthOf: String?
@@ -151,8 +155,8 @@ public struct WeekSlice: Codable, Equatable, Sendable {
   @Nullable public var decidedBy: String?
   /// What a win or a loss does to your playoff odds; nil until the season has been played out, and out of season.
   @Nullable public var stakes: Stake?
-  /// Your next game, when it is not this week's.
-  @Nullable public var next: NextGame?
+  /// Your next games past this week's, three at most.
+  public var next: [NextGame]
   @Nullable public var last: LastResult?
   /// The weeks already played, first to last.
   public var past: [PastResult]

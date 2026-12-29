@@ -5,13 +5,16 @@ public enum PairPlace: Sendable { case first, second }
 
 /// What stands between a pair.
 public enum PairMark: Sendable {
-  case versus, swap, icon(Icon), none
+  case versus, swap, none
+  /// On gold, for a game that wins it all.
+  case gold(Icon)
 
   func side(small: Bool) -> CGFloat {
     switch self {
     case .versus: small ? 26 : 34
     case .none: 0
-    default: 34
+    case .gold: 46
+    case .swap: 34
     }
   }
 }
@@ -150,7 +153,8 @@ private struct PairMiddle: View {
       switch mark {
       case .versus: circle { Text("vs").lettering(isSmall ? 12 : 14) }
       case .swap: circle { IconImage(.swap, size: 18).rotationEffect(.degrees(isStacked ? 0 : 90)) }
-      case .icon(let icon): circle { IconImage(icon, size: 18).foregroundStyle(Ink.accent) }
+      case .gold(let icon):
+        circle { IconImage(icon, size: 22).foregroundStyle(Ink.onGold).frame(width: 38, height: 38).background(Ink.gold, in: .circle) }
       case .none: EmptyView()
       }
     }
@@ -199,13 +203,15 @@ public struct ScorePair: View {
   private let second: ScoreSide
   private let isSmall: Bool
   private let isTitled: Bool
+  private let round: String?
 
-  /// `titled` is for those under a title that says they are over.
-  public init(_ first: ScoreSide, _ second: ScoreSide, small: Bool = false, titled: Bool = false) {
+  /// `titled` is for those under a title that says they are over. `round` is what a game of the playoffs is, on its card.
+  public init(_ first: ScoreSide, _ second: ScoreSide, small: Bool = false, titled: Bool = false, round: String? = nil) {
     self.first = first
     self.second = second
     isSmall = small
     isTitled = titled
+    self.round = round
   }
 
   public var body: some View {
@@ -214,6 +220,7 @@ public struct ScorePair: View {
       Pair(.small, mine: mine, matchup: true) { SmallHalf(side: $0 == .first ? first : second, isDecided: isDecided) }
     } else {
       PairCard(small: isSmall) {
+        if let round { Text(round).textRole(.label).frame(maxWidth: .infinity).padding(.top, isSmall ? 2 : 4).padding(.bottom, isSmall ? 6 : 10) }
         if isSmall {
           Pair(.condensed, mine: mine, matchup: true) { SmallHalf(side: $0 == .first ? first : second, isDecided: isDecided) }
         } else {

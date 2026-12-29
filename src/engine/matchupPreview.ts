@@ -19,9 +19,9 @@ type Weak = { slot: string; id: string; text: string }
 
 /**
  * Where a side is thin this week: slots that score nothing, starters who may not play, and starters near the bottom of
- * everyone starting at their position this week, league-wide. Weakest first, three at most.
+ * everyone starting at their position this week, league-wide: past `low` of them. Weakest first, three at most.
  */
-export const weakSpots = (m: MatchupRead, side: 'a' | 'b', data: LeagueData, peersAt: (pos: string) => Record<string, number>): Weak[] => {
+export const weakSpots = (m: MatchupRead, side: 'a' | 'b', data: LeagueData, peersAt: (pos: string) => Record<string, number>, low = 0.66): Weak[] => {
   const out: (Weak & { k: number })[] = []
   for (const r of m.rows) {
     const id = side === 'a' ? r.a : r.b
@@ -45,7 +45,7 @@ export const weakSpots = (m: MatchupRead, side: 'a' | 'b', data: LeagueData, pee
     // Him among them, at his projection here, whether or not his team's best lineup would start him.
     const peers = Object.values({ ...peersAt(p?.pos ?? ''), [id]: sc.proj })
     const rank = peers.filter((x) => x > sc.proj).length + 1
-    if (peers.length >= 6 && rank > peers.length * 0.66)
+    if (peers.length >= 6 && rank > peers.length * low)
       out.push({ slot: r.slot, id, text: `${fmt(sc.proj)} projected, ${ordinal(rank)} of ${peers.length} starting ${p?.pos}s`, k: 2 + (peers.length - rank) / peers.length })
   }
   return out.sort((x, y) => x.k - y.k).slice(0, 3)

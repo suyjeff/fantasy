@@ -21,19 +21,24 @@ struct Beside<Content: View>: View {
     }
 }
 
-/// A list's rows. Each has its own room, so nothing goes between them.
+/// A list's rows. Each has its own room, so nothing goes between them but where each is a thing of its own to read, `divided`.
 struct Lines<Item, Line: View>: View {
     let items: [Item]
+    let divided: Bool
     @ViewBuilder let line: (Item) -> Line
 
-    init(_ items: [Item], @ViewBuilder line: @escaping (Item) -> Line) {
+    init(_ items: [Item], divided: Bool = false, @ViewBuilder line: @escaping (Item) -> Line) {
         self.items = items
+        self.divided = divided
         self.line = line
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in line(item) }
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                if divided, index > 0 { SoftLine() }
+                line(item)
+            }
         }
         // A row has its own room under it, which at the end of a card would come on top of the card's.
         .padding(.bottom, -8)

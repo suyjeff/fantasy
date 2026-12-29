@@ -65,7 +65,7 @@ public enum TradeWords {
   public static func verdict(_ slice: DealSlice) -> [String] {
     guard slice.active else { return [start(slice)] }
     let parts: [String?] = [
-      slice.net.isNone ? nil : "\(slice.net.text) points a week for you", slice.unpriced ? "No games left to project" : slice.word, slice.odds?.label,
+      slice.net.isNone ? nil : "\(slice.net.text) points a week for you", slice.unpriced ? "No games left this season" : slice.word, slice.odds?.label,
       slice.yours.map { "\($0.text) with your projections" },
     ]
     return parts.compactMap { $0 }.filter { !$0.isEmpty }
@@ -73,11 +73,12 @@ public enum TradeWords {
   /// What to do first, while there is nothing to price.
   public static func start(_ slice: DealSlice) -> String { slice.deal.teams.count > 1 ? "Choose players from either team" : "Choose a team to trade with" }
 
-  /// The verdict on a trade: "Better for you in 3 of 5 weeks", "Worse for you, better in 1 of 5 weeks".
+  /// The verdict on a trade: "Better for you in 3 of 5 weeks", "Worse for you".
   public static func outcome(_ slice: DealSlice) -> String {
-    if slice.unpriced { return "No games left to project" }
+    if slice.unpriced { return "No games left this season" }
     guard !slice.word.isEmpty, let better = slice.sides.first(where: \.team.mine)?.better else { return slice.word }
-    return better.hasPrefix("better") && slice.word.hasPrefix("Better") ? slice.word + better.dropFirst(6) : "\(slice.word), \(better)"
+    // The weeks it is better in would argue with any other verdict.
+    return better.hasPrefix("better") && slice.word.hasPrefix("Better") ? slice.word + better.dropFirst(6) : slice.word
   }
   /// What a trade does for every team in it, in the order of its sides. The playoffs only with two.
   public static func changes(_ slice: DealSlice) -> [CompareWords.Row] {
@@ -159,9 +160,11 @@ public enum CompareWords {
   /// Which is best at what. One sentence by itself ends as every other banner does, without a full stop, and one about points
   /// has them for its figure: "Trade A adds the most", "+2.0".
   public static func verdict(_ slice: CompareSlice) -> (text: String, perWeek: String?) {
-    let text = slice.verdict
+    let text = slice.verdict.hasPrefix("There are no weeks left to project") ? "No games left this season." : slice.verdict
     guard text.hasSuffix("."), !text.dropLast().contains(". ") else { return (text, nil) }
     if let points = text.wholeMatch(of: /(.+), ([0-9.]+) points a week\./) { return (String(points.output.1), "+\(points.output.2)") }
+    // With more to say of the same trade, the points go to the figure all the same.
+    if let points = text.wholeMatch(of: /(.+ adds? the most), ([0-9.]+) points a week, (and (?:is|are) .+)\./) { return ("\(points.output.1) \(points.output.3)", "+\(points.output.2)") }
     return (String(text.dropLast()), nil)
   }
   /// "Compare 2 Trades".

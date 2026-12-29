@@ -50,7 +50,7 @@ private struct SeasonPage: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Beside(spacing: 8) {
                                 Text("Your Season").textRole(.title).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
-                                Pill(mine.in ? "Made Playoffs" : "Missed Playoffs", tone: mine.in ? .pos : .neg)
+                                Pill(mine.in ? "Made Playoffs" : "Missed Playoffs", tone: mine.in ? .pos : .neg, icon: mine.in ? .helps : .hurts)
                             }
                             if let yours = slice.stories.first(where: { $0.kind == .you }), !yours.parts.isEmpty { Text(WeekWords.text(yours.parts)).detailed() }
                         }
@@ -101,10 +101,11 @@ private struct FinalCard: View {
         VStack(spacing: 16) {
             Text("Championship").textRole(.title).accessibilityAddTraits(.isHeader)
             HStack(spacing: -10) {
-                crest(final.winner, leaning: -9)
-                crest(final.loser, leaning: 9)
+                crest(final.winner, leaning: -9, won: true).zIndex(1)
+                crest(final.loser, leaning: 9, won: false)
             }
             .overlay {
+                // Between the two, clear of the winner's edge.
                 Text("vs").lettering(14).foregroundStyle(Ink.gold)
                     .frame(width: 38, height: 38)
                     .background(Ink.onGold, in: .circle)
@@ -126,10 +127,12 @@ private struct FinalCard: View {
         .onPage()
     }
 
-    /// Edged in the card's colour, so that the one in front stands clear of the other.
-    private func crest(_ team: TeamRef, leaning: Double) -> some View {
+    /// Whoever won is a sticker, on a thick white edge, over the other.
+    private func crest(_ team: TeamRef, leaning: Double, won: Bool) -> some View {
         Crest(team: team, size: 108)
-            .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(Ink.gold).padding(-4) }
+            .background {
+                if won { RoundedRectangle(cornerRadius: 38, style: .continuous).fill(.white).padding(-8).shadow(color: .black.opacity(0.22), radius: 7, y: 3) }
+            }
             .rotationEffect(.degrees(leaning))
     }
 
@@ -187,7 +190,7 @@ private struct MomentLine: View {
 
     private var tone: Tone {
         switch moment.story.kind {
-        case .upset: .warn
+        case .upset: .accent
         case .streak: .pos
         case .slump: .neg
         default: .neutral

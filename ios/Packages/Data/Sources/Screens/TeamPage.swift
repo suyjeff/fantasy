@@ -18,14 +18,14 @@ public enum TeamWords {
     public var gain: String
     public var opens: Route?
   }
-  /// The change that adds the most, or with none to make the start the projections barely separate.
+  /// The change that adds the most, or with none to make the start they barely separate, which is right as it is.
   public static func change(_ slice: LineupSlice) -> Change? {
     if let row = slice.rows.filter({ $0.swap != nil }).max(by: { ($0.swap?.gain.n ?? 0) < ($1.swap?.gain.n ?? 0) }), let swap = row.swap {
       let over = row.player.map { "over \($0.name)" } ?? "at \(slot(row.slot) ?? row.slot)"
       return Change(row: row, text: "Start \(swap.player.name) \(over)", gain: swap.gain.text, opens: weigh(row))
     }
     guard let close = slice.closest, let row = slice.rows.first(where: { $0.player?.id == close.start.id }) else { return nil }
-    return Change(row: row, text: "Start \(close.start.name) over \(close.bench.name)", gain: "+\(close.gap.text)", opens: .startSit([close.start.id, close.bench.id]))
+    return Change(row: row, text: "Close call: \(close.start.name) over \(close.bench.name)", gain: "+\(close.gap.text)", opens: .startSit([close.start.id, close.bench.id]))
   }
   /// What to know about a starter that the change over the list doesn't say.
   public static func note(_ row: LineupRow, _ slice: LineupSlice) -> String? {
@@ -54,16 +54,11 @@ public enum TeamWords {
     let ids = ([row.player] + row.against).compactMap { $0?.id }
     return row.against.isEmpty || ids.count < 2 ? nil : .startSit(ids)
   }
-  /// "45% to beat Tight Leading. Start players with a high ceiling."
-  public static func elimination(_ one: LineupSlice.Elimination) -> String {
-    [one.win.isNone ? nil : "\(one.win.text) to beat \(one.opponent.name).", lean(one).map { "\($0)." }].compactMap { $0 }.joined(separator: " ")
-  }
-  /// "Start players with a high ceiling".
-  public static func lean(_ one: LineupSlice.Elimination) -> String? { one.lean.map { "Start players with a high \($0.rawValue)" } }
 
   // ---------- Waivers ----------
 
   public struct Group: Equatable, Sendable {
+    public var kind: WaiverMove.Kind
     public var title: String
     /// What every gain in it counts.
     public var counts: String
@@ -75,7 +70,7 @@ public enum TeamWords {
     [(WaiverMove.Kind.add, "Lineup Upgrades"), (.stream, "Streamers"), (.stash, "Bench Stashes")].compactMap { kind, title in
       let some = moves.filter { $0.kind == kind && ($0.gain.n ?? 0) >= 0.05 }
       guard let first = some.first else { return nil }
-      return Group(title: title, counts: first.gainOf == week.map { "week \($0)" } ? "this week" : first.gainOf.hasPrefix("week") ? "in \(first.gainOf)" : first.gainOf, moves: some)
+      return Group(kind: kind, title: title, counts: first.gainOf == week.map { "week \($0)" } ? "this week" : first.gainOf.hasPrefix("week") ? "in \(first.gainOf)" : first.gainOf, moves: some)
     }
   }
   /// "TE, bid $1, drop Worthy".
@@ -89,7 +84,7 @@ public enum TeamWords {
   public static func budget(_ faab: WaiversSlice.Budget) -> String {
     "\(faab.left.text) FAAB left. " + (faab.richer == 0 ? "Most in your league." : faab.richer == 1 ? "1 team has more." : "\(faab.richer) teams have more.")
   }
-  public static let hold = "No add is worth much this week. Bid the minimum or save your FAAB."
+  public static let hold = "No add is worth much. Save your FAAB or bid the minimum."
 
   public static func sort(_ sort: FreeAgentSort) -> String {
     switch sort {
@@ -149,6 +144,11 @@ public enum TeamWords {
       case .week: row.week.ours
       }
     }
+  }
+  /// Why to stream him, under a line that already has how easy his matchup is.
+  public static func reason(_ line: ReasonLine) -> String {
+    let text = [line.label, line.text].compactMap { $0 }.joined(separator: ": ")
+    return ["Easy matchup: ", "Tough matchup: "].first { text.hasPrefix($0) }.map { String(text.dropFirst($0.count)) } ?? text
   }
   /// A strength's or a weakness's second line: its first sentence.
   public static func about(_ fact: Fact) -> String { fact.detail.components(separatedBy: ". ")[0].trimmingSuffix(".") }

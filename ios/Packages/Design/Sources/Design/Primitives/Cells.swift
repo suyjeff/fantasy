@@ -17,22 +17,25 @@ enum Joined {
 }
 
 /// A few figures side by side, each over what it is. On a hero each has a box; on a card they stand on the card itself, which
-/// is box enough. One over another at the accessibility sizes.
+/// is box enough, unless they are ways a thing can go or parts of a whole, `nested`. There a gain and a loss have their arrows.
+/// One over another at the accessibility sizes.
 public struct StatCells: View {
   private let items: [StatItem]
+  private let nested: Bool
   @Environment(\.dynamicTypeSize) private var size
   @Environment(\.ground) private var ground
 
-  public init(_ items: [StatItem]) { self.items = items }
+  public init(_ items: [StatItem], nested: Bool = false) { (self.items, self.nested) = (items, nested) }
 
   public var body: some View {
-    let (stacked, boxed) = (size.isAccessibilitySize, ground != .panel)
+    let (stacked, boxed) = (size.isAccessibilitySize, nested || ground != .panel)
     let gap = boxed ? Card.seam : 12
     let layout = stacked ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
     layout {
       ForEach(Array(items.enumerated()), id: \.offset) { index, item in
         VStack(alignment: .leading, spacing: 2) {
           HStack(alignment: .firstTextBaseline, spacing: 4) {
+            if nested, item.tone == .pos || item.tone == .neg { Caret(up: item.tone == .pos).toned(item.tone) }
             Text(item.value).textRole(.large).toned(item.tone).contentTransition(.numericText()).minimumScaleFactor(0.7)
             if let unit = item.unit { Text(unit).textRole(.detail).foregroundStyle(Ink.detail) }
           }
@@ -144,12 +147,11 @@ public struct WeekTile: Identifiable, Hashable, Sendable {
   }
 }
 
-/// The weeks left, each the jersey of the team he plays with the week for its number. On a card, as wide as it: more than fit
+/// The weeks left, each in the colours of the team he plays, with its jersey with the week for its number. On a card, as wide as it: more than fit
 /// scroll sideways as far as its edges.
 public struct WeekTiles: View {
   private let weeks: [WeekTile]
   @ScaledMetric(relativeTo: .footnote) private var scale = 1.0
-  @Environment(\.colorScheme) private var scheme
 
   public init(_ weeks: [WeekTile]) { self.weeks = weeks }
 
@@ -174,12 +176,18 @@ public struct WeekTiles: View {
     .padding(.vertical, 14)
     .padding(.horizontal, 6)
     .frame(minWidth: 57 * scale, maxWidth: .infinity)
-    .background {
-      let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-      if let opponent = week.opponent { shape.fill(TeamColor.of(opponent, dark: scheme == .dark).color.opacity(scheme == .dark ? 0.34 : 0.13)) } else { shape.fill(Ink.box) }
-    }
+    .modifier(InTeamColors(team: week.opponent))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(week.spoken)
+  }
+}
+
+private struct InTeamColors: ViewModifier {
+  let team: String?
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+    if let team { content.ground(.hero, in: shape).themed(.team(team)) } else { content.ground(.box, in: shape) }
   }
 }
 

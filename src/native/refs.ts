@@ -20,9 +20,11 @@ export const fig = (n: N, digits = 1): Figure => (known(n) ? { n, text: fmt(n, d
 export const signed = (n: N, digits = 1): Figure => (known(n) ? { n, text: fmtSigned(n, digits) } : NONE)
 /** A plain share: only a real 1 or 0 reads 100% or 0%. */
 export const share = (n: N): Figure => (known(n) ? { n, text: pct(n) } : NONE)
-/** A chance: never 100% or 0% unless it is settled. */
-export const chance = (n: N, settled?: 'in' | 'out' | null): Figure => (known(n) ? { n, text: odds(n, settled) } : NONE)
-export const simChance = (t: SimTeam | null | undefined, key: 'playoffs' | 'bye' | 'final' | 'title'): Figure => (t ? { n: t[key], text: simOdds(t, key) } : NONE)
+/** Odds are never "100%" in the app, not even once they are settled: a status beside them says that. */
+const below = (text: string) => (text === '100%' ? '>99%' : text)
+/** A chance: 0% only when it is settled. */
+export const chance = (n: N, settled?: 'in' | 'out' | null): Figure => (known(n) ? { n, text: below(odds(n, settled)) } : NONE)
+export const simChance = (t: SimTeam | null | undefined, key: 'playoffs' | 'bye' | 'final' | 'title'): Figure => (t ? { n: t[key], text: below(simOdds(t, key)) } : NONE)
 export const dollars = (n: N): Figure => (known(n) ? { n, text: `$${n}` } : NONE)
 export const count = (n: N): Figure => fig(n, 0)
 /** A number in words of the caller's own. */
