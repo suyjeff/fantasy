@@ -587,7 +587,7 @@ export const getWeekStatLines = (season: string, week: number, scope?: Scope) =>
     scope,
   )
 
-/** The stat keys a box-score line is written from; the rest of Sleeper's ~150 per player stay behind. */
+/** The stat keys a box-score line is written from. A line keeps what its league scores too, and the rest of Sleeper's ~150 per player stay behind. */
 const BOX_KEYS = [
   'gp', 'off_snp', 'tm_off_snp',
   'pass_cmp', 'pass_att', 'pass_yd', 'pass_td', 'pass_int', 'pass_sack',
@@ -603,9 +603,10 @@ const ZERO_KEYS = new Set(['pts_allow'])
 /** One week as played: each player's points in this league's scoring, and his box score. */
 export type WeekActuals = { pts: Record<string, number>; lines: WeekStats }
 
-/** A week of Sleeper's raw stats, scored with the league's settings and cut to the box-score keys. */
+/** A week of Sleeper's raw stats, scored with the league's settings and cut to the box-score keys and the ones that scored. */
 export const weekActuals = (raw: WeekStats | null, scoring: Record<string, number>): WeekActuals => {
   const out: WeekActuals = { pts: {}, lines: {} }
+  const scored = Object.keys(scoring).filter((k) => scoring[k])
   for (const id of Object.keys(raw ?? {})) {
     const s = raw![id]
     if (!s || id.startsWith('TEAM_')) continue
@@ -613,6 +614,8 @@ export const weekActuals = (raw: WeekStats | null, scoring: Record<string, numbe
     for (const k of BOX_KEYS) if (s[k] || (s[k] === 0 && ZERO_KEYS.has(k))) line[k] = s[k]
     const def = /^[A-Z]{2,3}$/.test(id)
     if (!def && !line.gp && Object.keys(line).length === 0) continue
+    // A field goal scored by its distance, or a bonus: what each part of the line was worth is worked out from these.
+    for (const k of scored) if (s[k]) line[k] = s[k]
     out.lines[id] = line
     out.pts[id] = scoreStatLine(s, scoring)
   }
@@ -622,7 +625,7 @@ export const weekActuals = (raw: WeekStats | null, scoring: Record<string, numbe
 /**
  * What each player actually did in a week, from the same stats feed the value model reads, which Sleeper fills in
  * as games are played. Scored here with the league's settings (so bench players and free agents have a number too),
- * then cut to the box-score keys: a whole week's raw payload is ~600KB, this is a small fraction of it. Team
+ * then cut to the box-score keys and the ones that scored: a whole week's raw payload is ~600KB, this is a small fraction of it. Team
  * defenses are kept whatever they did, since their points allowed are the game's score.
  *
  * A week still being played is a snapshot: it lives under the live poll's gap, in memory only. Once the week is
@@ -632,7 +635,7 @@ export const weekActuals = (raw: WeekStats | null, scoring: Record<string, numbe
 export const getWeekActuals = (leagueId: string, season: string, week: number, scoring: Record<string, number>, isPast: boolean) =>
   cachedGet<WeekStats, WeekActuals>(`/stats/nfl/regular/${season}/${week}`, isPast ? 24 * HOUR : 25_000, {
     // Every player with a line has points, zero included, so a zero is a reading and not a gap.
-    key: `actuals2:${leagueId}:${season}:${week}${isPast ? ':final' : ':live'}`,
+    key: `actuals3:${leagueId}:${season}:${week}${isPast ? ':final' : ':live'}`,
     persist: isPast,
     transform: (raw) => weekActuals(raw, scoring),
   })

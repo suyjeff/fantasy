@@ -76,7 +76,15 @@ const madeUp = async (data: LeagueData) => {
       const luck = 0.35 + 1.3 * steady(`${id}:luck`)
       // Whole yards and catches, as a box score has them.
       const got = Object.entries(line).flatMap(([k, v]) => (typeof v !== 'number' || /^(pts|adp|rank|pos|gp|gs)/.test(k) ? [] : [[k, Math.round(v * played * luck)] as const])).filter(([, v]) => v)
-      if (got.length) stats[id] = { ...Object.fromEntries(got), gp: 1 }
+      if (!got.length) continue
+      const made: Record<string, number> = Object.fromEntries(got)
+      // His share of a kick from each distance rounds to none, so all he made count as from the middle of them.
+      if (made.fgm) {
+        const yd = (made.fgm_yds ?? 0) / made.fgm
+        for (const k of Object.keys(made)) if (/^fgm_\d/.test(k)) delete made[k]
+        made[yd >= 50 ? 'fgm_50_59' : yd >= 40 ? 'fgm_40_49' : yd >= 30 ? 'fgm_30_39' : 'fgm_20_29'] = made.fgm
+      }
+      stats[id] = { ...made, gp: 1 }
     }
     fix(stats)
     const { pts: points } = weekActuals(stats, data.league.scoring_settings ?? {})
