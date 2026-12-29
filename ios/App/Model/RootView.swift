@@ -47,16 +47,18 @@ private struct Tabs: View {
     let league: League
     @Namespace private var space
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Another league, or another season of it, starts each tab again, with nothing of the last one's on it.
+    private var place: String? { league.asked?.place }
     /// Not on Week, which has it at the top. One that came and went as the page scrolls left the tab bar small for good.
     private var live: MatchupRow? { app.tab == .week ? nil : league.week.flatMap { WeekWords.live($0.slice) } }
 
     var body: some View {
         TabView(selection: $app.tab) {
-            Tab(value: TabName.week) { WeekScreen(league: league) } label: { icon(.week, .week) }
-            Tab(value: TabName.team) { TeamScreen(league: league) } label: { icon(.team, .team) }
-            Tab(value: TabName.trades) { TradesScreen(league: league) } label: { icon(.trades, .trades) }
-            Tab(value: TabName.league) { LeagueScreen(league: league) } label: { icon(.league, .league) }
-            Tab(value: TabName.search, role: .search) { SearchScreen(league: league) } label: { icon(.search, .search) }
+            Tab(value: TabName.week) { WeekScreen(league: league).id(place) } label: { icon(.week, .week) }
+            Tab(value: TabName.team) { TeamScreen(league: league).id(place) } label: { icon(.team, .team) }
+            Tab(value: TabName.trades) { TradesScreen(league: league).id(place) } label: { icon(.trades, .trades) }
+            Tab(value: TabName.league) { LeagueScreen(league: league).id(place) } label: { icon(.league, .league) }
+            Tab(value: TabName.search, role: .search) { SearchScreen(league: league).id(place) } label: { icon(.search, .search) }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         // Your score while games are on, and otherwise the trade you left half built.

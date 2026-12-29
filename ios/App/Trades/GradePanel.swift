@@ -8,11 +8,13 @@ import SwiftUI
 struct GradePanel: View {
     let slice: DealSlice
     let league: League
+    @Environment(AppModel.self) private var app
     @State private var trouble: String?
     @State private var saved = 0
 
     var body: some View {
-        if let me = slice.deal.teams.first, let trade = TradeArg(slice.deal, from: me), !slice.whys.isEmpty {
+        // A link that was shared can have them first.
+        if let me = app.me?.id, slice.deal.teams.contains(me), let trade = TradeArg(slice.deal, from: me), !slice.whys.isEmpty {
             let title = "Your Guess: Will They Accept?"
             Panel(title) {
                 VStack(alignment: .leading, spacing: 12) {

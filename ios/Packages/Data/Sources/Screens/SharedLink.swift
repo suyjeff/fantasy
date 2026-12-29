@@ -43,8 +43,11 @@ public struct SharedLink: Equatable, Sendable {
     /// You aren't in it, or it is from another season.
     case nowhere
   }
-  public func way(from asked: LoadArg, _ settings: SettingsSlice) -> Way {
+  /// `saved` are the leagues in the app, which can be of another manager or on ESPN.
+  public func way(from asked: LoadArg, _ settings: SettingsSlice, saved: SavedLeagues) -> Way {
     guard let league, league != settings.leagueId else { return .here }
+    // Never the one that is open: it has turned out to be another.
+    if let other = saved.all.first(where: { $0.goes(by: league) && $0.arg.place != asked.place }) { return .open(other.arg) }
     return SettingsWords.leagues(asked, settings).first { $0.id == league.rawValue }.map { .open($0.opens) } ?? .nowhere
   }
   public static let elsewhere = "It’s from a league or season you don’t have open here. Switch to that one, then open the link again."

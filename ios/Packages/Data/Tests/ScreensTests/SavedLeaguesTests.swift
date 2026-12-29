@@ -42,6 +42,35 @@ import Testing
     leagues.read(slice)
     #expect(leagues.all.map(\.id) == [SavedLeague(LoadArg(leagueId: slice.leagueId)).id, SavedLeague(first).id])
   }
+  @Test("An ESPN league keeps the number it is opened by, however it is called once read") func espn() throws {
+    var read = try JSONDecoder().decode(SettingsSlice.self, from: Golden.cases("wk13", "settings")[0].out.data())
+    read.leagueId = "espn:1"
+    var leagues = SavedLeagues()
+    leagues.open(second)
+    leagues.read(read)
+    leagues.open(second)
+    #expect(leagues.all.map(\.arg) == [second] && leagues.open?.title == read.league)
+    #expect(leagues.again(second.over(.playoffs)) == second.over(.playoffs))
+    // Sleeper's league 1 is another.
+    #expect(!leagues.has(first))
+  }
+  @Test("The next launch opens a renewed league by its new number") func renewed() throws {
+    let read = try JSONDecoder().decode(SettingsSlice.self, from: Golden.cases("wk13", "settings")[0].out.data())
+    var leagues = SavedLeagues()
+    leagues.open(first)
+    leagues.read(read)
+    var next = first.over(.playoffs)
+    next.leagueId = read.leagueId
+    #expect(leagues.again(first.over(.playoffs)) == next)
+    leagues.open(next)
+    #expect(leagues.all.map(\.title) == [read.league])
+    let past = LoadArg(username: "someone", leagueId: "9", season: "2025")
+    #expect(leagues.again(past) == past)
+  }
+  @Test("A league is the same place however it is priced, and another in another season") func place() {
+    #expect(first.over(.playoffs).weighing(2).place == first.place && first.place != second.place)
+    #expect(LoadArg(username: "someone", leagueId: "1", season: "2025").place != first.place)
+  }
   @Test("They are kept, and the one from before there could be several is among them") func kept() throws {
     let name = "leagues \(UUID())"
     let kept = Remembered(try #require(UserDefaults(suiteName: name)))

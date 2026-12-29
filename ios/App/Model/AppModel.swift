@@ -145,7 +145,6 @@ final class AppModel {
     /// Opens a league, or an earlier season of the open one, and it is what opens next time. The trays go, since what they show is
     /// the last one's.
     func choose(_ asked: LoadArg, named name: String? = nil, arriving: Bool = false) {
-        isArriving = arriving
         var asked = asked
         let now = league?.asked
         if let season = now?.season { picked[season] = now?.leagueId }
@@ -159,6 +158,8 @@ final class AppModel {
         if leagues.openID != was { picked = [:] }
         (trail, whatIf, discarded) = (Trail(tab: trail.tab), nil, nil)
         price(asked)
+        // One that was read ahead can be there already, and then there is nothing to wait for.
+        isArriving = arriving && league?.week == nil
     }
     /// Adds leagues that were found, and opens the first of them.
     func add(_ found: [SavedLeague], arriving: Bool) {
@@ -173,7 +174,11 @@ final class AppModel {
     }
     /// The open one as it was read, once it has been. Nil in an earlier season, which goes by another number.
     var readLeague: SettingsSlice? { league?.stage == .ready && league?.asked?.season == nil ? league?.settings : nil }
-    func nameLeague() { if let readLeague { leagues.read(readLeague) } }
+    func nameLeague() {
+        guard let readLeague else { return }
+        leagues.read(readLeague)
+        if keepsLeagues, let last = remembered.league { remembered.league = leagues.again(last) }
+    }
 
     /// The same league, priced another way.
     func price(_ asked: LoadArg) {
@@ -266,7 +271,7 @@ final class AppModel {
     /// Opens the link in its league, by way of that league when it is another of yours.
     func openLink() async {
         guard let link, let league, let asked = league.asked, let settings = league.settings, linkStep != nil else { return }
-        switch link.way(from: asked, settings) {
+        switch link.way(from: asked, settings, saved: leagues) {
         case .open(let other):
             choose(other)
             return
