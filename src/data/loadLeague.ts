@@ -578,8 +578,8 @@ export const loadLeagueData = async (
     })
     valueWeeks = playedWeeks
     pointsSource = statWeeks ? 'stats' : 'matchups'
-    if (!statWeeks) warnings.push('Sleeper stats feed unavailable; replacement level is estimated from rostered players only.')
-    else if (statWeeks < playedWeeks.length) warnings.push(`Stats feed missing for ${playedWeeks.length - statWeeks} week(s); those weeks use rostered players only.`)
+    if (!statWeeks) warnings.push('Player stats didn’t load. Free agent values are rough.')
+    else if (statWeeks < playedWeeks.length) warnings.push(`Player stats are missing for ${playedWeeks.length - statWeeks} ${playedWeeks.length - statWeeks === 1 ? 'week' : 'weeks'}.`)
   } else {
     // Preseason: nothing scored yet. Use last season as a proxy for player value.
     const prevSeason = String(Number(league.season) - 1)
@@ -602,10 +602,10 @@ export const loadLeagueData = async (
       valueWeeks = Object.keys(weekPoints).map(Number)
       valueSeason = prevSeason
       pointsSource = valueWeeks.length ? 'proxy-matchups' : 'none'
-      if (valueWeeks.length) warnings.push('Stats feed unavailable; player values use last year\'s league matchups (rostered players only).')
+      if (valueWeeks.length) warnings.push('Last year’s stats didn’t load. Some players have no value yet.')
     }
-    if (pointsSource === 'none') warnings.push('No scoring data available yet. Player values will appear after week 1.')
-    else warnings.push(`Season not started: player values are based on ${prevSeason} results with this league's scoring.`)
+    if (pointsSource === 'none') warnings.push('Player values appear after week 1.')
+    else warnings.push('Player values are from last season until week 1.')
   }
 
   // ---- Forward-looking horizon ----
@@ -709,7 +709,7 @@ export const loadLeagueData = async (
     })
     horizon = adjustedResult.horizon
     context = adjustedResult.context
-    if (!seasons.length) warnings.push('Injury history unavailable; every player is given the league avg chance of playing.')
+    if (!seasons.length) warnings.push('Injury history didn’t load. Chances to play are rough.')
     if (!schedule) warnings.push('NFL schedule unavailable; byes and opponents are not shown.')
   }
 
@@ -721,7 +721,7 @@ export const loadLeagueData = async (
     horizonSource = 'results'
     // Once the season's last week is played there are no weeks ahead to project: nothing is missing.
     const over = req.plan.live && req.plan.upcoming > Math.max(playoffStart - 1, ...playoffWeeks)
-    if (!over) warnings.push(`Projections unavailable; trade values use ${valueSeason} results instead of the weeks ahead.`)
+    if (!over) warnings.push('Projections didn’t load. Trade values use past results.')
   }
 
   if (req.trending) {

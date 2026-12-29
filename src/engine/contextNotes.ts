@@ -19,6 +19,21 @@ export const weekRange = (weeks: number[]) => {
   return contiguous ? `wks ${sorted[0]}–${sorted[sorted.length - 1]}` : `wks ${sorted.join(', ')}`
 }
 
+/** Weeks in a sentence, each run joined: "week 5", "weeks 15–17", "weeks 5–8 and 12–17". */
+export const weekRuns = (weeks: number[]) => {
+  const runs: [number, number][] = []
+  for (const w of [...weeks].sort((a, b) => a - b)) {
+    const run = runs[runs.length - 1]
+    if (run && w <= run[1] + 1) run[1] = w
+    else runs.push([w, w])
+  }
+  const parts = runs.map(([a, b]) => (a === b ? `${a}` : `${a}–${b}`))
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts.join('')
+  return `${weeks.length === 1 ? 'week' : 'weeks'} ${list}`
+}
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
 export type Tone = 'warn' | 'bad' | 'good' | 'info'
 
 /** One note as a short label and the sentence behind it. */
@@ -78,12 +93,15 @@ const ORDER: ContextNote['kind'][] = ['returns', 'status', 'temporary', 'history
 /** The notes that matter most first. */
 export const sortedNotes = (context: PlayerContext) => [...context.notes].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
 
+const SPIKE = 'A spike, likely to cool'
+
 /** How a game count compares with his usual, in words: "about twice", "about half". */
 const times = (r: number) =>
   r >= 2.6 ? 'about three times' : r >= 1.8 ? 'about twice' : r >= 1.3 ? 'well above' : r > 1 ? 'above' : r <= 0.4 ? 'under half' : r <= 0.65 ? 'about half' : 'below'
 
 /**
- * A note as an assessment, for an expanded row: what it means in a few words, then the one number that matters.
+ * A note as an assessment, for an expanded row: what it means in a few words, then the one number that matters (`text`,
+ * empty when the label says it all).
  * The chips above keep the raw figures; this says what to make of them.
  */
 const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone; label: string; text: string } => {
@@ -96,13 +114,13 @@ const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone; label
         text: `${pct(note.play)} to play in wk ${note.week}`,
       }
     case 'history':
-      return { tone: 'bad', label: 'Misses games', text: `Played ${note.played} of ${note.games} ${spanText(note.span)}` }
+      return { tone: 'bad', label: `Missed ${note.games - note.played} of ${note.games} games`, text: capital(spanText(note.span)) }
     case 'bump':
       return { tone: 'good', label: `More work with ${who(note.from)} out`, text: `About +${note.pts.toFixed(1)} pts a week while ${note.from.length > 1 ? 'they miss' : `${pronouns(players[note.from[0]]?.pos).he} misses`} games` }
     case 'temporary':
-      return { tone: 'warn', label: 'A short-term role', text: `Featured while ${who(note.behind)} is out (${weekRange(note.weeks)}), smaller after` }
+      return { tone: 'warn', label: 'A short-term role', text: `Featured while ${who(note.behind)} ${note.behind.length > 1 ? 'are' : 'is'} out (${weekRuns(note.weeks)}), smaller after` }
     case 'returns':
-      return note.week ? { tone: 'bad', label: `Out until wk ${note.week}`, text: 'Nothing from him before then' } : { tone: 'bad', label: 'Out, no return date', text: 'Not projected to play again' }
+      return note.week ? { tone: 'bad', label: `Out until week ${note.week}`, text: '' } : { tone: 'bad', label: 'Out, no return date', text: 'Not projected in the weeks ahead' }
     case 'usage': {
       const r = note.last / Math.max(1, note.prior)
       const up = note.last > note.prior
@@ -112,11 +130,12 @@ const explainNote = (note: ContextNote, players: PlayerMap): { tone: Tone; label
           ? 'Featured back now'
           : note.lastSnaps >= 0.75
             ? 'Role growing'
-            : 'A spike, likely to cool'
+            : SPIKE
         : note.injury
-          ? 'Fewer touches, maybe the injury'
+          ? 'Smaller role, maybe the injury'
           : 'Role shrinking'
-      return { tone: up ? 'good' : 'warn', label, text: `${note.last} touches last game, ${times(r)} his usual` }
+      // One big game says little about the weeks to come.
+      return { tone: up && label !== SPIKE ? 'good' : 'warn', label, text: `${note.last} carries and targets last game, ${times(r)} his usual` }
     }
     case 'playoffs':
       return {

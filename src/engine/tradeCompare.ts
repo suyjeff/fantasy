@@ -202,7 +202,7 @@ export const verdictText = (cols: VerdictCol[]): string => {
     // Still coming for one at least: say so. Otherwise none of them can be worked out, and "Calculating…" would never end.
     if (live.some(([c]) => !c.unpriced)) return 'Calculating…'
     const one = live.length === 1
-    if (live.some(([c]) => c.unpriced === 'season')) return `There are no weeks left to project, so ${one ? 'this trade' : 'these trades'} can’t be measured against your lineup.`
+    if (live.some(([c]) => c.unpriced === 'season')) return 'No games left this season.'
     return one ? `${live[0][0].label} leaves your team out, so there is no lineup of yours to measure it against.` : 'None of these trades includes your team, so there is no lineup of yours to measure them against.'
   }
   if (cols.length === 1) {

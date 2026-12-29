@@ -20,10 +20,6 @@ import { type Adjustments, readFactor, withReads } from './reads'
 
 export type Mode = 'players' | 'combos'
 
-/** Stadiums with a roof (fixed or, by December, mostly closed): no wind or snow there. */
-const ROOFED = new Set(['ARI', 'ATL', 'DAL', 'DET', 'HOU', 'IND', 'LV', 'LAR', 'LAC', 'MIN', 'NO'])
-/** From this week on, an outdoor game can bring wind and snow. */
-const WINTER_WEEK = 13
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 type GameState = 'pre' | 'live' | 'final'
@@ -238,7 +234,6 @@ const playerRead = (env: Env, id: string): PlayerRead | null => {
     oppTotal,
     day,
     dayOrder: date ? Number(date.replace(/-/g, '')) : null,
-    exposed: !!sg && !ROOFED.has(sg.home) && week >= WINTER_WEEK,
   }
   const lines = linesFor(analysis.horizonStarter[p.pos], p.pos)
   return {
@@ -269,7 +264,7 @@ const caseFor = (facts: Facts[]): Reason[] =>
   facts.flatMap((f) => [
     ...(f.matchup === 'favorable' ? [{ tone: 'pos' as const, text: `${f.name} draws a soft matchup for a ${f.pos}` }] : []),
     ...(f.matchup === 'unfavorable' ? [{ tone: 'neg' as const, text: `${f.name} draws a tough matchup for a ${f.pos}` }] : []),
-    ...(f.status && f.play < 1 ? [{ tone: 'warn' as const, text: `${f.name} is ${f.status.toLowerCase()}: ${pct(f.play)} to play` }] : []),
+    ...(f.status && f.play < 1 ? [{ tone: 'warn' as const, text: `${f.name} is listed ${f.status.toLowerCase()}, ${pct(f.play)} to play` }] : []),
   ])
 
 /** The comparison read: `options` are player ids (head to head) or two sets of two (combos). */

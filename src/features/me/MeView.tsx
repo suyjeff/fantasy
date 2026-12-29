@@ -96,7 +96,7 @@ const NewsCard = ({ id, data, item }: { id: string; data: LeagueData; item?: New
                 </span>
                 <span className="min-w-0">
                   <span className="block text-12.5 font-medium leading-18 text-ff-text">{r.label}</span>
-                  <span className="mt-0.5 block text-12 leading-[1.45] text-ff-text2">{r.text}</span>
+                  {r.text && <span className="mt-0.5 block text-12 leading-[1.45] text-ff-text2">{r.text}</span>}
                 </span>
               </li>
             )

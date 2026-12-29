@@ -191,7 +191,7 @@ const wire = (s: Session) =>
     return { weeks, po: weeks?.length ? weeks : null, note: pickupNote(pm, st, po), targets, drops, gains: Object.fromEntries(targets.map((t) => [t.id, t.add])) as Record<string, number> }
   })
 const adviceOn = (s: Session, id: string, gain: number) => bidOn(s.models, s.analysis, { id, gain, pos: s.data.players[id]?.pos ?? '', trending: trendingOf(s)[id] ?? 0, playoffWeeks: wire(s).po })
-const bidOf = (s: Session, b: BidAdvice | null): Bid | null => b && { bid: dollars(b.bid), low: b.low, high: b.high, tier: b.tier, note: bidNote(b, s.models.faab?.minBid ?? 0), reasons: bidReasons(b).map(line) }
+const bidOf = (s: Session, b: BidAdvice | null): Bid | null => b && { bid: dollars(b.bid), low: b.low, high: b.high, tier: b.tier, note: bidNote(b, s.models.faab?.minBid ?? 0, s.models.faab?.going.n ?? 0), reasons: bidReasons(b).map(line) }
 
 /** The case for an add: what the experts and the rest of Sleeper think, and who else wants him. */
 const caseFor = (s: Session, id: string): ReasonLine[] => {
