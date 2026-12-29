@@ -28,7 +28,7 @@ struct ScenariosPage: View {
         } content: { slice in
             PullPage { await league.pulled() } content: {
                 LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
-                    About(games: slice.games)
+                    About(teams: slice.before.map(\.team))
                     Section { page(slice) } header: { OddsCard(slice: slice, arg: arg) }
                 }
             }
@@ -68,7 +68,7 @@ struct ScenariosPage: View {
         Panel("All Teams") {
             OptionMenu("Odds", selection: $odds, options: LeagueWords.Odds.allCases.map { .init($0, $0.title) }, look: .words)
         } content: {
-            Lines(WhatIfWords.rows(slice, odds)) { row in
+            Lines(WhatIfWords.rows(slice, odds), spacing: 8) { row in
                 TeamLine(
                     team: row.line.team, detail: LeagueWords.detail(row.line.record, row.line.status),
                     said: ["\(Spoken.figure(row.figure.text)) \(odds.verb)", row.change.map { "\($0 > 0 ? "up" : "down") \(abs($0))" }]
@@ -77,6 +77,7 @@ struct ScenariosPage: View {
                     if let change = row.change { Change(points: change) }
                 }
             }
+            .padding(.top, 6)
         }
         Onward("Simulate the Season", detail: "With your picks", to: .season)
     }
@@ -93,23 +94,14 @@ private struct Change: View {
     var body: some View { Text(WhatIfWords.change(points)).textRole(.smallFigure).toned(points > 0 ? .pos : .neg).lineLimit(1) }
 }
 
-/// What the page is for: a few of the games left, as whoever plays them, over what to do with them.
+/// What the page is for: everybody in the league, over what to do with them.
 private struct About: View {
-    let games: [WhatIfGame]
+    let teams: [TeamRef]
 
     var body: some View {
         Panel {
             VStack(spacing: 16) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 26) {
-                        if shown.count > 1 { pair(shown[1]) }
-                        if let first = shown.first { main(first) }
-                        if shown.count > 2 { pair(shown[2]) }
-                    }
-                    if let first = shown.first { main(first) }
-                }
-                .dynamicTypeSize(...DynamicTypeSize.large)
-                .accessibilityHidden(true)
+                Everybody(teams: teams)
                 VStack(spacing: 4) {
                     Text("Pick the Winners").textRole(.title).accessibilityAddTraits(.isHeader)
                     Text("Choose who wins the games left, and see what it does to your playoff odds.").textRole(.body).foregroundStyle(Ink.detail)
@@ -121,39 +113,81 @@ private struct About: View {
         }
         .padding(.top, 4)
     }
+}
 
-    /// Yours first, and nobody twice.
-    private var shown: [WhatIfGame] {
-        var seen: Set<TeamID> = [], out: [WhatIfGame] = []
-        for game in games.filter(\.mine) + games.filter({ !$0.mine }) where out.count < 3 && !seen.contains(game.a.id) && !seen.contains(game.b.id) {
-            seen.formUnion([game.a.id, game.b.id])
-            out.append(game)
-        }
-        return out
+/// Every team in the league, tossed around yours. Where each lies was set by hand for a league of its size, so that nobody covers
+/// anybody, and they come out from behind yours once.
+private struct Everybody: View {
+    private let teams: [TeamRef]
+    private let toss: Toss
+    @State private var isOut = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+
+    init(teams: [TeamRef]) {
+        toss = Toss.all.first { $0.places.count >= teams.count } ?? Toss.all[Toss.all.count - 1]
+        // Yours is in the middle, and the others in an order that isn't the standings.
+        self.teams = Array((teams.filter(\.mine) + teams.filter { !$0.mine }.sorted { $0.id.rawValue < $1.id.rawValue }).prefix(toss.places.count))
     }
 
-    /// Yours, with the winner picked. Nothing stands on anybody's letters.
-    private func main(_ game: WhatIfGame) -> some View {
-        let (first, second) = game.b.mine ? (game.b, game.a) : (game.a, game.b)
-        return HStack(spacing: 7) {
-            Crest(team: first, size: 54).rotationEffect(.degrees(-6))
-                .overlay(alignment: .bottomLeading) {
-                    IconImage(.helps, size: 22).foregroundStyle(Ink.accent)
-                        .background { Circle().fill(Ink.panel).padding(-2) }
-                        .offset(x: -8, y: 7)
-                }
-            Text("vs").lettering(12).foregroundStyle(Ink.detail).frame(width: 24, height: 24).background(Ink.box, in: .circle)
-            Crest(team: second, size: 54).rotationEffect(.degrees(6))
+    var body: some View {
+        GeometryReader { room in
+            let scale = room.size.width / toss.size.width, out = isOut || reduce
+            ForEach(Array(zip(teams, toss.places).enumerated()), id: \.element.0.id) { index, one in
+                let (team, place) = one
+                Crest(team: team, size: place.size * scale)
+                    .rotationEffect(.degrees(out ? place.turn : 0))
+                    .position(x: room.size.width / 2 + place.x * scale * (out ? 1 : 0.55), y: room.size.height / 2 + place.y * scale * (out ? 1 : 0.55))
+                    .zIndex(Double(-index))
+            }
         }
-        .padding(.vertical, 4)
+        .aspectRatio(toss.size.width / toss.size.height, contentMode: .fit)
+        .frame(maxWidth: toss.size.width)
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .motion(.settle, value: isOut)
+        .onAppear { isOut = true }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Where the pictures of a league lie: each from the middle, with its size and how far it is turned. The first is yours.
+private struct Toss {
+    struct Place { let x, y, size, turn: CGFloat }
+    let size: CGSize
+    let places: [Place]
+
+    private init(_ width: CGFloat, _ height: CGFloat, _ places: [(CGFloat, CGFloat, CGFloat, CGFloat)]) {
+        size = CGSize(width: width, height: height)
+        self.places = places.map { Place(x: $0.0, y: $0.1, size: $0.2, turn: $0.3) }
     }
 
-    private func pair(_ game: WhatIfGame) -> some View {
-        HStack(spacing: 3) {
-            Crest(team: game.a, size: 30).rotationEffect(.degrees(-6))
-            Crest(team: game.b, size: 30).rotationEffect(.degrees(6))
-        }
-    }
+    /// By how many teams there are. An odd one out leaves the last place empty.
+    static let all = [
+        Toss(271, 134, [
+            (-24, 3, 78, -6), (-95, 35, 60, -4), (-102, -34, 62, 4), (49, 32, 52, -4), (45, -27, 50, 4), (107, 4, 54, 4),
+        ]),
+        Toss(304, 136, [
+            (-1, -18, 74, -6), (122, -16, 56, 4), (-72, 26, 58, 4), (-124, -28, 48, -12), (65, -43, 46, 4), (-69, -36, 50, -6),
+            (66, 7, 44, 4), (10, 46, 42, 4),
+        ]),
+        Toss(286, 164, [
+            (-2, 8, 70, -6), (-46, -53, 52, -6), (68, 37, 54, -6), (-67, 3, 44, 4), (120, 29, 42, -5), (-61, 56, 48, -5),
+            (-118, 8, 46, 7), (98, -17, 38, 8), (54, -11, 36, -6), (10, -53, 40, -6),
+        ]),
+        Toss(268, 154, [
+            (0, -2, 66, -6), (-102, 27, 48, -9), (69, 14, 50, 7), (-60, -25, 40, -7), (-13, 56, 38, -6), (-108, -24, 46, -7),
+            (56, -41, 44, -4), (3, -59, 34, 4), (32, 55, 32, 6), (-55, 19, 38, -9), (117, 12, 32, -5), (103, -28, 34, 12),
+        ]),
+        Toss(311, 146, [
+            (-5, 1, 62, -6), (97, -32, 46, 5), (-64, 21, 48, -10), (48, -17, 38, -4), (-62, -30, 36, 5), (93, 19, 44, 5),
+            (-114, 26, 42, -11), (-19, -52, 32, 5), (-138, -16, 30, 12), (12, 53, 36, -6), (-101, -20, 30, 5), (20, -55, 34, -5),
+            (48, 22, 30, -10), (138, 3, 32, 5),
+        ]),
+        Toss(291, 146, [
+            (9, -4, 58, -6), (65, 10, 42, -5), (-42, 37, 44, -6), (-89, 19, 36, 4), (54, 55, 34, 5), (8, 52, 40, 4),
+            (-37, -51, 38, -10), (56, -31, 32, -5), (-129, 15, 30, -7), (-114, -23, 34, 6), (96, -31, 30, 10), (111, 8, 32, 16),
+            (1, -52, 28, -12), (-43, -7, 30, 6), (129, -23, 28, 9), (-77, -20, 30, 7),
+        ]),
+    ]
 }
 
 /// Your odds under the picks, and what they are worked out from: the results picked, which can all be cleared, and how much luck
@@ -173,7 +207,11 @@ private struct OddsCard: View {
                     Text(count).textRole(.detail).foregroundStyle(Ink.detail).morphs(count).accessibilityHidden(true)
                     if !(arg.picks ?? []).isEmpty {
                         Button { app.whatIf = WhatIfArg(luck: arg.luck) } label: {
-                            Text("Clear").textRole(.label).foregroundStyle(Ink.accent).padding(.horizontal, 10).frame(minHeight: 44).contentShape(Rectangle())
+                            HStack(spacing: 3) {
+                                IconImage(.close, size: 13, relativeTo: .footnote)
+                                Text("Clear").textRole(.label)
+                            }
+                            .foregroundStyle(Ink.words).padding(.horizontal, 10).frame(minHeight: 44).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Clear Picks")
@@ -245,8 +283,9 @@ private struct OtherGames: View {
                 }
             }
             .padding(.horizontal, 14)
-            VStack(spacing: Card.seam) {
-                ForEach(shown.games, id: \.key) { ResultTiles(game: $0, arg: arg, isSmall: true, isLast: $0.key == shown.games.last?.key) }
+            // As far apart as they are from the card's edge, each the same shape as one of yours.
+            VStack(spacing: 8) {
+                ForEach(shown.games, id: \.key) { ResultTiles(game: $0, arg: arg, isSmall: true) }
             }
         }
         .padding(.horizontal, 8)
@@ -283,9 +322,8 @@ private struct GamePick: View {
 private struct ResultTiles: View {
     let game: WhatIfGame
     let arg: WhatIfArg
-    /// One of several on a card, where the last is at the card's bottom.
+    /// One of several on a card.
     var isSmall = false
-    var isLast = false
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var size
 
@@ -326,7 +364,7 @@ private struct ResultTiles: View {
         return Button {
             app.whatIf = WhatIfWords.toggled(arg, game.key, winner: way.team.id)
         } label: {
-            ResultTile(team: way.team, yours: way.yours, tone: way.tone, call: winner == nil ? .open : on ? .wins : .loses, trails: trails, isSmall: isSmall, isLast: isLast)
+            ResultTile(team: way.team, yours: way.yours, tone: way.tone, call: winner == nil ? .open : on ? .wins : .loses, trails: trails, isSmall: isSmall)
         }
         .buttonStyle(.tile)
         .accessibilityLabel(
@@ -340,7 +378,7 @@ private struct ResultTiles: View {
     }
 }
 
-/// A team to win a game, in the colour of a button. Picked, it is solid with a check, and the other steps back.
+/// A team to win a game, on a quiet box until it is picked. Then it is solid with a check, and the other steps back.
 private struct ResultTile: View {
     enum Call { case open, wins, loses }
     let team: TeamRef
@@ -349,26 +387,24 @@ private struct ResultTile: View {
     let call: Call
     let trails: Bool
     let isSmall: Bool
-    let isLast: Bool
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var size
     @ScaledMetric(relativeTo: .footnote) private var names = 36.0
 
     var body: some View {
         switch call {
-        case .open: words.background { shape.fill(Ink.accentFill) }.overlay { if contrast == .increased { shape.strokeBorder(Ink.words, lineWidth: 1) } }
+        case .open: words.background { shape.fill(Ink.box) }.overlay { if contrast == .increased { shape.strokeBorder(Ink.words, lineWidth: 1) } }
         case .wins: words.ground(.hero, in: shape)
-        case .loses: words.foregroundStyle(Ink.detail).ground(.box, in: shape)
+        case .loses: words.foregroundStyle(Ink.detail).background { shape.fill(Ink.box.opacity(0.5)) }
         }
     }
 
     /// Round at its own end, and nearly square where it meets another.
     private var shape: UnevenRoundedRectangle {
         let end: CGFloat = 24, seam: CGFloat = 8, stacked = size.isAccessibilitySize
-        let (top, bottom) = (isSmall ? seam : end, isSmall && !isLast ? seam : end)
+        let (leading, trailing) = (trails ? seam : end, trails || stacked ? end : seam)
         return UnevenRoundedRectangle(
-            topLeadingRadius: trails ? seam : top, bottomLeadingRadius: trails ? seam : bottom, bottomTrailingRadius: trails || stacked ? bottom : seam,
-            topTrailingRadius: trails || stacked ? top : seam, style: .continuous)
+            topLeadingRadius: leading, bottomLeadingRadius: leading, bottomTrailingRadius: trailing, topTrailingRadius: trailing, style: .continuous)
     }
 
     @ViewBuilder private var words: some View {
@@ -402,7 +438,10 @@ private struct ResultTile: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: trails ? .trailing : .leading)
-        .overlay(alignment: trails ? .bottomLeading : .bottomTrailing) { if call == .wins { IconImage(.helps, size: 26).padding(14) } }
+        .overlay(alignment: trails ? .bottomLeading : .bottomTrailing) {
+            // Where the check goes, before there is one.
+            if call != .loses { IconImage(.helps, size: 26).foregroundStyle(call == .wins ? AnyShapeStyle(Ink.words) : AnyShapeStyle(Ink.words.opacity(0.12))).padding(14) }
+        }
     }
 
     private var small: some View {

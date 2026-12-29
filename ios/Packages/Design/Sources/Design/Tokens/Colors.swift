@@ -23,7 +23,7 @@ extension Ink: ShapeStyle {
     // One colour reads there in every theme. A sign or a word carries what a tone would.
     case .words, .accent, .up, .down, .warn, .insight, .gain, .loss, .onHero, .onRival: isRival ? .onRival : .onHero
     case .detail, .faint, .heroDetail, .rivalDetail: isRival ? .rivalDetail : .heroDetail
-    case .page, .panel, .box, .accentFill, .heroBox, .rivalBox: isRival ? .rivalBox : .heroBox
+    case .page, .panel, .box, .heroBox, .rivalBox: isRival ? .rivalBox : .heroBox
     default: self
     }
     return theme.color(ink, in: look).color

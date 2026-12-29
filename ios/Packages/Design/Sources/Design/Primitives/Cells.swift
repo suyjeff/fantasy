@@ -210,7 +210,7 @@ public struct Cutoff: View {
         Text(text).textRole(.label).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
       }
     }
-    .foregroundStyle(Ink.accent)
+    .foregroundStyle(Ink.detail)
     .frame(minHeight: 32)
     .accessibilityElement(children: .combine)
   }

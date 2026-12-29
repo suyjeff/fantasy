@@ -15,7 +15,7 @@ struct LeagueButton: View {
             Button { app.trail.open(.settings) } label: { Label(SettingsWords.title, icon: .settings) }
         } label: {
             Group {
-                if let me = app.me { Crest(team: me) } else { IconImage(.account, size: 28).foregroundStyle(Ink.accent) }
+                if let me = app.me { Crest(team: me) } else { IconImage(.account, size: 28).foregroundStyle(Ink.words) }
             }
             .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
             .contentShape(Rectangle())

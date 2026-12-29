@@ -64,7 +64,7 @@ private struct MoveList: View {
     private func badge(_ kind: WaiverMove.Kind) -> TitleBadge {
         switch kind {
         case .add: TitleBadge(.rise, .pos)
-        case .stream: TitleBadge(.stream, .accent)
+        case .stream: TitleBadge(.stream, .neutral)
         case .stash, .handcuff: TitleBadge(.stash, .warn)
         }
     }

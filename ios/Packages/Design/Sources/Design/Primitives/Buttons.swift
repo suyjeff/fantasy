@@ -130,15 +130,16 @@ private struct ButtonFill<S: InsettableShape>: ViewModifier {
 
   func body(content: Content) -> some View {
     let filled = main && isEnabled && !ground.isFilled
-    let fill = filled ? Ink.hero : ground == .page ? .panel : .accentFill
-    let words = content.foregroundStyle(!isEnabled ? Ink.detail : filled ? .onHero : destroys ? .down : .accent)
+    // The accent is for the main one. The others are white on the page, and a shade of the words on a card.
+    let fill = filled ? Ink.hero : ground == .page ? .panel : .box
+    let words = content.foregroundStyle(!isEnabled ? Ink.detail : filled ? .onHero : destroys ? .down : .words)
     Group {
       if destroys, isEnabled, ground != .page {
         words.background(Ink.down.opacity(Wash.pill), in: shape)
       } else if isEnabled, main, !isFlat {
         words.modifier(TintedGlass(tint: fill, shape: shape))
       } else {
-        words.background(fill, in: shape)
+        words.background(filled || ground == .page || ground.isFilled ? AnyShapeStyle(fill) : AnyShapeStyle(Ink.words.opacity(0.08)), in: shape)
       }
     }
     .overlay { if contrast == .increased, !filled { shape.strokeBorder(Ink.words.opacity(0.5), lineWidth: 1) } }

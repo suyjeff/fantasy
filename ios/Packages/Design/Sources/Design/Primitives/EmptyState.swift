@@ -25,7 +25,7 @@ public struct EmptyState: View {
       Label {
         Text(title).textRole(.title)
       } icon: {
-        IconImage(icon, size: 32).foregroundStyle(Ink.accent).frame(width: 72, height: 72).background(Ink.accentFill, in: .rect(cornerRadius: 24, style: .continuous))
+        IconImage(icon, size: 32).foregroundStyle(Ink.words).frame(width: 72, height: 72).background(Ink.words.opacity(0.08), in: .rect(cornerRadius: 24, style: .continuous))
       }
     } description: {
       if let detail { Text(detail).textRole(.body).foregroundStyle(Ink.detail) }

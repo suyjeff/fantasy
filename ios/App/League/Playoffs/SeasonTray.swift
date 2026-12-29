@@ -178,7 +178,7 @@ private struct MomentLine: View {
         .padding(.leading, 26)
         .background(alignment: .topLeading) {
             VStack(spacing: 6) {
-                Circle().fill(Ink.accent).frame(width: 10, height: 10)
+                Circle().fill(Ink.words).frame(width: 10, height: 10)
                 if !last { Capsule().fill(Ink.words.opacity(0.14)).frame(width: 2) }
             }
             .frame(width: 10)
@@ -190,7 +190,6 @@ private struct MomentLine: View {
 
     private var tone: Tone {
         switch moment.story.kind {
-        case .upset: .accent
         case .streak: .pos
         case .slump: .neg
         default: .neutral

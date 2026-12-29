@@ -34,7 +34,7 @@ struct WeekSectionView: View {
         case .moves:
             Panel("Suggested Moves") { Lines(WeekWords.moves(week.moves).toDo, divided: true) { MoveRow(move: $0) } }
         case .news:
-            Panel("News", badge: .init(.news, .accent), side: { EmptyView() }) { Lines(WeekWords.moves(week.moves).news, divided: true) { MoveRow(move: $0) } }
+            Panel("News", badge: .init(.news, .neutral), side: { EmptyView() }) { Lines(WeekWords.moves(week.moves).news, divided: true) { MoveRow(move: $0) } }
         case .injuries:
             Panel("Injuries") {
                 if week.injuries.contains(where: { !$0.play.isNone }) { Text("chance to play").accessibilityHidden(true) }

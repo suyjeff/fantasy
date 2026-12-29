@@ -62,12 +62,12 @@ public struct Comparison: View {
     }
   }
 
-  private func tone(_ row: ComparisonRow, _ index: Int) -> Tone { row.isChange ? .change(row.figures[index]) : .accent }
+  private func tone(_ row: ComparisonRow, _ index: Int) -> Tone { row.isChange ? .change(row.figures[index]) : .neutral }
 
   private func figure(_ row: ComparisonRow, _ index: Int) -> some View {
     let isBest = row.best == index
     return FigureOf(row.figures[index], quiet: !isBest)
-      .toned(isBest || row.isChange ? tone(row, index) : .neutral, neutral: .detail)
+      .toned(row.isChange ? tone(row, index) : .neutral, neutral: isBest ? .words : .detail)
       .lineLimit(1).minimumScaleFactor(0.7)
   }
 
@@ -102,13 +102,13 @@ private struct Won: ViewModifier {
     let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
     content
       .background { if let tone { shape.fill(tone.wash) } }
-      .overlay { if let ink = tone?.ink, contrast == .increased { shape.strokeBorder(ink, lineWidth: 1) } }
+      .overlay { if let tone, contrast == .increased { shape.strokeBorder(tone.ink ?? .words, lineWidth: 1) } }
   }
 }
 
 extension Tone {
   /// A little of its colour, to stand its words on.
-  var wash: AnyShapeStyle { self == .accent ? AnyShapeStyle(Ink.accentFill) : AnyShapeStyle((ink ?? .words).opacity(Wash.pill)) }
+  var wash: some ShapeStyle { (ink ?? .words).opacity(Wash.pill) }
 }
 
 /// One thing measured of two sides, as a bar in three parts: what each has at the ends, and what it is between them. The
@@ -191,7 +191,7 @@ private struct BarPart: ViewModifier {
   func body(content: Content) -> some View {
     let shape = Joined.shape(first: first, last: last, outer: 14, inner: 5)
     if let tone {
-      content.background { shape.fill(tone.wash) }.overlay { if let ink = tone.ink, contrast == .increased { shape.strokeBorder(ink, lineWidth: 1) } }
+      content.background { shape.fill(tone.wash) }.overlay { if contrast == .increased { shape.strokeBorder(tone.ink ?? .words, lineWidth: 1) } }
     } else {
       content.ground(.box, in: shape)
     }
