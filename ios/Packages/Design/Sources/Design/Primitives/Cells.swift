@@ -198,10 +198,17 @@ public struct Cutoff: View {
   public init(_ text: String) { self.text = text }
 
   public var body: some View {
-    HStack(spacing: 10) {
-      line
-      Text(text).textRole(.label).lineLimit(1).fixedSize()
-      line
+    // Words too long for one line at the largest type go under the wave, or they would push the whole page past the screen.
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 10) {
+        line
+        Text(text).textRole(.label).lineLimit(1).fixedSize()
+        line
+      }
+      VStack(spacing: 6) {
+        line
+        Text(text).textRole(.label).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+      }
     }
     .foregroundStyle(Ink.accent)
     .frame(minHeight: 32)
