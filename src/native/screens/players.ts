@@ -7,7 +7,7 @@ import { myPlayoffs } from '@/engine/playoffMode'
 import { playoffStartOf } from '@/engine/reveal'
 import { playerCall, playerWeeks } from '@/engine/sheets'
 import { playerIds, startableAt, valueToYou } from '@/engine/playerList'
-import { boxParts } from '@/engine/weekNow'
+import { boxPoints } from '@/engine/weekNow'
 import { PROP_LABEL } from '@/data/lines'
 import { fmt, pct, recordText, signedPct } from '@/shared/lib/format'
 import { availabilityText, injuryLabel, isOut } from '@/shared/lib/labels'
@@ -145,7 +145,7 @@ export const player = (s: Session, a: { id: string }): PlayerSlice | null => {
     game: w.on ? gameText(s, p.team, w.week) : null,
     day: date ? dayText(date) : null,
     clock: now?.clock ?? null,
-    line: boxParts(now?.line, p.pos),
+    line: boxPoints(now?.line, p.pos, data.league.scoring_settings ?? {}).map((part) => ({ ...part, pts: fig(part.pts) })),
     status: p.injury ? injuryLabel(p.injury) : null,
     play: share(ctx?.play),
     read: notes[0] ?? null,

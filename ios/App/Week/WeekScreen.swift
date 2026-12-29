@@ -24,7 +24,7 @@ struct WeekScreen: View {
             } else if case .failed(let why) = league.stage {
                 Unopened(why: why, league: league)
             } else {
-                Opening(stage: league.stage)
+                LoadingTile(league.stage.icon, said: league.stage.words)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -130,7 +130,7 @@ private struct FreshnessLine: View {
 
     var body: some View {
         Beside {
-            Text(line.text).detailed().multilineTextAlignment(line.retry ? .leading : .center)
+            Text(line.text).textRole(.detail).foregroundStyle(line.retry ? Ink.detail : .faint).multilineTextAlignment(line.retry ? .leading : .center).morphs(line.text)
                 .frame(maxWidth: .infinity, alignment: line.retry ? .leading : .center)
                 .accessibilityIdentifier("freshness")
             if line.retry { TryAgain(league: league) }
@@ -145,21 +145,6 @@ private struct TryAgain: View {
 
     var body: some View {
         Button("Try Again") { Task { await league.retry() } }.contentAction(main: main)
-    }
-}
-
-/// A first visit, until there is a week to show.
-private struct Opening: View {
-    let stage: League.Stage
-
-    var body: some View {
-        VStack(spacing: 16) {
-            LoadingTile(stage.icon)
-            LoadingBar(stage.share).frame(width: 200)
-            Text(stage.words).textRole(.body).foregroundStyle(Ink.words).multilineTextAlignment(.center).contentTransition(.opacity).motion(.fade, value: stage.words)
-        }
-        .padding(16)
-        .accessibilityElement(children: .combine)
     }
 }
 

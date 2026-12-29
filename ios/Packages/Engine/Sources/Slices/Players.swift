@@ -87,9 +87,11 @@ public struct PlayerSlice: Codable, Equatable, Sendable {
   public var news: [NewsLine]
   @Nullable public var newsAt: Timestamp?
 
+  /// A part of a box score. The last can be `Other`, without words.
   public struct Stat: Codable, Equatable, Sendable {
     public var label: String
     public var text: String
+    public var pts: Figure
   }
 
   public struct WeekPoints: Codable, Equatable, Sendable {

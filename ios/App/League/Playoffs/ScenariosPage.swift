@@ -4,30 +4,36 @@ import Screens
 import Slices
 import SwiftUI
 
-/// The games left, to pick winners in and see what that makes of your odds, which stay at the top while the games go by under them.
+/// The games left, to pick winners in and see what that makes of your odds. It opens with what it is for, and the odds under that
+/// stay at the top while the games go by.
 struct ScenariosPage: View {
     let league: League
     let arg: WhatIfArg
     @Environment(AppModel.self) private var app
     @State private var odds = LeagueWords.Odds.playoffs
-    /// The last that came, for the head: it is there, with the way out, before any has and when one fails.
-    @State private var latest: WhatIfSlice?
     /// How often each game's worth has been worked out further.
     @State private var weighed = 0
 
     var body: some View {
+        // `Asked` says why.
+        let _ = odds
         Asked(league, about: .part(.standings), again: picks, after: weighed) {
             // What was up stays until these picks are played out.
             for try await _ in try await league.run(.whatIf(arg)) {}
-            latest = try await league.ask(.whatIf, arg)
-            return latest
+            return try await league.ask(.whatIf, arg)
         } content: { slice in
-            PartPage(league: league) { page(slice) }
+            PullPage { await league.pulled() } content: {
+                LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+                    About(games: slice.games)
+                    Section { page(slice) } header: { OddsCard(slice: slice, arg: arg) }
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaBar(edge: .top, spacing: 0) { OddsHead(slice: latest, arg: arg) }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .background(Ink.page)
+        .navigationTitle("Playoff Scenarios")
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: "\(league.round) \(picks)") {
             // Each game's worth is a help, and the picks work without it.
             do { for try await _ in try await league.run(.levers(arg)) { weighed += 1 } } catch {}
@@ -38,8 +44,6 @@ struct ScenariosPage: View {
 
     @ViewBuilder private func page(_ slice: WhatIfSlice) -> some View {
         PageHead {
-            Text("See what the games left would do to your playoff odds.").textRole(.body).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 6)
             FilterRow {
                 if slice.games.contains(where: \.mine) {
                     Menu {
@@ -97,31 +101,78 @@ private struct Change: View {
     var body: some View { Text(WhatIfWords.change(points)).textRole(.smallFigure).toned(points > 0 ? .pos : .neg).lineLimit(1) }
 }
 
-/// What page this is and the way out of it, and your odds under the picks with a way to start over.
-private struct OddsHead: View {
-    let slice: WhatIfSlice?
+/// What the page is for: a few of the games left, as whoever plays them, over what to do with them.
+private struct About: View {
+    let games: [WhatIfGame]
+
+    var body: some View {
+        Panel {
+            VStack(spacing: 16) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 14) {
+                        if shown.count > 1 { pair(shown[1], 42) }
+                        if let first = shown.first { pair(first, 58) }
+                        if shown.count > 2 { pair(shown[2], 42) }
+                    }
+                    if let first = shown.first { pair(first, 58) }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.large)
+                .accessibilityHidden(true)
+                VStack(spacing: 4) {
+                    Text("Pick the Winners").textRole(.title).accessibilityAddTraits(.isHeader)
+                    Text("Choose who wins the games left, and see what it does to your playoff odds.").textRole(.body).foregroundStyle(Ink.detail)
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.top, 4)
+    }
+
+    /// Yours first, and nobody twice.
+    private var shown: [WhatIfGame] {
+        var seen: Set<TeamID> = [], out: [WhatIfGame] = []
+        for game in games.filter(\.mine) + games.filter({ !$0.mine }) where out.count < 3 && !seen.contains(game.a.id) && !seen.contains(game.b.id) {
+            seen.formUnion([game.a.id, game.b.id])
+            out.append(game)
+        }
+        return out
+    }
+
+    private func pair(_ game: WhatIfGame, _ size: CGFloat) -> some View {
+        HStack(spacing: -size * 0.16) {
+            Crest(team: game.a, size: size).rotationEffect(.degrees(-7))
+            Crest(team: game.b, size: size).rotationEffect(.degrees(7))
+        }
+        .overlay {
+            Text("vs").lettering(12).foregroundStyle(Ink.detail).frame(width: 26, height: 26).background(Ink.panel, in: .circle)
+        }
+    }
+}
+
+/// Your odds under the picks, with a way to start over. It stays while the games go under it, with the page behind it.
+private struct OddsCard: View {
+    let slice: WhatIfSlice
     let arg: WhatIfArg
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        let mine = slice.flatMap { WhatIfWords.rows($0, .playoffs).first { $0.line.team.mine } }
-        VStack(spacing: 0) {
-            TabHead(title: "Playoff Scenarios") { Button("Done") { app.whatIf = nil }.contentAction(main: true) }
-            VStack(spacing: 10) {
-                Beside(spacing: 12) {
-                    odds(mine)
-                    if !WhatIfWords.untouched(arg) { Button("Reset") { app.whatIf = WhatIfArg() }.contentAction().transition(.opacity) }
-                }
-                // The button stands nearer the edge than the words and the bar do.
-                .padding(.trailing, WhatIfWords.untouched(arg) ? 0 : -10)
-                if let share = mine?.figure.n { Meter(share, of: 1, ink: .hero) }
+        let mine = WhatIfWords.rows(slice, .playoffs).first { $0.line.team.mine }
+        VStack(spacing: 10) {
+            Beside(spacing: 12) {
+                odds(mine)
+                if !WhatIfWords.untouched(arg) { Button("Reset") { app.whatIf = WhatIfArg() }.contentAction().transition(.opacity) }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 10)
-            .padding(.bottom, 14)
-            .glassBar()
-            .onPage()
+            // The button stands nearer the edge than the words and the bar do.
+            .padding(.trailing, WhatIfWords.untouched(arg) ? 0 : -8)
+            if let share = mine?.figure.n { Meter(share, of: 1, ink: .hero) }
         }
+        .padding(.horizontal, Card.inset)
+        .padding(.top, 12)
+        .padding(.bottom, 18)
+        .ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
+        .onPage()
         .overPage()
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .motion(.settle, value: mine?.figure.text)
@@ -133,7 +184,7 @@ private struct OddsHead: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(mine == nil ? "Results" : "Your playoff odds").textRole(.label)
-                Text(WhatIfWords.count(arg)).detailed()
+                Text(WhatIfWords.count(arg)).detailed().morphs(WhatIfWords.count(arg))
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -173,7 +224,7 @@ private struct GamePick: View {
             : [Way(game.a, game.b, game.pA, game.ifA, game.ifB), Way(game.b, game.a, game.pB, game.ifB, game.ifA)]
         VStack(spacing: 10) {
             if let when = WhatIfWords.when(game, titled: titled) {
-                Text(when).detailed().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 4)
+                Text(when).detailed().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.top, 6)
             }
             let layout = stacked ? AnyLayout(VStackLayout(spacing: Card.seam)) : AnyLayout(HStackLayout(spacing: Card.seam))
             layout {
@@ -184,7 +235,7 @@ private struct GamePick: View {
             OddsLine(
                 ways[0].chance.text, ways[1].chance.text, ways[0].chance.n, mine: game.mine ? .first : nil, teams: (ways[0].team.id.rawValue, ways[1].team.id.rawValue), small: true
             )
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 14)
             .padding(.bottom, 4)
             .accessibilityHidden(true)
         }

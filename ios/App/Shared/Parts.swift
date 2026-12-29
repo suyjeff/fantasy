@@ -60,7 +60,7 @@ struct TabHead<Side: View>: View {
     }
 
     private var name: some View {
-        Text(title).textRole(.hero).lineLimit(1).minimumScaleFactor(0.6).frame(minHeight: 44).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
+        Text(title).textRole(.hero).morphs(title).lineLimit(1).minimumScaleFactor(0.6).frame(minHeight: 44).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
             .accessibilityAction(named: "Refresh") { Task { await app.league?.pulled() } }
     }
 

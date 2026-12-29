@@ -10,7 +10,21 @@ extension Animation {
   public static let fade = Animation.easeOut(duration: 0.12)
 }
 
+extension AnyTransition {
+  /// One thing turning into another in the same place: the old shrinks into a blur and the new comes out of it.
+  static var morph: AnyTransition { .modifier(active: Blurred(share: 1), identity: Blurred(share: 0)) }
+}
+
+private struct Blurred: ViewModifier {
+  let share: Double
+
+  func body(content: Content) -> some View { content.scaleEffect(1 - 0.6 * share).blur(radius: 5 * share).opacity(1 - share) }
+}
+
 extension View {
+  /// Words that change where they stand turn into the new ones, a letter at a time, as figures do. With Reduce Motion they cut.
+  public func morphs(_ words: String) -> some View { contentTransition(.numericText()).motion(.move, value: words) }
+
   /// Animates a change with a token, or cuts to the end state with Reduce Motion.
   public func motion<Value: Equatable>(_ token: Animation, value: Value) -> some View {
     modifier(Motion(token: token, value: value))

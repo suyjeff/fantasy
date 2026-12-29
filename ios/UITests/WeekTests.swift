@@ -26,16 +26,11 @@ final class WeekTests: XCTestCase {
         // The live score would say the same as the matchup, while that is in sight.
         XCTAssertNil(seen.first { $0.id == "live-accessory" }, "\(league): the live score is there twice")
 
-        // The first look: both scores, the odds, who is left and the next decision, above the tab bar.
+        // The first look: both scores, the odds and who is left, above the tab bar.
         if week.matchup.exists {
             let bottom = try XCTUnwrap(Self.bars(seen))
             let matchup = try XCTUnwrap(seen.first { $0.id == "open \(Self.path(week.matchup))" }, "\(league) has no matchup")
             XCTAssertLessThanOrEqual(matchup.frame.maxY, bottom, "\(league): the matchup is under the tab bar")
-            if let decision = week.moves.items.first(where: { !["news", "role"].contains($0.kind.string) }) {
-                let words = said(decision.brief.string)
-                let shown = try XCTUnwrap(seen.first { $0.label.contains(words) }, "\(league) has no decision")
-                XCTAssertLessThanOrEqual(shown.frame.maxY, bottom, "\(league): the next decision is under the tab bar")
-            }
         }
 
         // On another tab it is over the tab bar, while there is one.
@@ -73,9 +68,7 @@ final class WeekTests: XCTestCase {
             row("matchup", sides(week.matchup) + left + [week.decidedBy.string])
         }
         for other in week.others.items { row("other matchup", sides(other)) }
-        // The first to make is a sentence over the page, and the rest are rows.
-        let first = week.moves.items.first { !["news", "role"].contains($0.kind.string) }?.key.string
-        for move in week.moves.items { row("move", (move.key.string == first ? [move.brief.string] : [move.title.string, move.why.string]) + [move.worth.figure]) }
+        for move in week.moves.items { row("move", [move.title.string, move.why.string, move.worth.figure]) }
         for injury in week.injuries.items { row("injury", [injury.player.name.string, injury.status.string, injury.play.figure]) }
         for playing in week.playing.items where playing.side.string == "mine" {
             let live = playing.score.kind.string == "live"
@@ -86,10 +79,9 @@ final class WeekTests: XCTestCase {
             let scores = game.awayScore.exists ? ["\(game.away.string) \(game.awayScore.string)", "\(game.home.string) \(game.homeScore.string)"] : [game.away.string, game.home.string]
             row("NFL game", scores + (game.mine.items + game.theirs.items).map(\.short.string) + [game.state.string == "final" ? nil : game.swing.figure?.replacingOccurrences(of: "±", with: "plus or minus ")])
         }
-        for stake in [week.stakes.win, week.stakes.loss, week.stakes.now] { if let figure = stake.figure { row("stakes", [figure]) } }
         if week.phase.string == "reveal", week.last.exists { row("last result", [week.last.mine.figure, week.last.theirs.figure, week.last.opponent.name.string]) }
         if ["offseason", "settled"].contains(week.phase.string) { for next in week.next.items { row("next", [next.opponent.name.string, next.win.figure]) } }
-        if let title = week.playoffs.title.figure { row("playoffs", [title]) }
+        if !week.matchup.exists, let title = week.playoffs.title.figure { row("playoffs", [title]) }
         for warning in week.warnings.items { row("warning", [warning.string]) }
         return out
     }

@@ -13,7 +13,7 @@ const { icons } = JSON.parse(readFileSync(join(from, 'icons.json'), 'utf8'))
 /** Outlined, and filled where it is chosen. Tabs draw theirs as they come, so they are larger. */
 const TABS = { week: 'whistle', team: 't-shirt', trades: 'transfer-3', league: 'trophy', search: 'search-2' }
 const OTHERS = {
-  account: 'user-4-line', add: 'add-line', alert: 'alert-fill', back: 'left-line', balance: 'balance-fill', book: 'book-2-fill', bracket: 'git-merge-line', calendar: 'calendar-line', check: 'check-line', choose: 'selector-vertical-line', clock: 'time-fill',
+  account: 'user-4-line', add: 'add-line', less: 'minimize-line', alert: 'alert-fill', back: 'left-line', balance: 'balance-fill', book: 'book-2-fill', bracket: 'git-merge-line', calendar: 'calendar-line', check: 'check-line', choose: 'selector-vertical-line', clock: 'time-fill',
   close: 'close-line', coin: 'coin-2-fill', compare: 'columns-2-line', dice: 'random-line', down: 'down-line', edit: 'pencil-2-line', even: 'minus-circle-fill', forward: 'right-line', health: 'bandage-fill', hurts: 'close-circle-fill', helps: 'check-circle-fill',
   info: 'information-fill', news: 'news-fill', nobody: 'ghost-line', note: 'corner-down-right-line', offline: 'wifi-off-line', replay: 'refresh-anticlockwise-1-line', settings: 'settings-3-line', share: 'upload-line', strength: 'thumb-up-2-fill', swap: 'transfer-4-line',
   bigPlay: 'lightning-fill', fieldGoal: 'goalpost', safety: 'shield-shape-fill', touchdown: 'american-football-fill',

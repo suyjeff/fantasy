@@ -732,7 +732,8 @@ export type PlayerSlice = {
   game: string | null
   day: string | null
   clock: string | null
-  line: { label: string; text: string }[]
+  /** His box score by part, and what each was worth. The last can be `Other`, without words. */
+  line: { label: string; text: string; pts: Figure }[]
   status: string | null
   play: Figure
   /** One line on him: his first note, or what his numbers say. */

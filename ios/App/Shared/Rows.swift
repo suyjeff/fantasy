@@ -60,18 +60,36 @@ struct Onward: View {
         }
     }
 
-    private var words: some View {
+    private var words: some View { Signpost(title, detail: detail, end: .forward) }
+}
+
+/// What a card is about in a line or two, with an icon before it or after, on a card with nothing else.
+struct Signpost: View {
+    private let title: String
+    private let detail: String?
+    private let icon: Icon?
+    private let end: Icon?
+
+    init(_ title: String, detail: String? = nil, icon: Icon? = nil, end: Icon? = nil) { (self.title, self.detail, self.icon, self.end) = (title, detail, icon, end) }
+
+    var body: some View {
         HStack(spacing: 12) {
+            if let icon { IconDisc(icon, size: 40) }
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).textRole(.body)
                 if let detail { Text(detail).detailed() }
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            IconImage(.forward, size: 18).foregroundStyle(Ink.detail)
+            if let end { IconImage(end, size: 18).foregroundStyle(Ink.detail) }
         }
         .multilineTextAlignment(.leading)
         .padding(.horizontal, 6)
+    }
+
+    /// The card, for one that is pressed whole or not at all.
+    func signCard() -> some View {
+        frame(maxWidth: .infinity, minHeight: 44).padding(16).ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
     }
 }
 
@@ -156,7 +174,7 @@ struct Spot: View {
     var body: some View {
         HStack(spacing: 8) {
             if !trails { face }
-            VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
+            VStack(alignment: trails ? .trailing : .leading, spacing: 3) {
                 Text(player.brief)
                     .textRole(.detail).lineLimit(size.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
                     .multilineTextAlignment(trails ? .trailing : .leading)

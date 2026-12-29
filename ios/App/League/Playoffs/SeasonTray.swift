@@ -90,8 +90,8 @@ private struct SeasonPage: View {
     }
 }
 
-/// The game for the title, on gold: the two who played it leaning into each other, and under them how it went, the cup by whoever
-/// won.
+/// The game for the title, on gold: the two who played it leaning into each other, whoever won larger, in front and with the cup,
+/// and under them how it went.
 private struct FinalCard: View {
     let final: SeasonWords.Game
     @Environment(\.dynamicTypeSize) private var size
@@ -101,18 +101,27 @@ private struct FinalCard: View {
         VStack(spacing: 16) {
             Text("Championship").textRole(.title).accessibilityAddTraits(.isHeader)
             HStack(spacing: -10) {
-                crest(final.winner, leaning: -9, won: true).zIndex(1)
-                crest(final.loser, leaning: 9, won: false)
+                crest(final.winner, 124, leaning: -9)
+                    .overlay(alignment: .topLeading) {
+                        IconImage(.trophy, size: 24).foregroundStyle(Ink.gold)
+                            .frame(width: 42, height: 42)
+                            .background(Ink.onGold, in: .circle)
+                            .background { Circle().fill(Ink.gold).padding(-4) }
+                            .offset(x: -14, y: -10)
+                    }
+                    .zIndex(1)
+                crest(final.loser, 88, leaning: 9)
             }
-            .overlay {
-                // Between the two, clear of the winner's edge.
+            .overlay(alignment: .leading) {
+                // Where the two meet.
                 Text("vs").lettering(14).foregroundStyle(Ink.gold)
                     .frame(width: 38, height: 38)
                     .background(Ink.onGold, in: .circle)
                     .background { Circle().fill(Ink.gold).padding(-4) }
+                    .offset(x: 124 - 5 - 19, y: 22)
             }
             .padding(.vertical, 8)
-            .dynamicTypeSize(...DynamicTypeSize.large)
+            .dynamicTypeSize(.large)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(final.winner.name) beat \(final.loser.name)")
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
@@ -128,12 +137,10 @@ private struct FinalCard: View {
         .onPage()
     }
 
-    /// Whoever won is a sticker, on a thick white edge, over the other.
-    private func crest(_ team: TeamRef, leaning: Double, won: Bool) -> some View {
-        Crest(team: team, size: 108)
-            .background {
-                if won { RoundedRectangle(cornerRadius: 38, style: .continuous).fill(.white).padding(-8).shadow(color: .black.opacity(0.22), radius: 7, y: 3) }
-            }
+    /// Edged in the card's colour, so that the one in front stands clear of the other.
+    private func crest(_ team: TeamRef, _ size: CGFloat, leaning: Double) -> some View {
+        Crest(team: team, size: size)
+            .background { RoundedRectangle(cornerRadius: size * 0.3 + 4, style: .continuous).fill(Ink.gold).padding(-4) }
             .rotationEffect(.degrees(leaning))
     }
 
@@ -141,10 +148,7 @@ private struct FinalCard: View {
         Opens(.team(team.id), said: Spoken.sentence([team.name, won ? "champion" : "runner-up", "\(Spoken.figure(score)) points"]), press: .tile) {
             VStack(alignment: trails ? .trailing : .leading, spacing: 2) {
                 Text(team.name).textRole(won ? .title : .body).nameLines(team.name, size.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.8)
-                HStack(spacing: 8) {
-                    Text(score).textRole(.hero, quiet: !won).lineLimit(1).minimumScaleFactor(0.7)
-                    if won { IconImage(.trophy, size: 26) }
-                }
+                Text(score).textRole(won ? .hero : .large, quiet: !won).lineLimit(1).minimumScaleFactor(0.7)
             }
             .multilineTextAlignment(trails ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: trails ? .topTrailing : .topLeading)

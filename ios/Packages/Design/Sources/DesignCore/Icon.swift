@@ -1,7 +1,7 @@
 /// The app's icons, each the name of a drawing in Resources/Icons.xcassets (ios/scripts/icons.mjs).
 public enum Icon: String, CaseIterable, Sendable {
   case week, team, trades, league, search
-  case account, add, alert, back, balance, book, bracket, calendar, check, choose, clock, close, coin, compare, dice, down, edit, even, forward, health, helps, hurts, info, news, nobody, note, offline,
+  case account, add, alert, back, balance, book, bracket, calendar, check, choose, clock, close, coin, compare, dice, down, edit, even, forward, health, helps, hurts, info, less, news, nobody, note, offline,
     replay, rise, settings, share, stash, stream, strength, swap, timer, trash, trophy, unsure, warning, weakness
   /// What a play was.
   case bigPlay, fieldGoal, safety, touchdown

@@ -49,8 +49,9 @@ public actor JSEngine {
     try Self.read(await later("load", [.text(Self.json(league))], progress: progress))
   }
 
-  /// Reads what every league has in common, before one is picked. Quiet: what fails is read again by `load`.
-  public func readAhead() async throws { _ = try await later("readAhead") }
+  /// Reads what every league has in common, before one is picked, or all that this one needs, so that it opens at once. Whatever
+  /// league is open stays open. What fails is read again by `load`.
+  public func readAhead(_ league: LoadArg?) async throws { _ = try await later("readAhead", league.map { [.text(try Self.json($0))] } ?? []) }
 
   /// A public ESPN league by its number. Whatever league is open stays open.
   public func findEspn(_ id: LeagueID) async throws -> EspnFound { try Self.read(await later("findEspn", [.text(id.rawValue)])) }

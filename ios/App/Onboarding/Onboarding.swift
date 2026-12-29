@@ -71,26 +71,21 @@ struct Onboarding: View {
 
     private var isEspn: Bool { provider == .espn }
 
-    @ViewBuilder private var head: some View {
-        if opening != nil { openingHead } else {
-            words(.league, "Find Your League", isEspn ? "Paste your ESPN league’s address or ID." : "Enter your Sleeper username.")
-        }
-    }
-    /// The league being read, where its page's title was.
-    private var openingHead: some View {
-        let stage = app.league?.stage ?? .closed
-        return words(stage.icon, opening ?? "", stage.words, share: stage.share)
-    }
+    private var head: some View { words(.league, "Find Your League", isEspn ? "Paste your ESPN league’s address or ID." : "Enter your Sleeper username.") }
 
-    private func words(_ icon: Icon, _ title: String, _ line: String, share: Double? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            LoadingTile(icon).padding(.bottom, 12)
-            Text(title).textRole(.hero).foregroundStyle(Ink.words).contentTransition(.opacity).accessibilityAddTraits(.isHeader)
-            if let share { LoadingBar(share).padding(.vertical, 12) }
-            Text(line).textRole(.body).foregroundStyle(share == nil ? Ink.detail : .words).contentTransition(.opacity).motion(.fade, value: line)
+    /// What a page asks. Once it has been answered its icon goes to the middle of the page and stands for what is being read, with
+    /// nothing else to see.
+    private func words(_ icon: Icon, _ title: String, _ line: String) -> some View {
+        let stage = app.league?.stage ?? .closed
+        return VStack(alignment: opening == nil ? .leading : .center, spacing: 4) {
+            LoadingTile(opening == nil ? icon : stage.icon, said: opening.map { Spoken.sentence(["Opening \($0)", stage.words]) }).padding(.bottom, opening == nil ? 12 : 0)
+            if opening == nil {
+                Text(title).textRole(.hero).foregroundStyle(Ink.words).accessibilityAddTraits(.isHeader)
+                Text(line).textRole(.body).foregroundStyle(Ink.detail).morphs(line)
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: opening == nil ? nil : app.height * 0.6, alignment: opening == nil ? .leading : .center)
         .padding(.horizontal, Card.margin + 6)
         .padding(.top, 8)
         .padding(.bottom, 20)
@@ -127,7 +122,8 @@ struct Onboarding: View {
         Button(action: find) {
             HStack(spacing: 10) {
                 if looking != nil { ProgressView().tint(Ink.onHero.color(in: app.theme)) }
-                Text(looking != nil ? "Looking…" : isEspn ? "Find League" : "Find Leagues")
+                let words = looking != nil ? "Looking…" : isEspn ? "Find League" : "Find Leagues"
+                Text(words).morphs(words)
             }
         }
         .contentAction(main: true, wide: true)
@@ -213,10 +209,10 @@ struct Onboarding: View {
         let args = leagues.map { SavedLeague(LoadArg(username: username, leagueId: LeagueID($0.id)), name: $0.name) }
         let new = zip(leagues, args).filter { checked.contains($0.id) && !app.leagues.has($1.arg) }.map(\.1)
         return page {
-            if opening != nil { openingHead } else {
-                words(.league, "Your Leagues", "Pick the ones you want in the app.")
+            words(.league, "Your Leagues", "Pick the ones you want in the app.")
+            if opening == nil {
                 Panel {
-                    Lines(Array(zip(leagues, args)).map { Row(league: $0, saved: $1) }) { row in
+                    Lines(Array(zip(leagues, args)).map { Row(league: $0, saved: $1) }, divided: true) { row in
                         let isIn = app.leagues.has(row.saved.arg)
                         Choice(id: row.id, name: row.league.name, detail: isIn ? "Already in the app" : "\(row.league.teams) teams", isOn: isIn || checked.contains(row.id)) {
                             checked.formSymmetricDifference([row.id])
@@ -234,6 +230,8 @@ struct Onboarding: View {
                     .accessibilityIdentifier("add leagues")
             }
         }
+        // The one that will open, being read while the others are looked at.
+        .task(id: new.first?.id) { if let first = new.first { await app.readAhead(first.arg) } }
         .navigationTitle("Your Leagues")
         .navigationBarBackButtonHidden(opening != nil)
     }
@@ -245,13 +243,13 @@ struct Onboarding: View {
 
     private func pick(in league: EspnFound) -> some View {
         page {
-            if opening != nil { openingHead } else {
-                words(.team, "Pick Your Team", league.league)
+            words(.team, "Pick Your Team", league.league)
+            if opening == nil {
                 if let next = league.renews {
                     Banner("These are \(league.season)’s teams. The league moves to \(next) once it renews on ESPN.", icon: .info).onPage()
                 }
                 Panel {
-                    Lines(league.teams) { team in
+                    Lines(league.teams, divided: true) { team in
                         Choice(id: team.id.rawValue, name: team.name, detail: team.owner, logo: team.logo) {
                             open([SavedLeague(LoadArg(provider: .espn, leagueId: league.id, teamId: team.id), name: league.league)])
                         }
@@ -261,6 +259,8 @@ struct Onboarding: View {
         } foot: {
             EmptyView()
         }
+        // Whoever you are in it, the league is the same.
+        .task { if let first = league.teams.first { await app.readAhead(LoadArg(provider: .espn, leagueId: league.id, teamId: first.id)) } }
         .navigationTitle("Pick Your Team")
         .navigationBarBackButtonHidden(opening != nil)
     }

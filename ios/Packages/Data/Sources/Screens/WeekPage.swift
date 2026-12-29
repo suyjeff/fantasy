@@ -2,17 +2,17 @@ import Slices
 
 /// What Week shows, first to last, by what part of the week it is (plans/ios/PLAN.md, section 13).
 public enum WeekSection: String, Hashable, Sendable, CaseIterable {
-  case reveal, last, matchup, decision, playing, plays, playoffs, stakes, moves, news, injuries, next, others, games, champion, warnings
+  case reveal, last, matchup, playing, moves, plays, playoffs, news, injuries, next, others, games, champion, warnings
 
   public static func order(_ week: WeekSlice) -> [WeekSection] {
     let order: [WeekSection] =
       switch week.phase {
-      // The decision is the first of the waiver moves, so it goes ahead of the next matchup and the rest after.
-      case .reveal: [.reveal, .last, .decision, .matchup, .playoffs, .moves, .stakes, .injuries, .news, .others]
-      case .before: [.matchup, .decision, .playoffs, .moves, .injuries, .stakes, .news, .others, .reveal]
-      case .live: [.matchup, .decision, .playing, .plays, .others, .stakes, .playoffs, .games, .moves, .injuries, .news, .reveal]
-      case .settled: [.matchup, .plays, .stakes, .playoffs, .next, .decision, .others, .moves, .injuries, .news, .reveal]
-      case .offseason: [.champion, .next, .decision, .moves, .injuries, .news, .last]
+      // What to do comes after what it is for, and in a game after how it is going.
+      case .reveal: [.reveal, .last, .matchup, .moves, .playoffs, .injuries, .news, .others]
+      case .before: [.matchup, .moves, .injuries, .playoffs, .news, .others, .reveal]
+      case .live: [.matchup, .playing, .moves, .plays, .others, .games, .playoffs, .injuries, .news, .reveal]
+      case .settled: [.matchup, .plays, .moves, .playoffs, .next, .others, .injuries, .news, .reveal]
+      case .offseason: [.champion, .next, .moves, .injuries, .news, .last]
       }
     return (order + [.warnings]).filter { $0.has(week) }
   }
@@ -22,13 +22,11 @@ public enum WeekSection: String, Hashable, Sendable, CaseIterable {
     case .reveal: week.reveal.week != nil || week.reveal.hold != nil
     case .last: week.last != nil
     case .matchup: week.matchup != nil
-    case .decision: true
     case .playing: !WeekWords.mine(week.playing).isEmpty
     // Whether there are any is only known once they are read.
     case .plays: week.matchup != nil
     case .playoffs: week.playoffs != nil
-    case .stakes: WeekWords.stakes(week.stakes) != nil
-    case .moves: !WeekWords.moves(week.moves).rest.isEmpty
+    case .moves: !WeekWords.moves(week.moves).toDo.isEmpty
     case .news: !WeekWords.moves(week.moves).news.isEmpty
     case .injuries: !week.injuries.isEmpty
     case .next: !week.next.isEmpty
@@ -102,11 +100,8 @@ public enum WeekWords {
 
   // ---------- What to do ----------
 
-  /// The next thing to decide, the others, and what is only worth knowing: news, and a player's changing role.
-  public static func moves(_ all: [MoveLine]) -> (next: MoveLine?, rest: [MoveLine], news: [MoveLine]) {
-    let toDo = all.filter { !isNews($0) }
-    return (toDo.first, Array(toDo.dropFirst()), all.filter(isNews))
-  }
+  /// What there is to do, and what is only worth knowing: news, and a player's changing role.
+  public static func moves(_ all: [MoveLine]) -> (toDo: [MoveLine], news: [MoveLine]) { (all.filter { !isNews($0) }, all.filter(isNews)) }
   private static func isNews(_ move: MoveLine) -> Bool { move.kind == .news || move.kind == .role }
   public static func text(_ parts: [Part]) -> String { parts.map(\.text).joined() }
   /// What a move opens: the claim for a pickup, the two weighed for a change to your lineup, and otherwise whoever it is about.

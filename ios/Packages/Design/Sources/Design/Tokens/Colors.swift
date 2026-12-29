@@ -22,7 +22,7 @@ extension Ink: ShapeStyle {
     let ink: Ink = switch self {
     // One colour reads there in every theme. A sign or a word carries what a tone would.
     case .words, .accent, .up, .down, .warn, .insight, .gain, .loss, .onHero, .onRival: isRival ? .onRival : .onHero
-    case .detail, .heroDetail, .rivalDetail: isRival ? .rivalDetail : .heroDetail
+    case .detail, .faint, .heroDetail, .rivalDetail: isRival ? .rivalDetail : .heroDetail
     case .page, .panel, .box, .accentFill, .heroBox, .rivalBox: isRival ? .rivalBox : .heroBox
     default: self
     }

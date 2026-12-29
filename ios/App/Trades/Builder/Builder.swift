@@ -309,32 +309,32 @@ private struct MoneyField: View {
     /// What is being typed, until it is done.
     @State private var typed: String?
     @FocusState private var isTyping: Bool
-    @ScaledMetric(relativeTo: .body) private var width = 64.0
 
     var body: some View {
-        Beside(spacing: 12) {
-            HStack(spacing: 8) {
-                HStack(spacing: 2) {
-                    Text("$").foregroundStyle(Ink.detail)
-                    TextField("FAAB to send", text: Binding { typed ?? "\(paid)" } set: { typed = String($0.filter(\.isNumber).prefix(5)) })
-                        .keyboardType(.numberPad)
-                        .focused($isTyping)
-                        .accessibilityIdentifier("faab")
-                }
-                .textRole(.figure)
-                .padding(.horizontal, 14)
-                .frame(width: width + 28)
-                .frame(minHeight: 44)
-                .ground(.box, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay { if isTyping { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Ink.accent, lineWidth: 2) } }
-                .contentShape(Rectangle())
-                .onTapGesture { isTyping = true }
-                Text("of $\(most)").detailed()
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        HStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text("$").foregroundStyle(Ink.detail)
+                TextField("FAAB to send", text: Binding { typed ?? "\(paid)" } set: { typed = String($0.filter(\.isNumber).prefix(5)) }, prompt: Text("0"))
+                    .keyboardType(.numberPad)
+                    .focused($isTyping)
+                    .fixedSize()
+                    .accessibilityIdentifier("faab")
+                Text("of $\(most)").detailed().padding(.leading, 6).accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Stepper("FAAB to send", value: Binding { paid } set: { pay($0) }, in: 0...most).labelsHidden()
+            .textRole(.figure)
+            .lineLimit(1)
+            .padding(.leading, 16)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { isTyping = true }
+            step(.less, "Send a dollar less", by: -1)
+            step(.add, "Send a dollar more", by: 1)
         }
-        .frame(minHeight: 44)
+        .padding(.trailing, 4)
+        .ground(.box, in: shape)
+        .overlay { if isTyping { shape.strokeBorder(Ink.accent, lineWidth: 2) } }
+        .padding(.vertical, 4)
         .onChange(of: isTyping) { if isTyping { typed = paid == 0 ? "" : "\(paid)" } else { settle() } }
         .onDisappear(perform: settle)
         // The number pad has no key that ends it.
@@ -344,6 +344,21 @@ private struct MoneyField: View {
                 Button("Done") { isTyping = false }
             }
         }
+    }
+
+    /// From what is typed, when something is.
+    private func step(_ icon: Icon, _ said: String, by dollars: Int) -> some View {
+        let now = typed.map { min(most, Int($0) ?? 0) } ?? paid
+        let isOver = !(0...most).contains(now + dollars)
+        return Button {
+            if typed != nil { typed = "\(now + dollars)" } else { pay(now + dollars) }
+        } label: {
+            IconImage(icon, size: 20).foregroundStyle(Ink.words.opacity(isOver ? 0.3 : 1)).frame(width: 44, height: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.tile)
+        .buttonRepeatBehavior(.enabled)
+        .disabled(isOver)
+        .accessibilityLabel(said)
     }
 
     private func settle() {

@@ -11,6 +11,8 @@ public enum Ink: Int, CaseIterable, Sendable {
   case words
   /// Second lines, units and labels. The system's own secondary colour is under 4.5:1 on a page.
   case detail
+  /// What is there for whoever looks for it, such as how old a page is: as quiet as words can be and still be read.
+  case faint
   /// The line of a drawing: a deeper shade of the page. No words or controls in it.
   case drawn
   /// What can be tapped, and what is yours. In no theme is it near green, red or amber, which already mean something.

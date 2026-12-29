@@ -14,7 +14,7 @@ struct TeamTray: View {
         Asked(league, about: .team(id)) {
             try await league.ask(.team, TeamArg(id))
         } content: { slice in
-            TrayPage(slice.team.name, shows: .team(slice.team.id), named: true) { TeamPage(slice: slice) }
+            TrayPage(slice.team.name, shows: .team(slice.team.id), named: true) { TeamPage(slice: slice, league: league) }
                 .toolbar {
                     if let me = app.me, me.id != slice.team.id {
                         ToolbarItem(placement: .topBarTrailing) {
@@ -28,10 +28,12 @@ struct TeamTray: View {
 
 private struct TeamPage: View {
     let slice: TeamSlice
+    let league: League
 
     var body: some View {
         // Yours is filled, as it is everywhere.
         if slice.team.mine { HeroBlock { head } } else { Panel { head } }
+        if slice.team.mine { YourStakes(league: league) }
         NextMatchups(games: Array(coming.prefix(3)))
         roster("Starters", slice.roster.filter(\.starting))
         roster("Bench", slice.roster.filter { !$0.starting })

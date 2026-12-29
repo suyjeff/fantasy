@@ -15,14 +15,6 @@ extension League.Stage {
         default: "Working out playoff odds…"
         }
     }
-    /// How far along it is: a step more with each thing that is read, and then the odds.
-    var share: Double {
-        let steps = LoadStep.allCases
-        switch self {
-        case .opening(let step): return Double(step.flatMap { steps.firstIndex(of: $0) }.map { $0 + 1 } ?? 0) / Double(steps.count + 2)
-        default: return Double(steps.count + 1) / Double(steps.count + 2)
-        }
-    }
 }
 
 extension LoadStep {

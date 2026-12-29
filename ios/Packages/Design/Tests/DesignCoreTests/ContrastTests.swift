@@ -6,7 +6,7 @@ import Testing
 /// Contrast, and 3:1 for the icon beside them.
 @Suite struct ContrastTests {
   static let themes = Theme.choices + TeamColor.all.map(Theme.team)
-  static let words: [Ink] = [.up, .down, .warn, .accent, .detail]
+  static let words: [Ink] = [.up, .down, .warn, .accent, .detail, .faint]
 
   @Test("Words on a page, a card and a box", arguments: themes)
   func pages(_ theme: Theme) {

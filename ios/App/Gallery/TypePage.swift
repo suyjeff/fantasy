@@ -20,7 +20,7 @@ struct TypePage: View {
         }
         Panel("Color") {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach([Ink.words, .detail, .accent, .up, .down, .warn], id: \.self) { ink in Text("\(ink)".capitalized).textRole(.body).foregroundStyle(ink) }
+                ForEach([Ink.words, .detail, .faint, .accent, .up, .down, .warn], id: \.self) { ink in Text("\(ink)".capitalized).textRole(.body).foregroundStyle(ink) }
             }
         }
     }

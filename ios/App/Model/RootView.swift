@@ -23,7 +23,10 @@ struct RootView: View {
         .onChange(of: app.isOpening) { _, isOpening in if !isOpening { app.arrived() } }
         .environment(app)
         .onOpenURL { app.follow($0) }
-        .onChange(of: app.readLeague.map { [$0.leagueId.rawValue, $0.league] }, initial: true) { app.nameLeague() }
+        .onChange(of: app.readLeague.map { [$0.leagueId.rawValue, $0.league] }, initial: true) {
+            app.nameLeague()
+            app.readOthers()
+        }
         .onChange(of: app.notice, initial: true) { app.setNotice() }
         .onChange(of: app.glance, initial: true) { app.setGlance() }
         .task(id: app.linkStep) { await app.openLink() }

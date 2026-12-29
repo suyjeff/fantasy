@@ -88,6 +88,24 @@ const saved = async (name: string) => {
   return { on, arg, from }
 }
 
+describe('a league read ahead', () => {
+  it('waits for nothing when it is opened, and is the league it was', async () => {
+    const from = RECORDINGS.wk13.read()
+    vi.setSystemTime(from.at)
+    network(from)
+    const app = await launch(files())
+    const arg = { username: from.username, leagueId: from.leagueId }
+    await app.readAhead(JSON.stringify(arg))
+    // What failed is asked for again, by itself.
+    asked.length = 0
+    const league = await open(app, arg)
+    const again = asked.filter((url) => from.reply(url).ok)
+    expect([again, league.leagueId]).toEqual([[], from.leagueId])
+    app.build()
+    expect((JSON.parse(app.ask('week')) as WeekSlice).week).toBe(13)
+  }, 30_000)
+})
+
 describe('a league saved', () => {
   it.each(FIXTURES)('%s says the same on every screen', async (name) => {
     const live = name === 'live13'

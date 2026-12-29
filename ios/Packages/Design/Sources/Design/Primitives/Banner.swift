@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Something the app worked out for you: a sentence, and in a box beside it the one figure it comes to. `urgent` is for what
 /// needs you soon.
-public struct Banner: View {
-  private let icon: Icon?
+public struct Banner<Picture: View>: View {
+  private let picture: Picture
   private let text: String
   private let stat: String?
   private let unit: String?
@@ -11,9 +11,10 @@ public struct Banner: View {
   @Environment(\.dynamicTypeSize) private var size
   @Environment(\.colorSchemeContrast) private var contrast
 
-  public init(_ text: String, icon: Icon? = nil, stat: String? = nil, unit: String? = nil, urgent: Bool = false) {
+  /// With who it is about before the words, in place of an icon.
+  public init(_ text: String, stat: String? = nil, unit: String? = nil, urgent: Bool = false, @ViewBuilder picture: () -> Picture) {
     self.text = text
-    self.icon = icon
+    self.picture = picture()
     self.stat = stat
     self.unit = unit
     self.urgent = urgent
@@ -26,7 +27,7 @@ public struct Banner: View {
       // Over its words at the accessibility sizes, which take the whole width.
       let line = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
       line {
-        if let icon { IconImage(icon, size: 20) }
+        picture
         Text(text).textRole(.detail).fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
@@ -36,12 +37,14 @@ public struct Banner: View {
       .frame(maxWidth: .infinity, minHeight: 50, maxHeight: .infinity)
       .modifier(box(first: true, stacked))
       if let stat {
-        VStack(spacing: 0) {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
           Text(stat).textRole(.figure).contentTransition(.numericText())
           if let unit { Text(unit).textRole(.detail).opacity(0.86) }
         }
         .lineLimit(1)
-        .padding(.horizontal, 14)
+        .fixedSize()
+        .padding(.leading, 14)
+        .padding(.trailing, 18)
         .padding(.vertical, 8)
         .frame(minWidth: 80, maxWidth: stacked ? .infinity : nil, maxHeight: .infinity)
         .modifier(box(first: false, stacked))
@@ -61,17 +64,23 @@ public struct Banner: View {
       topTrailingRadius: alone || first == stacked ? out : seam, style: .continuous)
     return Box(shape: shape, urgent: urgent, outlined: contrast == .increased)
   }
+}
 
-  private struct Box: ViewModifier {
-    let shape: UnevenRoundedRectangle
-    let urgent: Bool
-    let outlined: Bool
+extension Banner where Picture == IconImage? {
+  public init(_ text: String, icon: Icon? = nil, stat: String? = nil, unit: String? = nil, urgent: Bool = false) {
+    self.init(text, stat: stat, unit: unit, urgent: urgent) { icon.map { IconImage($0, size: 20) } }
+  }
+}
 
-    func body(content: Content) -> some View {
-      content
-        .foregroundStyle(urgent ? Ink.caution : Ink.insight)
-        .background { shape.fill(urgent ? Ink.cautionFill : Ink.insightFill) }
-        .overlay { if outlined { shape.strokeBorder(urgent ? Ink.caution : Ink.insight, lineWidth: 1) } }
-    }
+private struct Box: ViewModifier {
+  let shape: UnevenRoundedRectangle
+  let urgent: Bool
+  let outlined: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .foregroundStyle(urgent ? Ink.caution : Ink.insight)
+      .background { shape.fill(urgent ? Ink.cautionFill : Ink.insightFill) }
+      .overlay { if outlined { shape.strokeBorder(urgent ? Ink.caution : Ink.insight, lineWidth: 1) } }
   }
 }

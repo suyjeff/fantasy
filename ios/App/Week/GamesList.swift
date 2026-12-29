@@ -17,12 +17,21 @@ struct GamesPanel: View {
                 .accessibilityLabel("See All NFL Games")
                 .accessibilityIdentifier("open games")
         } content: {
-            GameLines(week: week, games: WeekWords.games(week, .live))
+            let scores = Scores(week), games = WeekWords.games(week, .live)
+            GameSides(week: week).padding(.top, 4).padding(.bottom, 14)
+            VStack(spacing: 0) {
+                ForEach(games, id: \.key) { game in
+                    SoftLine()
+                    GameLine(game: game, scores: scores)
+                }
+            }
+            // The card has its own room under the last.
+            .padding(.bottom, -16)
         }
     }
 }
 
-/// All of the week's, by how far along they are.
+/// All of the week's, a card each, by how far along they are. Whose the two columns are is said once, over them all.
 struct GamesTray: View {
     let league: League
 
@@ -32,57 +41,64 @@ struct GamesTray: View {
             return GameRow.State.allCases.contains { !WeekWords.games(week, $0).isEmpty } ? week : nil
         } content: { week in
             TrayPage("NFL Games", shows: .games) {
+                let scores = Scores(week)
+                GameSides(week: week).padding(.horizontal, Card.margin + Card.inset).padding(.top, 8).padding(.bottom, 12)
                 ForEach([(GameRow.State.live, "Playing Now"), (.pre, "Still to Play"), (.final, "Final")], id: \.1) { state, title in
                     let games = WeekWords.games(week, state)
-                    if !games.isEmpty { Panel(title) { GameLines(week: week, games: games) } }
+                    if !games.isEmpty {
+                        GroupTitle(title)
+                        ForEach(games, id: \.key) { GameLine(game: $0, scores: scores, isCard: true).onPage() }
+                    }
                 }
             }
         }
     }
 }
 
-/// Games on one card, under the two teams whose players are in their two columns.
-private struct GameLines: View {
+/// What everyone in the week's games has.
+private struct Scores {
+    private let all: [PlayerID: Score]
+
+    init(_ week: WeekSlice) { all = Dictionary(week.playing.map { ($0.player.id, $0.score) }, uniquingKeysWith: { first, _ in first }) }
+
+    subscript(_ player: PlayerRef) -> Score? { all[player.id] }
+}
+
+/// The two teams whose players are in the games' two columns. At the accessibility sizes there is one column, and no use for them.
+private struct GameSides: View {
     let week: WeekSlice
-    let games: [GameRow]
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let scores = Dictionary(week.playing.map { ($0.player.id, $0.score) }, uniquingKeysWith: { first, _ in first })
-        // At the accessibility sizes there is one column, and no use for its name.
         if !size.isAccessibilitySize, let match = week.matchup {
             let (you, them) = match.a.team.mine ? (match.a.team, match.b.team) : (match.b.team, match.a.team)
             HStack(spacing: 16) {
-                HStack(spacing: 7) {
-                    Crest(team: you, size: 22)
+                HStack(spacing: 8) {
+                    Crest(team: you, size: 24)
                     Text(you.name)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 7) {
+                HStack(spacing: 8) {
                     Text(them.name)
-                    Crest(team: them, size: 22)
+                    Crest(team: them, size: 24)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .textRole(.label)
+            .foregroundStyle(Ink.words)
             .lineLimit(1)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(you.name) against \(them.name)")
-            .padding(.bottom, 10)
-            SoftLine()
         }
-        ForEach(Array(games.enumerated()), id: \.element.key) { index, game in
-            if index > 0 { SoftLine() }
-            GameLine(game: game, scores: scores)
-        }
-        .padding(.bottom, -6)
     }
 }
 
-/// A game's score, and under it whoever is in it: yours down the left, your opponent's down the right.
+/// A game: how far along it is, the two NFL teams, and under them whoever is in it, yours down the left and your opponent's down
+/// the right. Every score is in one of two columns that meet in the middle, a team's over its players', with their points in line.
 private struct GameLine: View {
     let game: GameRow
-    let scores: [PlayerID: Score]
+    let scores: Scores
+    var isCard = false
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -92,63 +108,108 @@ private struct GameLine: View {
             said: Spoken.sentence([
                 WeekWords.title(game), WeekWords.when(game), players("your players", game.mine), players("your opponent’s", game.theirs),
                 swing.map { "plus or minus \(Spoken.figure($0.replacingOccurrences(of: "±", with: ""))) win odds" },
-            ])
+            ]), press: isCard ? .tile : .row
         ) {
-            VStack(spacing: 4) {
-                GameScore(game: game)
-                if size.isAccessibilitySize {
-                    column(game.mine + game.theirs, trails: false)
-                } else {
-                    HStack(alignment: .top, spacing: 16) {
-                        column(game.mine, trails: false)
-                        column(game.theirs, trails: true)
-                    }
-                }
+            if isCard {
+                lines.padding(.vertical, 18).padding(.horizontal, Card.inset).ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
+            } else {
+                lines.padding(.vertical, 16)
             }
-            .padding(.vertical, 6)
         }
     }
 
-    private func column(_ players: [PlayerRef], trails: Bool) -> some View {
-        VStack(spacing: 0) { ForEach(players) { Spot(player: $0, score: scores[$0.id], trails: trails) } }.frame(maxWidth: .infinity, alignment: .top)
-    }
-    private func players(_ whose: String, _ players: [PlayerRef]) -> String? { players.isEmpty ? nil : "\(whose) \(WeekWords.names(players))" }
-}
-
-/// Two NFL teams by their jerseys and their letters, each with its score once there is one, and how far along it is between.
-private struct GameScore: View {
-    let game: GameRow
-
-    var body: some View {
-        HStack(spacing: 8) {
-            side(game.away, game.awayScore, trails: false)
+    private var lines: some View {
+        VStack(spacing: 10) {
             HStack(spacing: 5) {
                 if game.state == .live { LiveDot() }
-                // "Sun" of "Sun, Dec 7": what follows is on the game's own page.
-                Text(WeekWords.when(game).split(separator: ",").first.map(String.init) ?? "").detailed()
+                Text(when)
             }
+            .detailed()
             .fixedSize()
-            side(game.home, game.homeScore, trails: true)
+            if size.isAccessibilitySize {
+                VStack(spacing: 10) {
+                    team(game.away, game.awayScore, trails: false)
+                    team(game.home, game.homeScore, trails: false)
+                    ForEach(game.mine + game.theirs) { player($0, trails: false) }
+                }
+            } else {
+                HStack(alignment: .top, spacing: 18) {
+                    column(game.away, game.awayScore, game.mine, trails: false)
+                    column(game.home, game.homeScore, game.theirs, trails: true)
+                }
+            }
         }
-        .lineLimit(1)
-        .frame(minHeight: 44)
-        // Any larger, and the row is wider than the screen.
-        .grows()
+    }
+
+    /// "Sun" of "Sun, Dec 7": what follows is on the game's own page.
+    private var when: String { WeekWords.when(game).split(separator: ",").first.map(String.init) ?? "" }
+    private func players(_ whose: String, _ players: [PlayerRef]) -> String? { players.isEmpty ? nil : "\(whose) \(WeekWords.names(players))" }
+
+    private func column(_ name: String, _ score: Int?, _ players: [PlayerRef], trails: Bool) -> some View {
+        VStack(spacing: 10) {
+            team(name, score, trails: trails)
+            ForEach(players) { player($0, trails: trails) }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
     }
 
     /// Once it is over the loser's is the quieter one.
-    private func side(_ team: String, _ score: Int?, trails: Bool) -> some View {
-        let lost = WeekWords.winner(game).map { $0 != team } ?? false
-        let parts = HStack(spacing: 8) {
-            if !trails { Jersey(team, size: 34) }
-            if trails, let score { figure(score, lost) }
-            Text(team).textRole(.title)
-            if !trails, let score { figure(score, lost) }
-            if trails { Jersey(team, size: 34) }
+    private func team(_ name: String, _ score: Int?, trails: Bool) -> some View {
+        let lost = WeekWords.winner(game).map { $0 != name } ?? false
+        return ScoreLine(trails: trails) {
+            Jersey(name, size: 34).grows()
+        } name: {
+            Text(name).textRole(.title)
+        } score: {
+            if let score { Text("\(score)").textRole(.large, quiet: lost).contentTransition(.numericText()) }
         }
-        return parts.foregroundStyle(lost ? Ink.detail : .words).frame(maxWidth: .infinity, alignment: trails ? .trailing : .leading)
+        .foregroundStyle(lost ? Ink.detail : .words)
     }
-    private func figure(_ score: Int, _ lost: Bool) -> some View {
-        Text("\(score)").textRole(.large, quiet: lost).contentTransition(.numericText())
+
+    private func player(_ him: PlayerRef, trails: Bool) -> some View {
+        ScoreLine(trails: trails, tenths: true) {
+            Face(player: him, size: 28, marked: false)
+        } name: {
+            Text(him.brief).textRole(.detail).minimumScaleFactor(0.75)
+        } score: {
+            if let score = scores[him] { ScoreText(score, role: .smallFigure, dotted: false) }
+        }
+        .foregroundStyle(Ink.words)
+    }
+}
+
+/// A picture at the outer edge, a name beside it, and a score at the inner one. Whole points end where the others have their
+/// decimal point.
+private struct ScoreLine<Picture: View, Name: View, Points: View>: View {
+    let trails: Bool
+    var tenths = false
+    @ViewBuilder let picture: Picture
+    @ViewBuilder let name: Name
+    @ViewBuilder let score: Points
+    @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .footnote) private var width = 48.0
+    @ScaledMetric(relativeTo: .body) private var edge = 34.0
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if trails { figure }
+            HStack(spacing: 8) {
+                if !trails { picture.frame(minWidth: edge) }
+                name.lineLimit(size.isAccessibilitySize ? 2 : 1).frame(maxWidth: .infinity, alignment: trails ? .trailing : .leading)
+                if trails { picture.frame(minWidth: edge) }
+            }
+            if !trails { figure }
+        }
+        .frame(minHeight: 32)
+    }
+
+    private var figure: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            score
+            if !tenths { Text(".0").textRole(.smallFigure).hidden() }
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .frame(width: width, alignment: .trailing)
     }
 }

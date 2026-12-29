@@ -38,6 +38,8 @@ private struct MatchupPage: View {
         }
         if !slice.deciders.isEmpty {
             Panel("Key Players") {
+                Text("win odds").accessibilityHidden(true)
+            } content: {
                 Lines(slice.deciders) { decider in
                     PlayerLine(
                         decider.player, detail: [whose(decider.team), decider.game].compactMap { $0 }.joined(separator: ", "),
@@ -45,7 +47,7 @@ private struct MatchupPage: View {
                             decider.team.name, decider.game.map(WeekWords.spoken(game:)),
                             "plus or minus \(Spoken.figure(decider.swing.text.replacingOccurrences(of: "±", with: ""))) win odds",
                         ]
-                    ) { RowFigures(decider.swing.text, unit: "win odds") }
+                    ) { RowFigures(decider.swing.text) }
                 }
             }
         }

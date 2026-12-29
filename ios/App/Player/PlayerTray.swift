@@ -33,7 +33,7 @@ private struct PlayerPage: View {
     var body: some View {
         PlayerHead(player: slice.player, owner: slice.owner, standing: slice.standing, status: slice.status, cells: cells)
         if slice.owner == nil { Onward("Suggested Bid", to: .waiver(slice.player.id)) }
-        if !stats.isEmpty { Panel(PlayerWords.stats(slice)) { Lines(stats) { StatLine(label: $0.label, text: $0.value) } } }
+        if !stats.isEmpty { Panel(PlayerWords.stats(slice)) { Text("Points") } content: { Lines(stats) { StatLine(stat: $0) } } }
         PointsPanel(slice: slice)
         RestPanel(slice: slice)
         if let yours = slice.yours, PlayerWords.readable(slice) { YourReadPanel(slice: slice, yours: yours, league: league) }
@@ -59,23 +59,25 @@ private struct PlayerPage: View {
         return out
     }
 
-    private var stats: [(label: String, value: String)] {
-        slice.line.map { ($0.label, $0.text) } + (slice.heading.flatMap { $0.isNone ? nil : [("Projected final", $0.text)] } ?? []) + (PlayerWords.pregame(slice).map { [("Pregame projection", $0)] } ?? [])
-    }
+    private var stats: [PlayerWords.Stat] { PlayerWords.box(slice) }
 }
 
+/// A part of his box score and what it was worth, or a figure for all of it.
 private struct StatLine: View {
-    let label: String
-    let text: String
+    let stat: PlayerWords.Stat
 
     var body: some View {
-        Beside(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label).detailed()
-            Text(text).textRole(.body).multilineTextAlignment(.trailing).frame(maxWidth: .infinity, alignment: .trailing)
+        Beside(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(stat.label).textRole(.label)
+                if let text = stat.text { Text(text).detailed() }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            RowFigures(stat.points)
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(minHeight: 34)
-        .accessibilityElement(children: .combine)
+        .frame(minHeight: 44)
+        .said(Spoken.sentence([stat.label, stat.text, "\(Spoken.figure(stat.points)) points"]))
     }
 }
 

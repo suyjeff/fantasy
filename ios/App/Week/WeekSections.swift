@@ -24,25 +24,21 @@ struct WeekSectionView: View {
                 }
                 .onPage()
             }
-        case .decision:
-            if let move = WeekWords.moves(week.moves).next {
-                DecisionBanner(move: move)
-            }
         case .playing:
             Panel("Your Starters") {
                 if let mine = [week.matchup?.a, week.matchup?.b].compactMap({ $0 }).first(where: \.team.mine) { StillOn(side: mine, over: week.matchup?.over == true) }
             } content: { Lines(WeekWords.mine(week.playing)) { PlayingRow(playing: $0) } }
         case .plays: PlaysPanel(league: league)
         case .playoffs:
-            if let playoffs = week.playoffs { PlayoffsPanel(playoffs: playoffs, hasGame: week.matchup != nil, hasStakes: WeekWords.stakes(week.stakes) != nil) }
-        case .stakes:
-            if let stakes = week.stakes { StakesPanel(title: WeekWords.title(stakes), stakes: stakes, mine: true) }
+            if let playoffs = week.playoffs { PlayoffsPanel(playoffs: playoffs, hasGame: week.matchup != nil) }
         case .moves:
-            Panel("Suggested Moves") { Lines(WeekWords.moves(week.moves).rest, divided: true) { MoveRow(move: $0) } }
+            Panel("Suggested Moves") { Lines(WeekWords.moves(week.moves).toDo, divided: true) { MoveRow(move: $0) } }
         case .news:
             Panel("News", badge: .init(.news, .accent), side: { EmptyView() }) { Lines(WeekWords.moves(week.moves).news, divided: true) { MoveRow(move: $0) } }
         case .injuries:
-            Panel("Injuries") { Lines(week.injuries) { InjuryRow(injury: $0) } }
+            Panel("Injuries") {
+                if week.injuries.contains(where: { !$0.play.isNone }) { Text("chance to play").accessibilityHidden(true) }
+            } content: { Lines(week.injuries) { InjuryRow(injury: $0) } }
         case .next:
             NextMatchups(games: week.next)
         case .others:
@@ -74,7 +70,7 @@ private struct RevealBanner: View {
             Button {
                 app.reveal = RevealShown(week: week, seen: reveal.seen)
             } label: {
-                Banner(reveal.seen ? "Replay \(reveal.title)" : "See the \(reveal.title)", icon: reveal.seen ? .replay : .trophy)
+                Signpost(reveal.title, detail: reveal.seen ? nil : reveal.detail, icon: .trophy, end: reveal.seen ? .replay : .forward).signCard()
             }
             .buttonStyle(.tile)
             .accessibilityLabel(Spoken.sentence([reveal.title, reveal.seen ? "Replay" : reveal.detail]))
@@ -87,15 +83,12 @@ private struct RevealBanner: View {
     }
 }
 
-/// When a Power Rank comes out: "Tue 6 AM ET", its day over its time.
+/// When a Power Rank comes out: "Out Tue 6 AM ET".
 struct RevealTime: View {
     let title: String
     let drops: String
 
-    var body: some View {
-        let parts = drops.split(separator: " ", maxSplits: 1).map(String.init)
-        Banner(title, icon: .clock, stat: parts.first, unit: parts.count > 1 ? parts[1] : nil).onPage()
-    }
+    var body: some View { Signpost(title, detail: "Out \(drops)", icon: .clock).signCard().said(Spoken.sentence([title, "out \(drops)"])).onPage() }
 }
 
 private struct LastPanel: View {
@@ -131,27 +124,6 @@ extension MoveLine {
     fileprivate var urgent: Bool { kind == .cover || kind == .fill }
 }
 
-/// The one thing to decide next, opening what it takes to decide it.
-private struct DecisionBanner: View {
-    let move: MoveLine
-
-    var body: some View {
-        let said = Spoken.sentence(["Suggested move", move.brief, move.gain])
-        Group {
-            if let route = WeekWords.route(move) {
-                Opens(route, said: said, press: .tile) { banner }
-            } else {
-                banner.said(said)
-            }
-        }
-        .onPage()
-    }
-
-    private var banner: some View {
-        Banner(move.brief, icon: move.urgent ? .alert : move.kind == .add ? .add : .swap, stat: move.worth?.text, unit: move.worthOf, urgent: move.urgent)
-    }
-}
-
 /// One move or piece of news, opening whoever it is about.
 private struct MoveRow: View {
     let move: MoveLine
@@ -165,8 +137,21 @@ private struct MoveRow: View {
     }
 
     private var line: some View {
-        ListRow(move.title, detail: move.why) {
+        ListRow(move.title) {
             MoveFaces(move: move)
+        } detail: {
+            if let why = move.why {
+                if move.urgent {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        IconImage(.alert, size: 14, relativeTo: .footnote).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                        Text(Wrap.facts(why)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .textRole(.detail)
+                    .toned(.warn)
+                } else {
+                    RowNote(why)
+                }
+            }
         } figures: {
             if let worth = move.worth {
                 if let of = move.worthOf {
@@ -231,7 +216,7 @@ struct PlayingRow: View {
     private var live: Bool { playing.score.kind == .live }
 }
 
-/// Odds as they are at the title's end, and under it the two ways this game can go, each with what it makes them.
+/// A team's odds as they are at the title's end, and under it the two ways this week's game can go, each with what it makes them.
 struct StakesPanel: View {
     let title: String
     let stakes: Stake?
@@ -249,15 +234,20 @@ struct StakesPanel: View {
     }
 }
 
+/// The same for you, on your team's pages.
+struct YourStakes: View {
+    let league: League
+
+    var body: some View { if let stakes = league.week?.slice.stakes { StakesPanel(title: WeekWords.title(stakes), stakes: stakes, mine: true) } }
+}
+
 private struct PlayoffsPanel: View {
     let playoffs: PlayoffHead
-    /// Your game is on the page already.
+    /// Your game is on the page already, and is what counts now.
     let hasGame: Bool
-    /// Your title odds are too.
-    let hasStakes: Bool
 
     var body: some View {
-        let title = hasStakes || playoffs.title.isNone ? nil : playoffs.title.text
+        let title = hasGame || playoffs.title.isNone ? nil : playoffs.title.text
         if playoffs.where != nil || title != nil {
             Panel(hasGame ? playoffs.sub : playoffs.heading) {
                 if let place = playoffs.where { Text(place).textRole(.body).fixedSize(horizontal: false, vertical: true) }
@@ -275,7 +265,7 @@ private struct InjuryRow: View {
             injury.player, detail: "\(injury.status), \(injury.starting ? "starting" : "on your bench")",
             said: [injury.status, injury.play.isNone ? nil : "\(Spoken.figure(injury.play.text)) to play", injury.starting ? "starting" : "on your bench"]
         ) {
-            if !injury.play.isNone { RowFigures(injury.play.text, unit: "to play", tone: injury.player.out ? .neg : .warn) }
+            if !injury.play.isNone { RowFigures(injury.play.text, tone: injury.player.out ? .neg : .warn) }
         }
     }
 }

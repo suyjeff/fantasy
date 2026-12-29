@@ -78,8 +78,9 @@ final class LeagueTests: XCTestCase {
         app.buttons["Reset"].firstMatch.tap()
         let reset = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'No results picked'"), object: bar)
         XCTAssertEqual(XCTWaiter().wait(for: [reset], timeout: 30), .completed, "\(bar.label) still has a pick")
-        app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(segment("Standings", of: "League", app).waitForExistence(timeout: 10), "Done doesn't go back to the standings")
+        app.navigationBars["Playoff Scenarios"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["open scenarios"].firstMatch.waitForExistence(timeout: 10), "There is no way back to the standings")
+        XCTAssertTrue(segment("Standings", of: "League", app).isHittable, "The standings have no control")
     }
 
     @MainActor func testPaths() throws {

@@ -6,14 +6,14 @@ public enum PairPlace: Sendable { case first, second }
 /// What stands between a pair.
 public enum PairMark: Sendable {
   case versus, swap, none
-  /// On gold, for a game that wins it all.
+  /// In gold, for a game that wins it all.
   case gold(Icon)
 
   func side(small: Bool) -> CGFloat {
     switch self {
     case .versus: small ? 26 : 34
     case .none: 0
-    case .gold: 46
+    case .gold: 38
     case .swap: 34
     }
   }
@@ -31,14 +31,16 @@ public struct Pair<Side: View>: View {
     case condensed
     /// Among a card's own rows.
     case inset
+    /// On the page by itself, as round and as roomy as the cards under it.
+    case card
     /// One card on the page with a side at each edge and the mark between them.
     case open
 
-    var outer: CGFloat { switch self { case .full: 28; case .small: 24; case .condensed: 20; case .inset: 16; case .open: Card.radius } }
+    var outer: CGFloat { switch self { case .full: 28; case .small: 24; case .condensed: 20; case .inset: 16; case .card, .open: Card.radius } }
     var inner: CGFloat { self == .inset ? 5 : 8 }
-    var gap: CGFloat { switch self { case .full, .condensed: 4; case .small, .inset: 6; case .open: 12 } }
-    var padding: CGFloat { switch self { case .full, .inset: 16; case .small, .condensed: 14; case .open: 0 } }
-    var ground: Ground { self == .small ? .panel : .box }
+    var gap: CGFloat { switch self { case .full, .condensed, .card: 4; case .small, .inset: 6; case .open: 12 } }
+    var padding: CGFloat { switch self { case .full, .inset: 16; case .small, .condensed: 14; case .card: Card.inset; case .open: 0 } }
+    var ground: Ground { self == .small || self == .card ? .panel : .box }
   }
 
   private let size: Size
@@ -154,7 +156,7 @@ private struct PairMiddle: View {
       case .versus: circle { Text("vs").lettering(isSmall ? 12 : 14) }
       case .swap: circle { IconImage(.swap, size: 18).rotationEffect(.degrees(isStacked ? 0 : 90)) }
       case .gold(let icon):
-        circle { IconImage(icon, size: 22).foregroundStyle(Ink.onGold).frame(width: 38, height: 38).background(Ink.gold, in: .circle) }
+        circle { IconImage(icon, size: 18).foregroundStyle(Ink.warn).frame(width: 32, height: 32).background(Ink.gold.opacity(0.2), in: .circle) }
       case .none: EmptyView()
       }
     }

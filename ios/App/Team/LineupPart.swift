@@ -17,7 +17,7 @@ struct LineupPart: View {
     }
 
     @ViewBuilder private func page(_ slice: LineupSlice) -> some View {
-        Pair(.small, mine: .first, mark: .none) { place in
+        Pair(.card, mine: .first, mark: .none) { place in
             if place == .first {
                 HeadHalf(title: "Week \(slice.week) projection", value: slice.current.text, under: slice.current.isNone ? nil : slice.changes > 0 ? "Best possible \(slice.best.text)" : "Your best lineup")
             } else {
@@ -61,7 +61,9 @@ private struct ChangeBanner: View {
 
     var body: some View {
         let said = Spoken.sentence([change.text, "\(Spoken.figure(change.gain)) points"])
-        let banner = Banner(change.text, icon: .swap, stat: change.gain, unit: "pts")
+        let banner = Banner(change.text, stat: change.gain, unit: "pts") {
+            if let player = change.row.swap?.player ?? change.row.player { Face(player: player, size: 32).accessibilityHidden(true) }
+        }
         Group {
             if let route = change.opens { Opens(route, said: said, press: .tile) { banner } } else { banner.said(said) }
         }

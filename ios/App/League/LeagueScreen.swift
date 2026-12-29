@@ -4,17 +4,17 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Where everyone stands: the ranking, the standings with everyone's odds, and the bracket. Picking results is a page of its
-/// own over the standings.
+/// Where everyone stands: the ranking, the standings with everyone's odds, and the bracket. Picking results is a page the
+/// standings lead to.
 struct LeagueScreen: View {
     let league: League
     @Environment(AppModel.self) private var app
+    /// The last picks there were, which the page keeps as it leaves.
+    @State private var had: WhatIfArg?
 
     var body: some View {
         let part = app.trail.part(of: .league) ?? .power
-        if part == .standings, let picks = app.whatIf {
-            ScenariosPage(league: league, arg: picks)
-        } else {
+        NavigationStack {
             PartedTab(tab: .league, part: part) {
                 switch part {
                 case .standings: StandingsPart(league: league)
@@ -22,7 +22,13 @@ struct LeagueScreen: View {
                 default: PowerPart(league: league)
                 }
             }
+            .toolbarVisibility(.hidden, for: .navigationBar)
+            .navigationTitle(part.title)
+            .navigationDestination(isPresented: Binding { part == .standings && app.whatIf != nil } set: { if !$0 { app.whatIf = nil } }) {
+                ScenariosPage(league: league, arg: app.whatIf ?? had ?? WhatIfArg())
+            }
         }
+        .onChange(of: app.whatIf, initial: true) { _, new in if let new { had = new } }
     }
 }
 

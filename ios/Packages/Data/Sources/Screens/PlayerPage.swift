@@ -40,6 +40,17 @@ public enum PlayerWords {
   public static func stats(_ slice: PlayerSlice) -> String {
     if slice.score?.kind == .live, let game = slice.game { "Week \(slice.week) \(game)" } else { "Week \(slice.week) Stats" }
   }
+  public struct Stat: Equatable, Sendable {
+    public var label: String
+    /// "18 car, 99 yd, 1 TD".
+    public var text: String?
+    public var points: String
+  }
+  /// His box score by part with what each was worth, then where he is heading and what was expected of him.
+  public static func box(_ slice: PlayerSlice) -> [Stat] {
+    slice.line.map { Stat(label: $0.label, text: $0.text.isEmpty ? nil : $0.text, points: $0.pts.text) }
+      + [("Projected final", slice.heading.flatMap { $0.isNone ? nil : $0.text }), ("Pregame projection", pregame(slice))].compactMap { label, points in points.map { Stat(label: label, points: $0) } }
+  }
   public static func isOff(_ slice: PlayerSlice) -> Bool { slice.game == "BYE" }
   /// What was projected before a game that is under way or over.
   public static func pregame(_ slice: PlayerSlice) -> String? {

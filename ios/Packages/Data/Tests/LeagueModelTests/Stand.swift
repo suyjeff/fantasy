@@ -103,7 +103,7 @@ actor StandIn: LeagueEngine {
     let json = #"{"leagueId":"\#(id)","league":"L","season":"2026","week":13,"teams":[],"me":null,"warnings":[],"at":1795990000000,"saved":true}"#
     return try JSONDecoder().decode(LoadedSlice.self, from: Data(json.utf8))
   }
-  func readAhead() throws { try called("readAhead") }
+  func readAhead(_ league: LoadArg?) throws { try called("readAhead") }
   func findEspn(_ id: LeagueID) throws -> EspnFound {
     try called("findEspn")
     return try JSONDecoder().decode(EspnFound.self, from: Data(#"{"id":"\#(id)","league":"L","season":"2026","renews":null,"teams":[{"id":"1","name":"T","owner":"O","logo":null}]}"#.utf8))

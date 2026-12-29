@@ -148,6 +148,7 @@ struct Palette: Sendable {
     var out: [Ink: RGB] = [
       .page: page, .panel: panel, .box: page.over(panel, 0.6), .words: words, .accent: written(seed).moved(toward: end) { $0.contrast(with: accentFill) >= least }, .accentFill: accentFill,
       .detail: page.over(words, look.isDark ? 0.3 : 0.34).moved(toward: end) { reads($0) && $0.contrast(with: accentFill) >= least },
+      .faint: page.over(words, 0.5).moved(toward: end, until: reads),
       .drawn: look.isHigh ? words : seed.over(words, 0.12).over(page, 0.19),
       .hero: hero.fill, .onHero: onHero, .heroDetail: hero.detail, .heroBox: hero.box,
       .rival: rival.fill, .onRival: onRival, .rivalDetail: rival.detail, .rivalBox: rival.box,

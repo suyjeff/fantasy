@@ -137,7 +137,7 @@ public struct MenuWords: View {
 
   public var body: some View {
     HStack(spacing: 4) {
-      Text(title).textRole(role).multilineTextAlignment(.trailing)
+      Text(title).textRole(role).morphs(title).multilineTextAlignment(.trailing)
       IconImage(.down, size: role == .label ? 14 : 17, relativeTo: .footnote)
     }
     .foregroundStyle(Ink.accent)

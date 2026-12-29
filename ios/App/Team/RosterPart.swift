@@ -26,6 +26,7 @@ struct RosterPart: View {
 
     @ViewBuilder private func page(_ slice: RosterSlice) -> some View {
         let players = slice.rows.map(\.player)
+        YourStakes(league: league)
         FactPanel(title: "Strengths", badge: .init(.strength, .pos), facts: slice.strengths, players: players)
         FactPanel(title: "Weaknesses", badge: .init(.weakness, .neg), facts: slice.weaknesses, players: players)
         let news = TeamWords.news(slice.rows)

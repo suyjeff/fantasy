@@ -13,7 +13,7 @@ import { teamDisplayName } from '@/engine/analysis'
 import { espnTeamChoices, findEspnLeague, nflSeasons } from '@/data/espn'
 import { readTitles, titlesBySeed, titlesWon, type Finalist, type Title } from '@/data/champions'
 import { setHost } from '@/data/host'
-import { readAhead, type LoadOptions, type OnProgress } from '@/data/loadLeague'
+import { loadLeagueData, readAhead, type LoadOptions, type OnProgress } from '@/data/loadLeague'
 import { scoreboardUrl } from '@/data/nfl'
 import { liveUrls } from '@/data/sleeper'
 import { removeStored, writeStored } from '@/shared/lib/storage'
@@ -239,8 +239,8 @@ const engine = {
   /** The same while the app is in use: what would hold everyone up is left for `save`. Answers "later" when something was. */
   saveQuick: () => save(true),
   extras,
-  /** Before a league is picked: reads what they all have in common. */
-  readAhead,
+  /** Before a league is picked: reads what they all have in common, or all that one needs. The one on screen stays. */
+  readAhead: async (league?: string) => void (await (league ? loadLeagueData(optionsOf(given(league, NO_LEAGUE))) : readAhead())),
   readNews: (ids: string) => readNews(JSON.parse(ids) as string[]),
   /** Reads the plays of the games your matchup's starters have begun, for `plays`. */
   readPlays: async () => readPlays(playGames(session())),

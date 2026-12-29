@@ -145,8 +145,9 @@ public final class League {
     inFront = false
     (asked, about, week, settings, trouble, scored, refreshing, stage) = (nil, nil, nil, nil, nil, nil, false, .closed)
   }
-  /// Reads what every league has in common while one is being picked, so that the first to open waits only for its own.
-  public func readAhead() async { try? await engine.readAhead() }
+  /// Reads what every league has in common while one is being picked, so that the first to open waits only for its own;
+  /// or all that one of them needs, for it to open at once. Whatever is open stays open.
+  public func readAhead(_ league: LoadArg? = nil) async { try? await engine.readAhead(league) }
   /// A public ESPN league by its number, to pick a team in. Whatever is open stays open.
   public func findEspn(_ id: LeagueID) async throws -> EspnFound { try await engine.findEspn(id) }
 

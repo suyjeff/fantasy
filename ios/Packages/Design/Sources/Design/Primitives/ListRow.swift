@@ -107,7 +107,7 @@ public struct RowNote: View {
   }
 }
 
-/// A row's figure, with its unit or a quieter figure under it.
+/// A row's figure with its unit after it, or a quieter figure under it.
 public struct RowFigures: View {
   private let main: String
   private let unit: String?
@@ -122,8 +122,7 @@ public struct RowFigures: View {
   }
 
   public var body: some View {
-    Text(main).textRole(.figure).toned(tone).lineLimit(1)
-    if let unit { Text(unit).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1) }
+    WithUnit(main, unit, tone: tone)
     if let under { Text(under).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).lineLimit(1) }
   }
 }

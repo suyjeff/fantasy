@@ -9,21 +9,20 @@ private func week(_ league: String) throws -> WeekSlice {
 }
 
 @Suite struct Weeks {
-  @Test("Every league has an order with no section twice, and the decision", arguments: try! Golden.leagues())
+  @Test("Every league has an order with no section twice", arguments: try! Golden.leagues())
   func order(_ league: String) throws {
     let order = WeekSection.order(try week(league))
     #expect(Set(order).count == order.count)
-    #expect(order.contains(.decision))
   }
   @Test("Each part of the week leads with its own") func phases() throws {
-    #expect(Array(WeekSection.order(try week("wk5")).prefix(4)) == [.reveal, .last, .decision, .matchup])
-    #expect(Array(WeekSection.order(try week("live13")).prefix(3)) == [.matchup, .decision, .playing])
-    #expect(WeekSection.order(try week("preseason")) == [.next, .decision, .moves, .warnings])
+    #expect(Array(WeekSection.order(try week("wk5")).prefix(4)) == [.reveal, .last, .matchup, .moves])
+    #expect(Array(WeekSection.order(try week("live13")).prefix(3)) == [.matchup, .playing, .plays])
+    #expect(WeekSection.order(try week("preseason")) == [.next, .moves, .warnings])
     var slice = try week("wk13")
     slice.phase = .before
-    #expect(Array(WeekSection.order(slice).prefix(2)) == [.matchup, .decision])
+    #expect(Array(WeekSection.order(slice).prefix(2)) == [.matchup, .moves])
     slice.phase = .settled
-    #expect(Array(WeekSection.order(slice).prefix(4)) == [.matchup, .plays, .stakes, .next])
+    #expect(Array(WeekSection.order(slice).prefix(4)) == [.matchup, .plays, .moves, .next])
   }
   @Test("The weeks to go back to end with this one, which has no number to go by", arguments: try! Golden.leagues())
   func stops(_ league: String) throws {
@@ -35,15 +34,13 @@ private func week(_ league: String) throws -> WeekSlice {
       #expect(stops.last?.name == "Week 13" && stops.last?.mark == "Now")
     }
   }
-  @Test("The next decision is the first that is one; news isn't") func decision() throws {
-    let (next, rest, _) = WeekWords.moves(try week("asgm11").moves)
-    #expect(next?.kind == .add)
-    #expect(rest.map(\.kind) == [.add])
-    #expect(next.flatMap(WeekWords.route) == .waiver("4227"))
+  @Test("News is nothing to do") func moves() throws {
+    let toDo = WeekWords.moves(try week("asgm11").moves).toDo
+    #expect(toDo.map(\.kind) == [.add, .add])
+    #expect(toDo.first.flatMap(WeekWords.route) == .waiver("4227"))
     // News with no headline is not sent, and no recording has one: the adds stand in for it.
-    let news = rest.map { move in var copy = move; copy.kind = .news; return copy }
-    #expect(WeekWords.moves(news).next == nil)
-    #expect(WeekWords.moves(news).rest.isEmpty && WeekWords.moves(news).news == news)
+    let news = toDo.map { move in var copy = move; copy.kind = .news; return copy }
+    #expect(WeekWords.moves(news).toDo.isEmpty && WeekWords.moves(news).news == news)
     for league in try Golden.leagues() { for move in try week(league).moves { #expect(WeekWords.route(move) != nil, "\(league) \(move.key)") } }
   }
   @Test("Who is left, and where a live score is heading") func sides() throws {

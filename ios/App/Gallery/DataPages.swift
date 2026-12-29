@@ -90,7 +90,7 @@ struct ChartsPage: View {
 struct WordsPage: View {
     var body: some View {
         VStack(spacing: Card.gap) {
-            Banner("Start \(Longest.player) over Jaylen Waddle", icon: .swap, stat: "+2.4", unit: "week 13")
+            Banner("Start \(Longest.player) over Jaylen Waddle", icon: .trades, stat: "+2.4", unit: "week 13")
             Banner("Fill your empty flex before Sunday 1:00 PM", icon: .alert, stat: "+11.8", unit: "pts", urgent: true)
             Banner("See the Week 13 Power Rank", icon: .trophy)
         }

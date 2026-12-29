@@ -164,6 +164,7 @@ final class AppModel {
     func add(_ found: [SavedLeague], arriving: Bool) {
         guard let first = found.first else { return }
         for league in found { leagues.add(league.arg, name: league.name) }
+        unread = found.dropFirst().map(\.arg)
         choose(first.arg, named: first.name, arriving: arriving)
     }
     func remove(_ league: SavedLeague) {
@@ -193,8 +194,23 @@ final class AppModel {
 
     func leagues(of username: String) async throws -> [Finder.Found] { try await Finder(get: get).leagues(of: username) }
     func findEspn(_ id: LeagueID) async throws -> EspnFound { try await lived().findEspn(id) }
-    /// While a league is being picked.
-    func readAhead() async { await lived().readAhead() }
+    /// While a league is being picked: what any of them needs, and then all of the one that is likely to be. With none open yet
+    /// that one is opened already, out of sight, so there is little or nothing left to wait for.
+    func readAhead(_ likely: LoadArg? = nil) async {
+        if let likely, league == nil, likely.provider == .sleeper { lived().open(likely) } else { await lived().readAhead(likely) }
+    }
+    /// Added with the one that opened, and not read yet.
+    @ObservationIgnored private var unread: [LoadArg] = []
+    /// Reads them once that one is up, so that going to one of them doesn't wait.
+    func readOthers() {
+        guard readLeague != nil, !unread.isEmpty else { return }
+        let others = unread
+        unread = []
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            for arg in others where leagues.has(arg) { await lived().readAhead(arg) }
+        }
+    }
 
     /// A first league has been picked: the page it was picked on stays until there is a week to show, or it fails.
     private var isArriving = false
@@ -344,7 +360,7 @@ final class AppModel {
     func startOver() {
         shut()
         home.startOver()
-        (league, leagues, picked, trail, whatIf) = (nil, SavedLeagues(), [:], Trail(), nil)
+        (league, leagues, unread, picked, trail, whatIf) = (nil, SavedLeagues(), [], [:], Trail(), nil)
         (draft, discarded, shelf, tellsReveal, theme) = (nil, nil, [], false, .standard)
         sounds = true
         Feel.discard.play()
