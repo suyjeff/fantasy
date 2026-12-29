@@ -80,6 +80,8 @@ final class Pull {
   }
 }
 
+// What springs is read on its own. A view that has another of these change first, without the spring, takes both without it:
+// the drawing was gone at once while the page was still on its way back.
 private struct Held: ViewModifier {
   let pull: Pull
 
@@ -105,15 +107,29 @@ private struct PullView: View {
       .opacity(reduceMotion ? 0.65 + 0.35 * cos((since ?? 0) * 5) : 1)
     }
     .frame(width: 80, height: 60)
-    .scaleEffect(pull.isWhole && !reduceMotion ? 1.07 : 1)
-    .modifier(Uncovered(held: pull.held, over: over))
+    .modifier(Whole(pull: pull))
+    .modifier(Between(pull: pull))
     .accessibilityHidden(true)
   }
 }
 
+/// A little larger once it is whole.
+private struct Whole: ViewModifier {
+  let pull: Pull
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  func body(content: Content) -> some View { content.scaleEffect(pull.isWhole && !reduceMotion ? 1.07 : 1) }
+}
+
+private struct Between: ViewModifier {
+  let pull: Pull
+
+  func body(content: Content) -> some View { content.modifier(Uncovered(held: pull.held, pull: pull)) }
+}
+
 private struct Uncovered: ViewModifier, Animatable {
   var held: CGFloat
-  let over: CGFloat
+  let pull: Pull
 
   nonisolated var animatableData: CGFloat {
     get { held }
@@ -122,7 +138,7 @@ private struct Uncovered: ViewModifier, Animatable {
 
   func body(content: Content) -> some View {
     // No taller than what is uncovered, so that nothing of it is ever under the bar or a card.
-    let gap = max(0, held + over)
+    let gap = max(0, held + pull.over)
     content
       .scaleEffect(min(1, max(0.01, (gap - 14) / 58)))
       .opacity(min(1, max(0, (gap - 18) / 24)))

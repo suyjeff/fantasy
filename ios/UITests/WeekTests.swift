@@ -261,6 +261,9 @@ final class WeekTests: XCTestCase {
             // What a person sees as it is read, a few moments of it.
             let seen = (0..<6).map { _ in app.screenshot() }
             for (n, picture) in seen.enumerated() { keep(picture, as: "week-pulled-\(art)-\(n + 1)") }
+            // Something is drawn where the page has gone down from: under its top, in the middle.
+            let gap = CGRect(x: app.frame.midX - 40, y: top + 10, width: 80, height: 50)
+            XCTAssertGreaterThan(try XCTUnwrap(seen[0].image.cgImage).spread(in: gap, of: app.frame.width), 8, "The \(art) isn't there while the page waits")
             Thread.sleep(forTimeInterval: 3)
             XCTAssertEqual(matchup.frame.minY, top, accuracy: 1, "The page isn't back at its top")
             XCTAssertTrue(app.staticTexts["freshness"].firstMatch.exists, "Week is gone")
