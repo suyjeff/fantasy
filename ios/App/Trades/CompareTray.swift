@@ -14,7 +14,7 @@ struct CompareTray: View {
     var body: some View {
         let deals = app.compared
         let terms = deals.map(\.terms)
-        Asked(league, about: .compare, again: [AnyHashable(terms), AnyHashable(played)]) {
+        Asked(league, about: .compare, again: terms, after: played) {
             if deals.isEmpty { return nil }
             return try await league.ask(.compare, DealsArg(deals))
         } content: { (slice: CompareSlice) in

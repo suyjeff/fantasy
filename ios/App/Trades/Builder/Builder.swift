@@ -324,7 +324,7 @@ private struct Chosen: View {
 }
 
 /// A deal, for asking again when it changes.
-private struct DraftKey: Hashable {
+struct DraftKey: Hashable {
     let teams: [TeamID]
     let moves: [String]
 

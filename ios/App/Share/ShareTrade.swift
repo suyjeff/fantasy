@@ -38,7 +38,7 @@ struct ShareTrade: View {
 
     var body: some View {
         let to = reader
-        Asked(league, about: about, again: [AnyHashable(to), AnyHashable(signs), AnyHashable(note), AnyHashable(played)]) {
+        Asked(league, about: about, again: [AnyHashable(DraftKey(deal)), AnyHashable(to), AnyHashable(signs), AnyHashable(note)], after: played) {
             try await league.ask(.shareTrade, ShareTradeArg(deal, to: team(to), sign: signs, note: note))
         } content: { slice in
             TrayPage("Share Trade", shows: about) { page(slice) }

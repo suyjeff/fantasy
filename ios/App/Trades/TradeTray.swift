@@ -13,7 +13,7 @@ struct TradeTray: View {
 
     var body: some View {
         if let me = league.settings?.team?.id, let deal = TradeArg(key: key)?.deal(from: me) {
-            Asked(league, about: .trade(key), again: played) {
+            Asked(league, about: .trade(key), after: played) {
                 try await league.ask(.deal, PriceArg(deal))
             } content: { slice in
                 TrayPage(title(slice), shows: .trade(TradeArg(slice.deal, from: me)?.key ?? "")) { TradePage(slice: slice, league: league) }

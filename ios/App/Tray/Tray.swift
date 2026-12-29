@@ -162,6 +162,7 @@ struct Asked<Slice: Equatable & Sendable, Content: View>: View {
     private let league: League
     private let about: Route
     private let again: AnyHashable
+    private let after: Int
     private let ask: @MainActor () async throws -> Slice?
     private let content: (Slice) -> Content
     @State private var slice: Slice?
@@ -172,12 +173,13 @@ struct Asked<Slice: Equatable & Sendable, Content: View>: View {
     @State private var failed = false
     @State private var tries = 0
 
-    /// Moving `again` asks again, as `round` does. With `about` it is where the answer is kept, so it holds all that the
-    /// question turns on.
-    init(_ league: League, about: Route, again: AnyHashable = 0, _ ask: @escaping @MainActor () async throws -> Slice?, @ViewBuilder content: @escaping (Slice) -> Content) {
+    /// Moving `again` or `after` asks again, as `round` does. `about` and `again` are where the answer is kept, so together they
+    /// hold all that the question turns on. `after` counts what has come in meanwhile that makes the same question's answer better.
+    init(_ league: League, about: Route, again: AnyHashable = 0, after: Int = 0, _ ask: @escaping @MainActor () async throws -> Slice?, @ViewBuilder content: @escaping (Slice) -> Content) {
         self.league = league
         self.about = about
         self.again = again
+        self.after = after
         self.ask = ask
         self.content = content
         _slice = State(initialValue: league.answers.last(at: [about, again]))
@@ -196,7 +198,7 @@ struct Asked<Slice: Equatable & Sendable, Content: View>: View {
                 Waiting()
             }
         }
-        .task(id: [AnyHashable(league.round), again, AnyHashable(tries)]) {
+        .task(id: [AnyHashable(league.round), again, AnyHashable(after), AnyHashable(tries)]) {
             let place = [AnyHashable(about), again]
             // A filter that is back where it was.
             if let last: Slice = league.answers.last(at: place), last != slice { slice = last }

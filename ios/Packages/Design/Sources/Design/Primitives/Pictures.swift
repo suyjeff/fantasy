@@ -261,7 +261,9 @@ private struct Picture: View {
   /// Read, cut and decoded off the main thread, so that a row that scrolls in only has to put it up.
   @concurrent private nonisolated static func load(_ url: URL, _ cut: Cut) async -> UIImage? {
     var request = URLRequest(url: url)
-    request.cachePolicy = .returnCacheDataElseLoad
+    // One that wasn't there is asked for again as the server says, or he would never have one.
+    let had = URLCache.shared.cachedResponse(for: request)?.response as? HTTPURLResponse
+    if had?.statusCode == 200 { request.cachePolicy = .returnCacheDataElseLoad }
     guard let (data, response) = try? await session.data(for: request), let image = UIImage(data: data) else { return nil }
     if let said = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Date"), let at = try? Date(said, strategy: .http), at.timeIntervalSinceNow < -stands {
       Task(priority: .background) {

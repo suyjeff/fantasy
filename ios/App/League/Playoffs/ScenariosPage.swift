@@ -16,7 +16,7 @@ struct ScenariosPage: View {
     @State private var weighed = 0
 
     var body: some View {
-        Asked(league, about: .part(.standings), again: [picks, "\(weighed)"]) {
+        Asked(league, about: .part(.standings), again: picks, after: weighed) {
             // What was up stays until these picks are played out.
             for try await _ in try await league.run(.whatIf(arg)) {}
             latest = try await league.ask(.whatIf, arg)

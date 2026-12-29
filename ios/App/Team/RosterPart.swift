@@ -13,7 +13,7 @@ struct RosterPart: View {
     var body: some View {
         // `Asked` says why.
         let _ = measure
-        Asked(league, about: .part(.roster), again: read) {
+        Asked(league, about: .part(.roster), after: read) {
             try await league.ask(.roster)
         } content: { slice in
             PartPage(league: league) { page(slice) }
