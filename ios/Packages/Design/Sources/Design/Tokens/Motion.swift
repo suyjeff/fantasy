@@ -8,6 +8,10 @@ extension Animation {
   static let swap = Animation.spring(duration: 0.45, bounce: 0)
   /// Bars, meters and reordered rows, where overshooting would misstate a value.
   public static let settle = Animation.spring(duration: 0.3, bounce: 0)
+  /// Something falling to where it lies: quick, and only just past it and back.
+  public static let drop = Animation.spring(duration: 0.42, bounce: 0.2)
+  /// The way it goes sideways as it lands.
+  public static let tuck = Animation.spring(duration: 0.38, bounce: 0)
   /// Content with no counterpart in what replaces it.
   public static let fade = Animation.easeOut(duration: 0.12)
 }

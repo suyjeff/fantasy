@@ -17,10 +17,12 @@ struct ScenariosPage: View {
     @State private var week: Int?
     /// All of yours, where there are more than a few.
     @State private var showsAll = false
+    /// The teams have dropped into the first card, which they do once.
+    @State private var isDown = false
 
     var body: some View {
         // `Asked` says why.
-        let _ = (odds, week, showsAll)
+        let _ = (odds, week, showsAll, isDown)
         Asked(league, about: .part(.standings), again: picks, after: weighed) {
             // What was up stays until these picks are played out.
             for try await _ in try await league.run(.whatIf(arg)) {}
@@ -28,7 +30,7 @@ struct ScenariosPage: View {
         } content: { slice in
             PullPage { await league.pulled() } content: {
                 LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
-                    About(teams: slice.before.map(\.team))
+                    About(teams: slice.before.map(\.team), isDown: $isDown)
                     Section { page(slice) } header: { OddsCard(slice: slice, arg: arg) }
                 }
             }
@@ -97,11 +99,12 @@ private struct Change: View {
 /// What the page is for: everybody in the league, over what to do with them.
 private struct About: View {
     let teams: [TeamRef]
+    @Binding var isDown: Bool
 
     var body: some View {
         Panel {
             VStack(spacing: 16) {
-                Everybody(teams: teams)
+                Everybody(teams: teams, isDown: $isDown)
                 VStack(spacing: 4) {
                     Text("Pick the Winners").textRole(.title).accessibilityAddTraits(.isHeader)
                     Text("Choose who wins the games left, and see what it does to your playoff odds.").textRole(.body).foregroundStyle(Ink.detail)
@@ -115,77 +118,113 @@ private struct About: View {
     }
 }
 
-/// Every team in the league, tossed around yours. Where each lies was set by hand for a league of its size, so that nobody covers
-/// anybody, and they come out from behind yours once.
+/// Every team in the league, around what they play for. They drop from over the card and settle where they lie, once for each time
+/// the page is opened. Each place was set for a league of its size, so that nobody covers anybody.
 private struct Everybody: View {
     private let teams: [TeamRef]
     private let toss: Toss
-    @State private var isOut = false
-    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Binding private var isDown: Bool
 
-    init(teams: [TeamRef]) {
+    init(teams: [TeamRef], isDown: Binding<Bool>) {
         toss = Toss.all.first { $0.places.count >= teams.count } ?? Toss.all[Toss.all.count - 1]
-        // Yours is in the middle, and the others in an order that isn't the standings.
+        // Yours has the largest place, and the others an order that isn't the standings.
         self.teams = Array((teams.filter(\.mine) + teams.filter { !$0.mine }.sorted { $0.id.rawValue < $1.id.rawValue }).prefix(toss.places.count))
+        _isDown = isDown
     }
 
     var body: some View {
         GeometryReader { room in
-            let scale = room.size.width / toss.size.width, out = isOut || reduce
-            ForEach(Array(zip(teams, toss.places).enumerated()), id: \.element.0.id) { index, one in
-                let (team, place) = one
-                Crest(team: team, size: place.size * scale)
-                    .rotationEffect(.degrees(out ? place.turn : 0))
-                    .position(x: room.size.width / 2 + place.x * scale * (out ? 1 : 0.55), y: room.size.height / 2 + place.y * scale * (out ? 1 : 0.55))
-                    .zIndex(Double(-index))
+            let scale = room.size.width / toss.size.width
+            ZStack {
+                ForEach(Array(zip(teams, toss.places)), id: \.0.id) { team, place in
+                    let fall = toss.fall(place)
+                    Crest(team: team, size: place.size * scale)
+                        .rotationEffect(.degrees(isDown ? place.turn : place.turn + (place.turn > 0 ? -14 : 14)))
+                        .motion(.drop.delay(fall.delay), value: isDown)
+                        .offset(x: isDown ? 0 : fall.aside * scale)
+                        .motion(.tuck.delay(fall.delay + 0.15), value: isDown)
+                        .offset(y: isDown ? 0 : -(toss.size.height * scale + 34))
+                        .motion(.drop.delay(fall.delay), value: isDown)
+                        .position(x: room.size.width / 2 + place.x * scale, y: room.size.height / 2 + place.y * scale)
+                }
+                trophy(toss.middle.size * scale)
+                    .position(x: room.size.width / 2 + toss.middle.x * scale, y: room.size.height / 2 + toss.middle.y * scale)
             }
         }
         .aspectRatio(toss.size.width / toss.size.height, contentMode: .fit)
         .frame(maxWidth: toss.size.width)
+        .frame(maxWidth: .infinity)
+        // They come in at the card's own edge, with a little room to land in.
+        .padding([.top, .horizontal], Card.inset)
+        .padding(.bottom, 8)
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: Card.radius, topTrailingRadius: Card.radius, style: .continuous))
+        .padding([.top, .horizontal], -Card.inset)
+        .padding(.bottom, -8)
         .dynamicTypeSize(...DynamicTypeSize.large)
-        .motion(.settle, value: isOut)
-        .onAppear { isOut = true }
+        .onAppear { isDown = true }
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// As the bracket's final is marked, in the shape of a team's picture.
+    private func trophy(_ size: CGFloat) -> some View {
+        IconImage(.trophy, size: size * 0.58).foregroundStyle(Ink.warn)
+            .frame(width: size, height: size)
+            .background(Ink.gold.opacity(0.3), in: .rect(cornerRadius: size * 0.3, style: .continuous))
     }
 }
 
-/// Where the pictures of a league lie: each from the middle, with its size and how far it is turned. The first is yours.
+/// Where the pictures of a league lie around the trophy: each from the middle, with its size and how far it is turned. The first
+/// place is yours.
 private struct Toss {
     struct Place { let x, y, size, turn: CGFloat }
     let size: CGSize
+    let middle: Place
     let places: [Place]
 
-    private init(_ width: CGFloat, _ height: CGFloat, _ places: [(CGFloat, CGFloat, CGFloat, CGFloat)]) {
+    private init(_ width: CGFloat, _ height: CGFloat, middle: (CGFloat, CGFloat, CGFloat, CGFloat), _ places: [(CGFloat, CGFloat, CGFloat, CGFloat)]) {
         size = CGSize(width: width, height: height)
+        self.middle = Place(x: middle.0, y: middle.1, size: middle.2, turn: middle.3)
         self.places = places.map { Place(x: $0.0, y: $0.1, size: $0.2, turn: $0.3) }
+    }
+
+    /// How one gets to its place. The lowest go first, so that none has to pass another, and one that lies under the trophy comes
+    /// down beside it and tucks in.
+    func fall(_ place: Place) -> (delay: Double, aside: CGFloat) {
+        let across = place.x - middle.x, clear = middle.size / 2 + place.size / 2
+        guard place.y > middle.y + 4, abs(across) < clear + 2 else {
+            let above = (size.height / 2 - place.y - place.size / 2) / size.height
+            return (0.15 + 0.25 * (0.3 + 0.7 * above), 0)
+        }
+        return (0.15, (across < 0 ? -1 : 1) * (clear + place.size * 0.05 + 5) - across)
     }
 
     /// By how many teams there are. An odd one out leaves the last place empty.
     static let all = [
-        Toss(271, 134, [
-            (-24, 3, 78, -6), (-95, 35, 60, -4), (-102, -34, 62, 4), (49, 32, 52, -4), (45, -27, 50, 4), (107, 4, 54, 4),
+        Toss(272, 155, middle: (25, 13, 74, 0), [
+            (103, -21, 62, -4), (-49, 40, 58, 5), (-106, 2, 52, 10), (93, 47, 56, 4), (-43, -23, 50, -4), (41, -52, 48, 4),
         ]),
-        Toss(304, 136, [
-            (-1, -18, 74, -6), (122, -16, 56, 4), (-72, 26, 58, 4), (-124, -28, 48, -12), (65, -43, 46, 4), (-69, -36, 50, -6),
-            (66, 7, 44, 4), (10, 46, 42, 4),
+        Toss(313, 180, middle: (3, 1, 72, 0), [
+            (-122, 1, 58, 12), (74, -32, 54, 4), (-64, 35, 48, -4), (73, 31, 52, -6), (16, -65, 46, -4), (130, -2, 50, 4),
+            (-61, -15, 42, -4), (21, 67, 44, -4),
         ]),
-        Toss(286, 164, [
-            (-2, 8, 70, -6), (-46, -53, 52, -6), (68, 37, 54, -6), (-67, 3, 44, 4), (120, 29, 42, -5), (-61, 56, 48, -5),
-            (-118, 8, 46, 7), (98, -17, 38, 8), (54, -11, 36, -6), (10, -53, 40, -6),
+        Toss(290, 177, middle: (-1, 4, 70, 0), [
+            (62, -58, 54, 8), (118, 26, 50, 6), (-110, -25, 44, 8), (66, -1, 48, 9), (-62, -21, 42, 8), (-119, 24, 46, 8),
+            (-67, 29, 38, -10), (59, 52, 40, -4), (-14, 65, 44, 4), (115, -28, 36, -14),
         ]),
-        Toss(268, 154, [
-            (0, -2, 66, -6), (-102, 27, 48, -9), (69, 14, 50, 7), (-60, -25, 40, -7), (-13, 56, 38, -6), (-108, -24, 46, -7),
-            (56, -41, 44, -4), (3, -59, 34, 4), (32, 55, 32, 6), (-55, 19, 38, -9), (117, 12, 32, -5), (103, -28, 34, 12),
+        Toss(264, 165, middle: (2, 4, 66, 0), [
+            (-64, 26, 52, 4), (-57, -28, 46, 4), (111, 27, 40, 4), (-4, -59, 44, -4), (63, -5, 38, -7), (-106, -39, 42, 4),
+            (-114, 44, 34, -4), (49, -49, 36, 4), (63, 41, 40, -13), (-112, 5, 32, -5), (5, 63, 36, -4), (109, -18, 38, 6),
         ]),
-        Toss(311, 146, [
-            (-5, 1, 62, -6), (97, -32, 46, 5), (-64, 21, 48, -10), (48, -17, 38, -4), (-62, -30, 36, 5), (93, 19, 44, 5),
-            (-114, 26, 42, -11), (-19, -52, 32, 5), (-138, -16, 30, 12), (12, 53, 36, -6), (-101, -20, 30, 5), (20, -55, 34, -5),
-            (48, 22, 30, -10), (138, 3, 32, 5),
+        Toss(297, 156, middle: (13, -2, 62, 0), [
+            (120, 16, 48, -13), (67, 37, 42, 4), (-126, 12, 38, -10), (-80, -9, 40, 5), (14, -56, 36, 4), (10, 57, 40, -4),
+            (58, -50, 32, 12), (-52, 36, 34, 4), (-37, -54, 38, -16), (-121, -30, 30, -4), (69, -8, 34, -4), (108, -29, 36, -13),
+            (-39, -4, 32, 4), (-78, -53, 30, -13),
         ]),
-        Toss(291, 146, [
-            (9, -4, 58, -6), (65, 10, 42, -5), (-42, 37, 44, -6), (-89, 19, 36, 4), (54, 55, 34, 5), (8, 52, 40, 4),
-            (-37, -51, 38, -10), (56, -31, 32, -5), (-129, 15, 30, -7), (-114, -23, 34, 6), (96, -31, 30, 10), (111, 8, 32, 16),
-            (1, -52, 28, -12), (-43, -7, 30, 6), (129, -23, 28, 9), (-77, -20, 30, 7),
+        Toss(299, 157, middle: (-6, 11, 60, 0), [
+            (-64, -36, 44, -7), (90, -19, 40, 11), (129, 13, 36, 10), (-13, -44, 38, 4), (32, -59, 34, -12), (-61, 48, 38, -6),
+            (87, 25, 30, -7), (-132, 13, 32, 5), (-110, -29, 36, -9), (-95, 13, 28, -8), (-59, 8, 32, -5), (-102, 51, 34, -6),
+            (48, 12, 30, -12), (46, -24, 30, -13), (6, 63, 28, -5), (47, 49, 32, -9),
         ]),
     ]
 }
