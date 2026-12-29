@@ -32,6 +32,8 @@ final class SetupTests: XCTestCase {
         XCTAssertEqual(add.label, "Add League")
         first.tap()
         add.tap()
+        // Once what was picked has faded.
+        Thread.sleep(forTimeInterval: 0.6)
         keep(app.screenshot(), as: "setup-opening-dark")
         // The first on the list is the one that opens.
         try opens(app, now)

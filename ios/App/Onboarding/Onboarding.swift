@@ -38,7 +38,7 @@ struct Onboarding: View {
             }
             .navigationTitle("Find Your League")
             .toolbar {
-                if let close { ToolbarItem(placement: .topBarLeading) { Button(action: close) { Label("Close", icon: .close) } } }
+                if let close { ToolbarItem(placement: .topBarLeading) { Button(action: close) { Label("Close", icon: .close) }.tint(.primary) } }
             }
             .navigationDestination(isPresented: Binding { found != nil } set: { if !$0 { found = nil } }) { picking }
         }

@@ -75,18 +75,22 @@ struct SettingsTray: View {
         let leagues = asked.season == nil ? [] : SettingsWords.leagues(asked, league.settings)
         if !seasons.isEmpty || asked.provider != .espn {
             Panel("History") {
-                if !seasons.isEmpty {
-                    Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }, look: .value) }
-                }
-                if !leagues.isEmpty {
-                    Setting("League") { OptionMenu("League", selection: app.choice(of: leagues), options: leagues.map { .init($0.id, $0.name) }, look: .value) }
-                }
-                // ESPN has no way back to the seasons before.
-                if asked.provider != .espn {
-                    Opens(.champions, said: "Past Champions") {
-                        Setting("Past Champions") { IconImage(.forward, size: 18).foregroundStyle(Ink.detail) }
+                VStack(alignment: .leading, spacing: 0) {
+                    if !seasons.isEmpty {
+                        Setting("Season") { OptionMenu("Season", selection: app.choice(of: seasons), options: seasons.map { .init($0.id, $0.name) }, look: .value) }
+                    }
+                    if !leagues.isEmpty {
+                        Setting("League") { OptionMenu("League", selection: app.choice(of: leagues), options: leagues.map { .init($0.id, $0.name) }, look: .value) }
+                    }
+                    // ESPN has no way back to the seasons before.
+                    if asked.provider != .espn {
+                        Opens(.champions, said: "Past Champions") {
+                            Setting("Past Champions") { IconImage(.forward, size: 18).foregroundStyle(Ink.detail) }
+                        }
                     }
                 }
+                // Its last row has its own room under it.
+                .padding(.bottom, -8)
             }
         }
     }

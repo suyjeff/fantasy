@@ -66,7 +66,8 @@ private struct GameLines: View {
             }
             .textRole(.label)
             .lineLimit(1)
-            .accessibilityHidden(true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(you.name) against \(them.name)")
             .padding(.bottom, 10)
             SoftLine()
         }

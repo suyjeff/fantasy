@@ -104,8 +104,10 @@ private struct LastPanel: View {
     var body: some View {
         Panel("Week \(last.week) Result") {
             if let opponent = last.opponent {
-                Opens(.team(opponent.id), said: Spoken.sentence([result, score, "against \(opponent.name)"])) {
-                    ListRow(opponent.name, detail: result) { Crest(team: opponent) } figures: { RowFigures(score, tone: tone) }
+                Lines([opponent]) { opponent in
+                    Opens(.team(opponent.id), said: Spoken.sentence([result, score, "against \(opponent.name)"])) {
+                        ListRow(opponent.name, detail: result) { Crest(team: opponent) } figures: { RowFigures(score, tone: tone) }
+                    }
                 }
             } else {
                 FigureRow(result ?? "Final", score, tone: tone)
@@ -119,10 +121,11 @@ private struct LastPanel: View {
 }
 
 extension MoveLine {
-    /// "Start Diggs over Smith, plus 2.4 points".
-    fileprivate var spoken: String {
+    /// "Start Diggs, Over Smith at WR, plus 2.4 points".
+    fileprivate var spoken: String { Spoken.sentence([title, why, gain]) }
+    fileprivate var gain: String? {
         let of = worthOf.map { $0 == "pts" ? "points" : $0 == "pts/wk" ? "points a week" : $0 }
-        return Spoken.sentence([title, why, worth.map { [Spoken.figure($0.text), of].compactMap { $0 }.joined(separator: " ") }])
+        return worth.map { [Spoken.figure($0.text), of].compactMap { $0 }.joined(separator: " ") }
     }
     /// Somebody hurt this week is a warning; the rest is a chance.
     fileprivate var urgent: Bool { kind == .cover || kind == .fill }
@@ -133,7 +136,7 @@ private struct DecisionBanner: View {
     let move: MoveLine
 
     var body: some View {
-        let said = Spoken.sentence(["Suggested move", move.spoken])
+        let said = Spoken.sentence(["Suggested move", move.brief, move.gain])
         Group {
             if let route = WeekWords.route(move) {
                 Opens(route, said: said, press: .tile) { banner }

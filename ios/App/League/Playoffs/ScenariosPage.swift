@@ -112,10 +112,11 @@ private struct OddsHead: View {
                     odds(mine)
                     if !WhatIfWords.untouched(arg) { Button("Reset") { app.whatIf = WhatIfArg() }.contentAction().transition(.opacity) }
                 }
+                // The button stands nearer the edge than the words and the bar do.
+                .padding(.trailing, WhatIfWords.untouched(arg) ? 0 : -10)
                 if let share = mine?.figure.n { Meter(share, of: 1, ink: .hero) }
             }
-            .padding(.leading, 18)
-            .padding(.trailing, WhatIfWords.untouched(arg) ? 18 : 8)
+            .padding(.horizontal, 18)
             .padding(.top, 10)
             .padding(.bottom, 14)
             .glassBar()

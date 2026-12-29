@@ -36,7 +36,7 @@ struct Builder: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: TeamID.self) { DealRosterPage(team: $0, league: league, edit: edit) }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Label("Close", icon: .close) } }
+                ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Label("Close", icon: .close) }.tint(.primary) }
                 ToolbarItem(placement: .topBarTrailing) { Button(role: .destructive) { app.discard() } label: { Label("Discard", icon: .trash) }.tint(Ink.down.color(in: app.theme)) }
             }
         }
@@ -45,7 +45,7 @@ struct Builder: View {
                 NavigationStack {
                     ShareTrade(deal: deal, about: .share(""), league: league)
                         .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .topBarLeading) { Button { isSharing = false } label: { Label("Close", icon: .close) } } }
+                        .toolbar { ToolbarItem(placement: .topBarLeading) { Button { isSharing = false } label: { Label("Close", icon: .close) }.tint(.primary) } }
                 }
                 .environment(app)
                 .environment(TraySize())

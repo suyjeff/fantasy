@@ -113,7 +113,8 @@ private struct FinalCard: View {
             }
             .padding(.vertical, 8)
             .dynamicTypeSize(...DynamicTypeSize.large)
-            .accessibilityHidden(true)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(final.winner.name) beat \(final.loser.name)")
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
             layout {
                 side(final.winner, final.scores.winner, won: true, trails: false)
