@@ -43,7 +43,7 @@ public enum Recorded {
     /// What was said of the golden league, said of one just like it.
     func copy(_ address: String, _ league: String) -> String? {
       guard let body = recorded(address.replacingOccurrences(of: league, with: first))?.replacingOccurrences(of: first, with: league) else { return nil }
-      return address.hasSuffix(league) ? body.replacingOccurrences(of: #""name":"Fixture League""#, with: #""name":"\(league == second ? "Fixture League 2" : "Office League")""#) : body
+      return address.hasSuffix(league) ? body.replacingOccurrences(of: #""name":"Fixture League""#, with: #""name":"\#(league == second ? "Fixture League 2" : "Office League")""#) : body
     }
     let path = url.path()
     switch path {

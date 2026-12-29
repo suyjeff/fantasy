@@ -107,7 +107,7 @@ public struct FigureTiles: View {
     let layout = stacked ? AnyLayout(VStackLayout(spacing: Card.seam)) : AnyLayout(HStackLayout(spacing: Card.seam))
     layout {
       ForEach(Array(items.enumerated()), id: \.element) { index, item in
-        let (ink, fill): (Ink, Ink) = item.tone == .pos ? (.gain, .gainFill) : item.tone == .neg ? (.loss, .lossFill) : (.insight, .insightFill)
+        let (ink, fill): (Ink, Ink) = item.tone == .pos ? (.gain, .gainFill) : item.tone == .neg ? (.loss, .lossFill) : (.words, .box)
         let side: HorizontalAlignment = stacked || index == 0 ? .leading : index == items.count - 1 ? .trailing : .center
         let shape = Joined.shape(first: index == 0, last: index == items.count - 1, stacked: stacked, outer: 28, inner: 8)
         VStack(alignment: side, spacing: 0) {

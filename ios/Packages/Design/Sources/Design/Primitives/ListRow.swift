@@ -63,7 +63,7 @@ public struct ListRow<Picture: View, Detail: View, Figures: View>: View {
               Text(note).fixedSize(horizontal: false, vertical: true)
             }
             .textRole(.detail)
-            .foregroundStyle(Ink.insight)
+            .foregroundStyle(Ink.words)
             .padding(.top, 3)
           }
         }
