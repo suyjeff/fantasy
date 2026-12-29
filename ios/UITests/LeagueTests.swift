@@ -61,7 +61,7 @@ final class LeagueTests: XCTestCase {
         continueAfterFailure = true
         let app = try league("wk13", page: "Standings")
         app.buttons["open scenarios"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Key Games"].waitForExistence(timeout: 60), "No game matters")
+        XCTAssertTrue(app.staticTexts["Biggest Games for You"].waitForExistence(timeout: 60), "No game matters")
         keep(app.screenshot(), as: "league-scenarios-light")
         let side = app.buttons["pick 13:4:8 4"].firstMatch
         reach(side, app)

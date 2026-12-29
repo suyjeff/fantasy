@@ -28,7 +28,7 @@ private struct PathsPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 ListRow(slice.team.name, detail: slice.team.owner) { Crest(team: slice.team, size: 44) } figures: {}.said(slice.team.name)
                 StatCells([StatItem("Playoff odds", slice.odds.text), StatItem("Most likely seed", slice.seed.n.map { Figures.place(Int($0)) } ?? slice.seed.text)])
-                if let clinch = PathWords.clinch(slice) { Reasons([Reason(clinch, .pos)]) }
+                if let clinch = PathWords.clinch(slice) { Reasons([Reason(clinch, .pos)]).boxed() }
             }
         }
         if !slice.rows.isEmpty {
@@ -58,14 +58,17 @@ private struct PathsPage: View {
             VStack(alignment: .leading, spacing: 12) {
                 if !PathWords.how(row).isEmpty { Text(PathWords.how(row)).textRole(.body).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true) }
                 StatCells([row.seed.map { StatItem("Most likely seed", Figures.place($0)) }, StatItem("Chance of this", row.chance.text)].compactMap { $0 })
-                if let need = PathWords.need(row) { Reasons([Reason(need)]) }
+                if let need = PathWords.need(row) { Reasons([Reason(need)]).boxed() }
                 if !row.picks.isEmpty {
-                    Button("Open in Playoff Scenarios") {
+                    Button {
                         app.whatIf = WhatIfArg(picks: row.picks)
                         app.trail.open(.part(.standings))
+                    } label: {
+                        Pill("See in Playoff Scenarios", tone: .accent).frame(minHeight: 44).contentShape(Rectangle())
                     }
-                    .contentAction(wide: true)
-                    .accessibilityLabel("Open \(PathWords.title(row).lowercased()) in playoff scenarios")
+                    .buttonStyle(.plain)
+                    .padding(.vertical, -8)
+                    .accessibilityLabel("See \(PathWords.title(row).lowercased()) in playoff scenarios")
                 }
             }
         }

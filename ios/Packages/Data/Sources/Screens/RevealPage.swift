@@ -67,7 +67,7 @@ public enum RevealWords {
     case .points: "Scoring"
     case .recent: "Last 3"
     case .roster: "Roster"
-    case .efficiency: "Efficiency"
+    case .efficiency: "Lineup efficiency"
     }
   }
 

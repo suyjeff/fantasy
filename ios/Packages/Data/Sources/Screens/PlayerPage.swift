@@ -26,7 +26,7 @@ public enum PlayerWords {
   }
   /// An injury report's letters in words. Nil for a player who isn't on it.
   public static func status(_ player: PlayerRef) -> String? {
-    player.injury.map { ["Q": "Questionable", "D": "Doubtful", "O": "Out", "OUT": "Out", "IR": "Injured reserve"][$0.uppercased()] ?? $0 }
+    player.injury.map { ["Q": "Questionable", "D": "Doubtful", "O": "Out", "OUT": "Out", "IR": "Injured reserve", "PUP": "PUP list", "SUS": "Suspended", "NA": "Not active", "DNR": "Did not report", "COV": "COVID list"][$0.uppercased()] ?? $0 }
   }
   /// What the figure for the week is of: "Sun @ TEN", "Q4 9:01", "Final vs KC".
   public static func now(_ slice: PlayerSlice) -> String {

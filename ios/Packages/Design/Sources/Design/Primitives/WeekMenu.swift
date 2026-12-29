@@ -81,7 +81,7 @@ public struct WeekMenu: View {
         Button { pick(stop) } label: {
           HStack(spacing: 12) {
             Text(stop.name).textRole(.title).frame(maxWidth: .infinity, alignment: .leading)
-            if let mark = stop.mark { Text(mark).textRole(.figure).toned(stop.tone, neutral: .detail) }
+            if let mark = stop.mark { Text(mark).textRole(.title).toned(stop.tone, neutral: .detail) }
           }
           .lineLimit(1)
           .padding(.horizontal, 16)

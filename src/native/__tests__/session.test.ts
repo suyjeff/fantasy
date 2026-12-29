@@ -12,7 +12,7 @@ import { newMemo } from '@/engine/liveSlate'
 import { session, setLive } from '../session'
 import { loadAdjustments, readFactor, saveAdjustments } from '@/yours/reads'
 import { fmt } from '@/shared/lib/format'
-import type { JobSlice, PlayerSlice, PollSlice, PowerSlice, RaceSlice, RefreshSlice, RevealSlice, RosterSlice, SettingsSlice, StandingsSlice, TeamSlice, TradeIdeasSlice, WeekSlice, WhatIfSlice } from '../types'
+import type { JobSlice, LineupSlice, PlayerSlice, PollSlice, PowerSlice, RaceSlice, RefreshSlice, RevealSlice, RosterSlice, SettingsSlice, StandingsSlice, TeamSlice, TradeIdeasSlice, WeekSlice, WhatIfSlice } from '../types'
 import type { TradeIdea } from '@/engine/trades'
 import { memoryHost } from './everyScreen'
 import { ask, everyScreenNow, openLeague, run } from './openLeague'
@@ -273,6 +273,24 @@ describe('the week as it is played', () => {
     expect(on(live)).toBeGreaterThan(0)
     engine.live(JSON.stringify({ ...replies, board: null, schedule: null, stats: null, matchups: null }))
     expect(ask('week')).toEqual(live)
+  }, 30_000)
+
+  it('changes nothing in the lineup that has kicked off', async () => {
+    const replies = await liveReplies(await openLeague('wk13'))
+    vi.setSystemTime(replies.at)
+    engine.live(JSON.stringify(replies))
+    // The bench would score the most by far, every one of them, and the starters nothing.
+    const { data } = session()
+    const { rows, bench } = ask<LineupSlice>('lineup')
+    for (const r of rows) if (r.player) data.projections![r.player.id] = 0.1
+    for (const b of bench) data.projections![b.player.id] = 40
+    session().memo.clear()
+    const after = ask<LineupSlice>('lineup')
+    const kind = new Map([...after.rows, ...after.bench].flatMap((r) => (r.player ? [[r.player.id, r.score.kind]] : [])))
+    const swaps = after.rows.filter((r) => r.swap)
+    expect(swaps.length).toBeGreaterThan(0)
+    for (const r of swaps) expect([r.player && kind.get(r.player.id), kind.get(r.swap!.player.id)]).toEqual(['proj', 'proj'])
+    expect(after.changes).toBe(swaps.length)
   }, 30_000)
 
   it('says where the replies are, and only the ones with something to say', async () => {

@@ -1,11 +1,11 @@
 import SwiftUI
 
 extension View {
-  /// A button in the content: words on a capsule. `main` is the one a screen is for. Glass is for that one and for what
-  /// floats: a button on a card, or beside others in the page, is flat (`flatActions`).
+  /// A button in the content: words on a capsule. `main` is the one a screen is for, and the only one that is glass, as what
+  /// floats is: every other is flat.
   public func contentAction(main: Bool = false, wide: Bool = false) -> some View { buttonStyle(CapsuleButton(main: main, wide: wide)) }
 
-  /// The buttons in it are solid and not glass, as those are that stand on the page's own surfaces.
+  /// The main button in it is solid too, as on a surface that is glass itself.
   public func flatActions(_ isFlat: Bool = true) -> some View { environment(\.isFlat, isFlat) }
 
   /// The one action of a list that is always at hand, floating over it on glass. Only an icon goes in it, so `name` is what VoiceOver says.
@@ -113,7 +113,7 @@ private struct ButtonFill<S: InsettableShape>: ViewModifier {
     Group {
       if destroys, isEnabled, ground != .page {
         words.background(Ink.down.opacity(Wash.pill), in: shape)
-      } else if isEnabled, !isFlat {
+      } else if isEnabled, main, !isFlat {
         words.modifier(TintedGlass(tint: fill, shape: shape))
       } else {
         words.background(fill, in: shape)

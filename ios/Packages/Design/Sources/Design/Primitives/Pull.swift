@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A page that is pulled down to be read again. A drawing fills as far as it is pulled, one of three and never the same twice
-/// running; let go once it is whole, the page waits under it, and springs back when `read` is done.
+/// running; let go once it is whole, the page waits under it, and springs back when `read` is done. VoiceOver has it as an action
+/// of the page's title: on the page it would be on every line, and each would count as something to tap.
 public struct PullPage<Content: View>: View {
   private let read: @MainActor () async -> Void
   private let content: Content
@@ -20,9 +21,6 @@ public struct PullPage<Content: View>: View {
       .onScrollPhaseChange { old, new in
         if new == .interacting { pull.taken() } else if old == .interacting { pull.letGo(calm: reduceMotion, read: read) }
       }
-      // An element of its own, or every line on the page has the action, and counts as something to tap.
-      .accessibilityElement(children: .contain)
-      .accessibilityAction(named: "Refresh") { Task { await read() } }
   }
 }
 
@@ -39,6 +37,8 @@ final class Pull {
   private(set) var over: CGFloat = 0
   private(set) var held: CGFloat = 0
   private(set) var isWhole = false
+  /// The page is on its way back from waiting, or there.
+  private(set) var isBack = false
   /// Since when it is being read, and since when that is over.
   private(set) var reading: Date?
   private(set) var done: Date?
@@ -63,33 +63,45 @@ final class Pull {
     isTaken = false
     guard isWhole, reading == nil else { return }
     let start = Date.now
-    reading = start
-    withAnimation(calm ? .move : .spring(response: 0.34, dampingFraction: 0.95)) { (held, isWhole) = (Self.wait, false) }
+    // All at once, or what changes first takes the spring from the rest.
+    withAnimation(calm ? .move : .spring(response: 0.34, dampingFraction: 0.95)) { (reading, held, isWhole) = (start, Self.wait, false) }
     Task {
       await read()
       // Long enough to be seen for what it is.
       try? await Task.sleep(for: .seconds(max(0, art.least - Date.now.timeIntervalSince(start))))
-      done = .now
-      withAnimation(calm ? .move : .spring(response: 0.36, dampingFraction: 0.62)) { held = 0 }
+      withAnimation(calm ? .move : .spring(response: 0.36, dampingFraction: 0.62)) { (done, held, isBack) = (.now, 0, true) }
       // As the page first meets the top, before it settles there.
       try? await Task.sleep(for: .seconds(0.16))
       Feel.snap.play()
       try? await Task.sleep(for: .seconds(0.3))
-      (reading, done) = (nil, nil)
+      (reading, done, isBack) = (nil, nil, false)
     }
   }
 }
 
-// What springs is read on its own. A view that has another of these change first, without the spring, takes both without it:
-// the drawing was gone at once while the page was still on its way back.
+// What springs is read on its own, in a modifier that nothing else changes, by the system's own effects. One that worked its place out
+// of `held` and `over` together lost the spring: the drawing was gone at once while the page was still on its way back.
 private struct Held: ViewModifier {
   let pull: Pull
 
   func body(content: Content) -> some View { content.offset(y: pull.held) }
 }
 
-/// The drawing, in the middle of what the page has uncovered.
+/// The drawing, in the middle of what the page has uncovered: half of what the finger has, and half of what the page holds.
 private struct PullView: View {
+  let pull: Pull
+
+  var body: some View {
+    Reading(pull: pull)
+      .frame(width: 80, height: 60)
+      .modifier(Whole(pull: pull))
+      .modifier(Under(pull: pull))
+      .modifier(Back(pull: pull))
+      .accessibilityHidden(true)
+  }
+}
+
+private struct Reading: View {
   let pull: Pull
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -106,10 +118,6 @@ private struct PullView: View {
       // Still, it breathes instead.
       .opacity(reduceMotion ? 0.65 + 0.35 * cos((since ?? 0) * 5) : 1)
     }
-    .frame(width: 80, height: 60)
-    .modifier(Whole(pull: pull))
-    .modifier(Between(pull: pull))
-    .accessibilityHidden(true)
   }
 }
 
@@ -121,28 +129,28 @@ private struct Whole: ViewModifier {
   func body(content: Content) -> some View { content.scaleEffect(pull.isWhole && !reduceMotion ? 1.07 : 1) }
 }
 
-private struct Between: ViewModifier {
+/// With the finger. No taller than what is uncovered, so that nothing of it is ever under the bar or a card.
+private struct Under: ViewModifier {
   let pull: Pull
-
-  func body(content: Content) -> some View { content.modifier(Uncovered(held: pull.held, pull: pull)) }
-}
-
-private struct Uncovered: ViewModifier, Animatable {
-  var held: CGFloat
-  let pull: Pull
-
-  nonisolated var animatableData: CGFloat {
-    get { held }
-    set { held = newValue }
-  }
 
   func body(content: Content) -> some View {
-    // No taller than what is uncovered, so that nothing of it is ever under the bar or a card.
-    let gap = max(0, held + pull.over)
+    let over = pull.over, isOut = pull.reading != nil
     content
-      .scaleEffect(min(1, max(0.01, (gap - 14) / 58)))
-      .opacity(min(1, max(0, (gap - 18) / 24)))
-      .offset(y: gap / 2 - 30)
+      .scaleEffect(isOut ? 1 : min(1, max(0.01, (over - 14) / 58)))
+      .opacity(isOut ? 1 : min(1, max(0, (over - 18) / 24)))
+      .offset(y: over / 2 - 30)
+  }
+}
+
+/// With the page: down to where it waits, and away as it goes back.
+private struct Back: ViewModifier {
+  let pull: Pull
+
+  func body(content: Content) -> some View {
+    content
+      .scaleEffect(pull.isBack ? 0.01 : 1)
+      .opacity(pull.isBack ? 0 : 1)
+      .offset(y: pull.held / 2)
   }
 }
 
@@ -173,13 +181,13 @@ public struct PullDrawing: View {
           var turned = whole
           turned.translateBy(x: PullArt.lie.x, y: PullArt.lie.y)
           turned.rotate(by: .degrees(PullArt.lie.turn))
-          for stroke in art.strokes where stroke.part == .line { whole.stroke(Path(drawing: stroke.path), with: .style(Ink.words), style: pen) }
-          for stroke in art.strokes where stroke.part == .ball { turned.stroke(Path(drawing: stroke.path), with: .style(Ink.words), style: pen) }
+          for stroke in art.strokes where stroke.part == .line { whole.stroke(Drawn.path(stroke.path), with: .style(Ink.words), style: pen) }
+          for stroke in art.strokes where stroke.part == .ball { turned.stroke(Drawn.path(stroke.path), with: .style(Ink.words), style: pen) }
         }
       }
       for stroke in art.strokes where stroke.part == .line || stroke.part == .ball {
         guard let shown = art.shown(stroke, at: now) else { continue }
-        (stroke.part == .ball ? ball : context).stroke(Path(drawing: stroke.path).trimmedPath(from: shown.lowerBound, to: shown.upperBound), with: .style(Ink.drawn), style: pen)
+        (stroke.part == .ball ? ball : context).stroke(Drawn.path(stroke.path).trimmedPath(from: shown.lowerBound, to: shown.upperBound), with: .style(Ink.drawn), style: pen)
       }
       if let laces = art.laces(at: now) {
         var path = Path()
@@ -203,19 +211,26 @@ public struct PullDrawing: View {
         up.rotate(by: .degrees(kick.turn))
         up.scaleBy(x: kick.scale, y: kick.scale)
         up.opacity = kick.opacity
-        let kicked = Path(drawing: PullArt.kicked.ball)
+        let kicked = Drawn.path(PullArt.kicked.ball)
         up.stroke(kicked, with: .style(Ink.page), style: StrokeStyle(lineWidth: 5, lineJoin: .round))
         up.fill(kicked, with: .style(Ink.drawn))
-        up.stroke(Path(drawing: PullArt.kicked.laces), with: .style(Ink.page), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+        up.stroke(Drawn.path(PullArt.kicked.laces), with: .style(Ink.page), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
       }
     }
     .padding(-Self.room)
   }
 }
 
+/// The drawings' paths, each read once: they are drawn again on every frame of a pull.
+private nonisolated enum Drawn {
+  private static let paths = Dictionary(
+    (PullArt.allCases.flatMap { $0.strokes.map(\.path) } + [PullArt.kicked.ball, PullArt.kicked.laces]).map { ($0, Path(drawing: $0)) }, uniquingKeysWith: { first, _ in first })
+  static func path(_ drawing: String) -> Path { paths[drawing] ?? Path() }
+}
+
 extension Path {
   /// Of a drawing in DesignCore; empty for one it can't read.
-  fileprivate init(drawing d: String) {
+  nonisolated fileprivate init(drawing d: String) {
     self.init()
     for step in Sketch(d)?.steps ?? [] {
       switch step {

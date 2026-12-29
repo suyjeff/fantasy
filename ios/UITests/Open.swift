@@ -68,8 +68,10 @@ extension XCTestCase {
     /// The one in the tray, where the page under it has one of the same name: the tray's come after.
     @MainActor
     func inTray(_ app: XCUIApplication, _ id: String) -> XCUIElement {
-        let all = app.buttons.matching(identifier: id)
-        return all.element(boundBy: max(0, all.count - 1))
+        let all = app.buttons.matching(identifier: id), count = all.count
+        // He can be further down the same tray too, where a tap doesn't reach.
+        for index in (0..<count).reversed() where all.element(boundBy: index).isHittable { return all.element(boundBy: index) }
+        return all.element(boundBy: max(0, count - 1))
     }
 
     /// Scrolls until it can be tapped. A list's rows aren't there at all until they are near.

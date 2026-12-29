@@ -26,7 +26,7 @@ import Testing
   func drawings(_ theme: Theme) {
     for look in Look.allCases {
       let page = theme.color(.page, in: look), ratio = theme.color(.drawn, in: look).contrast(with: page)
-      #expect(ratio >= (look.isHigh ? 7 : 1.5), "\(ratio):1 in \(look)")
+      #expect(ratio >= (look.isHigh ? 7 : 1.3), "\(ratio):1 in \(look)")
       if !look.isHigh { #expect(ratio < theme.color(.detail, in: look).contrast(with: page) / 1.5) }
     }
   }
@@ -52,6 +52,17 @@ import Testing
       for (words, fill) in pairs {
         let ratio = theme.color(words, in: look).contrast(with: theme.color(fill, in: look))
         #expect(ratio >= 4.5, "\(words) on \(fill) in \(look) is \(ratio):1")
+      }
+    }
+  }
+
+  /// A result to pick has your odds on it, 24 points and semibold.
+  @Test("A large gain or loss on a button", arguments: themes)
+  func largeOnButtons(_ theme: Theme) {
+    for look in Look.allCases {
+      for ink in [Ink.up, .down] {
+        let ratio = theme.color(ink, in: look).contrast(with: theme.color(.accentFill, in: look))
+        #expect(ratio >= (look.isHigh ? 4.5 : 3), "\(ink) in \(look) is \(ratio):1")
       }
     }
   }

@@ -4,7 +4,7 @@ import Screens
 import Slices
 import SwiftUI
 
-/// The games left, to pick winners in: your odds stay at the top while the games go by under them.
+/// The games left, to pick winners in and see what that makes of your odds, which stay at the top while the games go by under them.
 struct ScenariosPage: View {
     let league: League
     let arg: WhatIfArg
@@ -26,6 +26,7 @@ struct ScenariosPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaBar(edge: .top, spacing: 0) { OddsHead(slice: latest, arg: arg) }
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .background(Ink.page)
         .task(id: "\(league.round) \(picks)") {
             // Each game's worth is a help, and the picks work without it.
@@ -37,6 +38,8 @@ struct ScenariosPage: View {
 
     @ViewBuilder private func page(_ slice: WhatIfSlice) -> some View {
         PageHead {
+            Text("See what the games left would do to your playoff odds.").textRole(.body).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 6)
             FilterRow {
                 if slice.games.contains(where: \.mine) {
                     Menu {
@@ -53,7 +56,7 @@ struct ScenariosPage: View {
                         }
                     }
                 } label: {
-                    MenuChip("\(WhatIfWords.luck(luck)) Luck", on: luck != .normal)
+                    MenuChip("Luck: \(WhatIfWords.luck(luck))", on: luck != .normal)
                 }
                 .accessibilityLabel("Luck")
                 .accessibilityValue(WhatIfWords.luck(luck))
@@ -61,7 +64,7 @@ struct ScenariosPage: View {
         }
         let top = WhatIfWords.top(slice)
         if !top.isEmpty {
-            GroupTitle("Key Games")
+            GroupTitle("Biggest Games for You")
             ForEach(top, id: \.key) { GamePick(game: $0, arg: arg) }
         }
         Onward("Simulate the Season", detail: "With your picks", to: .season)
@@ -94,48 +97,54 @@ private struct Change: View {
     var body: some View { Text(WhatIfWords.change(points)).textRole(.smallFigure).toned(points > 0 ? .pos : .neg).lineLimit(1) }
 }
 
-/// Your odds under the picks, between a way to start over and the way out.
+/// What page this is and the way out of it, and your odds under the picks with a way to start over.
 private struct OddsHead: View {
     let slice: WhatIfSlice?
     let arg: WhatIfArg
     @Environment(AppModel.self) private var app
-    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         let mine = slice.flatMap { WhatIfWords.rows($0, .playoffs).first { $0.line.team.mine } }
-        Group {
-            if size.isAccessibilitySize {
-                VStack(spacing: 8) {
-                    figure(mine)
-                    HStack(spacing: 8) { reset; Spacer(minLength: 0); done }
+        VStack(spacing: 0) {
+            TabHead(title: "Playoff Scenarios") { Button("Done") { app.whatIf = nil }.contentAction(main: true) }
+            VStack(spacing: 10) {
+                Beside(spacing: 12) {
+                    odds(mine)
+                    if !WhatIfWords.untouched(arg) { Button("Reset") { app.whatIf = WhatIfArg() }.contentAction().transition(.opacity) }
                 }
-            } else {
-                HStack(spacing: 8) { reset; figure(mine).frame(maxWidth: .infinity); done }
+                if let share = mine?.figure.n { Meter(share, of: 1, ink: .hero) }
             }
+            .padding(.leading, 18)
+            .padding(.trailing, WhatIfWords.untouched(arg) ? 18 : 8)
+            .padding(.top, 10)
+            .padding(.bottom, 14)
+            .glassBar()
+            .onPage()
         }
+        .overPage()
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .padding(6)
-        .glassBar()
         .motion(.settle, value: mine?.figure.text)
+        .motion(.fade, value: WhatIfWords.untouched(arg))
         .feels(.tick, WhatIfWords.count(arg))
-        .onPage()
     }
 
-    private var reset: some View { Button("Reset") { app.whatIf = WhatIfArg() }.contentAction().disabled(WhatIfWords.untouched(arg)) }
-    private var done: some View { Button("Done") { app.whatIf = nil }.contentAction(main: true).flatActions(false) }
-
-    private func figure(_ mine: WhatIfWords.Row?) -> some View {
-        VStack(spacing: 0) {
+    private func odds(_ mine: WhatIfWords.Row?) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(mine == nil ? "Results" : "Your playoff odds").textRole(.label)
+                Text(WhatIfWords.count(arg)).detailed()
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let mine {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(mine.figure.text).textRole(.figure).contentTransition(.numericText())
                     if let change = mine.change { Change(points: change) }
+                    Text(mine.figure.text).textRole(.large).contentTransition(.numericText())
                 }
-                Text("Playoff odds").textRole(.detail).foregroundStyle(Ink.detail)
-            } else {
-                Text(WhatIfWords.count(arg)).textRole(.body).multilineTextAlignment(.center)
+                .fixedSize()
             }
         }
+        .frame(minHeight: 44)
         .foregroundStyle(Ink.words)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Spoken.sentence([
@@ -146,8 +155,8 @@ private struct OddsHead: View {
     }
 }
 
-/// A game left, with a row for each way it can go: who wins, how likely that is, and where it puts your odds. A tap has it go
-/// that way, and another leaves it open again.
+/// A game left as its two results, side by side: a team to win it, and your odds if it does. A tap has it go that way, and another
+/// leaves it open again. Under them is how likely each is.
 private struct GamePick: View {
     let game: WhatIfGame
     let arg: WhatIfArg
@@ -157,123 +166,122 @@ private struct GamePick: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let winner = WhatIfWords.picked(arg, game.key)
-        let when = WhatIfWords.when(game, titled: titled), known = game.ifA != nil
-        VStack(alignment: .leading, spacing: 10) {
-            if when != nil || known {
-                HStack(spacing: 12) {
-                    if let when { Text(when) }
-                    Spacer(minLength: 0)
-                    // It keeps its room, so that a pick moves nothing.
-                    Text("Your odds").opacity(winner == nil && known ? 1 : 0)
-                        // Over the odds, which end before the ring does.
-                        .padding(.trailing, size.isAccessibilitySize ? 0 : WayRow.ring + 10)
-                }
-                .detailed()
-                .padding(.leading, 12)
-                .padding(.trailing, 14)
-                .accessibilityHidden(true)
+        let winner = WhatIfWords.picked(arg, game.key), stacked = size.isAccessibilitySize
+        // Yours is first, as it is wherever two teams face.
+        let ways = game.b.mine ? [Way(game.b, game.a, game.pB, game.ifB, game.ifA), Way(game.a, game.b, game.pA, game.ifA, game.ifB)]
+            : [Way(game.a, game.b, game.pA, game.ifA, game.ifB), Way(game.b, game.a, game.pB, game.ifB, game.ifA)]
+        VStack(spacing: 10) {
+            if let when = WhatIfWords.when(game, titled: titled) {
+                Text(when).detailed().frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 4)
             }
-            VStack(spacing: Card.seam) {
-                // Yours is first, as it is wherever two teams face.
-                if game.b.mine {
-                    way(game.b, over: game.a, game.pB, puts: game.ifB, or: game.ifA, winner)
-                    way(game.a, over: game.b, game.pA, puts: game.ifA, or: game.ifB, winner)
-                } else {
-                    way(game.a, over: game.b, game.pA, puts: game.ifA, or: game.ifB, winner)
-                    way(game.b, over: game.a, game.pB, puts: game.ifB, or: game.ifA, winner)
-                }
+            let layout = stacked ? AnyLayout(VStackLayout(spacing: Card.seam)) : AnyLayout(HStackLayout(spacing: Card.seam))
+            layout {
+                tile(ways[0], winner, trails: false)
+                tile(ways[1], winner, trails: !stacked)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            OddsLine(
+                ways[0].chance.text, ways[1].chance.text, ways[0].chance.n, mine: game.mine ? .first : nil, teams: (ways[0].team.id.rawValue, ways[1].team.id.rawValue), small: true
+            )
+            .padding(.horizontal, 12)
+            .padding(.bottom, 4)
+            .accessibilityHidden(true)
         }
-        .padding(10)
-        .padding(.top, when != nil || known ? 6 : 0)
+        .padding(8)
         .ground(.panel, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
         .onPage()
         .motion(.fade, value: winner)
         .feels(.tick, winner)
     }
 
-    private func way(_ team: TeamRef, over other: TeamRef, _ chance: Slices.Figure, puts yours: Slices.Figure?, or without: Slices.Figure?, _ winner: TeamID?) -> some View {
-        let on = winner == team.id
+    /// One result: who wins and over whom, how likely that is, and what it and the other make your odds.
+    private struct Way {
+        let (team, other): (TeamRef, TeamRef)
+        let chance: Slices.Figure
+        let (yours, without): (Slices.Figure?, Slices.Figure?)
+
+        init(_ team: TeamRef, _ other: TeamRef, _ chance: Slices.Figure, _ yours: Slices.Figure?, _ without: Slices.Figure?) {
+            (self.team, self.other, self.chance, self.yours, self.without) = (team, other, chance, yours, without)
+        }
+
+        /// Whether you are better off with this than with the other. Not by a difference nobody could see.
+        var tone: Tone {
+            guard let yours, let without, yours.text != without.text, let a = yours.n, let b = without.n else { return .neutral }
+            return a > b ? .pos : .neg
+        }
+    }
+
+    private func tile(_ way: Way, _ winner: TeamID?, trails: Bool) -> some View {
+        let on = winner == way.team.id
         return Button {
-            app.whatIf = WhatIfWords.toggled(arg, game.key, winner: team.id)
+            app.whatIf = WhatIfWords.toggled(arg, game.key, winner: way.team.id)
         } label: {
-            WayRow(team: team, chance: chance, yours: yours, tone: Self.tone(yours, without), call: winner == nil ? .open : on ? .wins : .loses)
+            ResultTile(team: way.team, yours: way.yours, tone: way.tone, call: winner == nil ? .open : on ? .wins : .loses, trails: trails)
         }
         .buttonStyle(.tile)
         .accessibilityLabel(
             Spoken.sentence([
-                "\(team.name) beats \(other.name)", "week \(game.week)", "\(Spoken.figure(chance.text)) likely", winner == nil ? yours.map { "puts you at \(Spoken.figure($0.text))" } : nil,
+                "\(way.team.name) beats \(way.other.name)", "week \(game.week)", "\(Spoken.figure(way.chance.text)) likely",
+                winner == nil ? way.yours.map { "puts you at \(Spoken.figure($0.text))" } : nil,
             ])
         )
         .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("pick \(game.key) \(team.id)")
-    }
-
-    /// Whether you are better off with this than with the other. Not by a difference nobody could see.
-    private static func tone(_ yours: Slices.Figure?, _ without: Slices.Figure?) -> Tone {
-        guard let yours, let without, yours.text != without.text, let a = yours.n, let b = without.n else { return .neutral }
-        return a > b ? .pos : .neg
+        .accessibilityIdentifier("pick \(game.key) \(way.team.id)")
     }
 }
 
-/// One way it can go, with a ring to pick it by. The figure's colour and its arrow say whether that is good for you. Picked, the row
-/// is solid with a check in the ring, and the other steps back.
-private struct WayRow: View {
+/// A team to win a game, in the colour of a button. Picked, it is solid with a check, and the other steps back.
+private struct ResultTile: View {
     enum Call { case open, wins, loses }
-    static let ring: CGFloat = 26
     let team: TeamRef
-    let chance: Slices.Figure
     let yours: Slices.Figure?
     let tone: Tone
     let call: Call
-    @Environment(\.dynamicTypeSize) private var size
+    let trails: Bool
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .footnote) private var names = 36.0
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        // Round at its own end, and nearly square where the two meet.
+        let (start, end): (CGFloat, CGFloat) = size.isAccessibilitySize ? (24, 24) : trails ? (8, 24) : (24, 8)
+        let shape = UnevenRoundedRectangle(topLeadingRadius: start, bottomLeadingRadius: start, bottomTrailingRadius: end, topTrailingRadius: end, style: .continuous)
         switch call {
-        case .open:
-            row.background(Ink.box, in: shape)
-                .overlay { if contrast == .increased { shape.strokeBorder(Ink.words, lineWidth: 1) } }
-        case .wins: row.ground(.hero, in: shape)
-        case .loses: row.foregroundStyle(Ink.detail)
+        case .open: words.background(Ink.accentFill, in: shape).overlay { if contrast == .increased { shape.strokeBorder(Ink.words, lineWidth: 1) } }
+        case .wins: words.ground(.hero, in: shape)
+        case .loses: words.foregroundStyle(Ink.detail).ground(.box, in: shape)
         }
     }
 
-    private var row: some View {
-        Beside(spacing: 12) {
-            HStack(spacing: 12) {
-                Crest(team: team).opacity(call == .loses ? 0.5 : 1)
-                VStack(alignment: .leading, spacing: 0) {
-                    // Shortened in the middle, so that what becomes of a long name is always there.
-                    Text(call == .open ? "If \(team.name) win" : "\(team.name) \(call == .wins ? "win" : "lose")").textRole(.body)
-                        .lineLimit(size.isAccessibilitySize ? nil : 2).truncationMode(.middle)
-                    Text("\(chance.text) likely").detailed()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+    private var words: some View {
+        VStack(alignment: trails ? .trailing : .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                if !trails { crest }
+                // As tall for a long name as for a short one, so that the two figures stand level.
+                Text(team.name).textRole(.label).lineLimit(size.isAccessibilitySize ? nil : 2).minimumScaleFactor(0.85).truncationMode(.middle)
+                    .frame(minHeight: size.isAccessibilitySize ? nil : names)
+                if trails { crest }
             }
-            HStack(spacing: 10) {
-                if call == .open, let yours { odds(yours) }
-                if call == .wins {
-                    IconImage(.helps, size: Self.ring)
-                } else {
-                    Circle().strokeBorder(Ink.detail, lineWidth: 2).frame(width: Self.ring - 4, height: Self.ring - 4).padding(2)
+            .padding(.bottom, 8)
+            Text(call == .open ? team.mine ? "If you win" : "If they win" : "Picked to").textRole(.detail)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                switch call {
+                case .open:
+                    if tone != .neutral { Caret(up: tone == .pos) }
+                    Text(yours?.text ?? "–").contentTransition(.numericText())
+                case .wins: Text("Win")
+                case .loses: Text("Lose")
                 }
             }
-            .fixedSize()
+            .textRole(.large)
+            .toned(call == .open ? tone : .neutral, neutral: call == .loses ? .detail : .words)
         }
-        .multilineTextAlignment(.leading)
-        .padding(.leading, 12).padding(.trailing, 14).padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
+        .multilineTextAlignment(trails ? .trailing : .leading)
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: trails ? .topTrailing : .topLeading)
+        .overlay(alignment: trails ? .bottomLeading : .bottomTrailing) { if call == .wins { IconImage(.helps, size: 26).padding(14) } }
         .contentShape(Rectangle())
     }
 
-    private func odds(_ yours: Slices.Figure) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            if tone != .neutral { Caret(up: tone == .pos) }
-            Text(yours.text).textRole(.figure).contentTransition(.numericText())
-        }
-        .toned(tone)
-    }
+    private var crest: some View { Crest(team: team, size: 30).opacity(call == .loses ? 0.5 : 1) }
 }

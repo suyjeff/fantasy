@@ -19,7 +19,6 @@ struct WeekSectionView: View {
             if let last = week.last { LastPanel(last: last) }
         case .matchup:
             if let row = week.matchup {
-                if let round = row.round { GroupTitle(round) }
                 Opens(.matchup(row.a.team.id, row.b.team.id), said: Spoken.sentence([MatchupHeader.spoken(row), WeekWords.decided(week.decidedBy, over: row.over)]), press: .tile) {
                     MatchupHeader(row: row)
                 }
@@ -35,15 +34,17 @@ struct WeekSectionView: View {
             } content: { Lines(WeekWords.mine(week.playing)) { PlayingRow(playing: $0) } }
         case .plays: PlaysPanel(league: league)
         case .playoffs:
-            if let playoffs = week.playoffs { PlayoffsPanel(playoffs: playoffs, hasGame: week.matchup != nil, hasStakes: !WeekWords.stakes(week.stakes).isEmpty) }
+            if let playoffs = week.playoffs { PlayoffsPanel(playoffs: playoffs, hasGame: week.matchup != nil, hasStakes: WeekWords.stakes(week.stakes) != nil) }
         case .stakes:
-            if let stakes = week.stakes { StakesPanel(title: "Your \(stakes.label.capitalized)", stakes: stakes) }
+            if let stakes = week.stakes { StakesPanel(title: WeekWords.title(stakes), stakes: stakes, mine: true) }
         case .moves:
-            Panel("Suggested Moves and News") { Lines(WeekWords.moves(week.moves).rest) { MoveRow(move: $0) } }
+            Panel("Suggested Moves") { Lines(WeekWords.moves(week.moves).rest, divided: true) { MoveRow(move: $0) } }
+        case .news:
+            Panel("News", badge: .init(.news, .accent), side: { EmptyView() }) { Lines(WeekWords.moves(week.moves).news, divided: true) { MoveRow(move: $0) } }
         case .injuries:
             Panel("Injuries") { Lines(week.injuries) { InjuryRow(injury: $0) } }
         case .next:
-            if let next = week.next { NextPanel(next: next) }
+            NextMatchups(games: week.next)
         case .others:
             GroupTitle("Other Matchups")
             ForEach(Array(week.others.enumerated()), id: \.offset) { _, row in
@@ -53,7 +54,7 @@ struct WeekSectionView: View {
                 .onPage()
             }
         case .games:
-            GamesList(week: week)
+            GamesPanel(week: week)
         case .champion:
             if let champion = week.champion { ChampionPanel(champion: champion, season: week.season) }
         case .warnings:
@@ -121,10 +122,10 @@ extension MoveLine {
     /// "Start Diggs over Smith, plus 2.4 points".
     fileprivate var spoken: String {
         let of = worthOf.map { $0 == "pts" ? "points" : $0 == "pts/wk" ? "points a week" : $0 }
-        return Spoken.sentence([WeekWords.text(parts), worth.map { [Spoken.figure($0.text), of].compactMap { $0 }.joined(separator: " ") }])
+        return Spoken.sentence([title, why, worth.map { [Spoken.figure($0.text), of].compactMap { $0 }.joined(separator: " ") }])
     }
-    /// Somebody hurt or on bye is a warning; the rest is a chance.
-    fileprivate var urgent: Bool { kind == .cover || kind == .bye || kind == .fill }
+    /// Somebody hurt this week is a warning; the rest is a chance.
+    fileprivate var urgent: Bool { kind == .cover || kind == .fill }
 }
 
 /// The one thing to decide next, opening what it takes to decide it.
@@ -144,7 +145,7 @@ private struct DecisionBanner: View {
     }
 
     private var banner: some View {
-        Banner(WeekWords.text(move.parts), icon: move.urgent ? .alert : .tip, stat: move.worth?.text, unit: move.worthOf, urgent: move.urgent)
+        Banner(move.brief, icon: move.urgent ? .alert : move.kind == .add ? .add : .swap, stat: move.worth?.text, unit: move.worthOf, urgent: move.urgent)
     }
 }
 
@@ -161,23 +162,18 @@ private struct MoveRow: View {
     }
 
     private var line: some View {
-        HStack(alignment: .top, spacing: 12) {
+        ListRow(move.title, detail: move.why) {
             MoveFaces(move: move)
-            Beside(alignment: .top, spacing: 12) {
-                Text(WeekWords.text(move.parts)).textRole(.body).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                if let worth = move.worth {
-                    if let of = move.worthOf {
-                        VStack(alignment: .trailing, spacing: 0) { RowFigures(worth.text, unit: of, tone: move.tone.drawn) }.fixedSize()
-                    } else {
-                        // How old it is.
-                        Text(worth.text).textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).fixedSize()
-                    }
+        } figures: {
+            if let worth = move.worth {
+                if let of = move.worthOf {
+                    RowFigures(worth.text, unit: of, tone: move.tone.drawn)
+                } else {
+                    // How old it is.
+                    Text(worth.text).textRole(.detail).foregroundStyle(Ink.detail)
                 }
             }
-            .frame(minHeight: 40)
         }
-        .multilineTextAlignment(.leading)
-        .padding(.vertical, 8)
     }
 }
 
@@ -187,9 +183,9 @@ private struct MoveFaces: View {
 
     var body: some View {
         if let one = move.in, let other = move.out {
-            TwoFaces(front: one, back: other, size: 44)
+            TwoFaces(front: one, back: other)
         } else if let him = move.in ?? move.out {
-            Face(player: him, size: 44)
+            Face(player: him)
         }
     }
 }
@@ -232,15 +228,20 @@ struct PlayingRow: View {
     private var live: Bool { playing.score.kind == .live }
 }
 
-/// Odds as they are, and what a win and a loss make them.
+/// Odds as they are at the title's end, and under it the two ways this game can go, each with what it makes them.
 struct StakesPanel: View {
     let title: String
     let stakes: Stake?
+    let mine: Bool
 
     var body: some View {
-        let lines = WeekWords.stakes(stakes)
-        if !lines.isEmpty {
-            Panel(title) { StatCells(lines.map { StatItem($0.label, $0.value) }) }
+        if let odds = WeekWords.stakes(stakes) {
+            Panel(title) {
+                Text(odds.now).textRole(.large).foregroundStyle(Ink.words).accessibilityLabel(Spoken.figure(odds.now))
+            } content: {
+                let ways = [odds.win.map { StatItem(mine ? "If you win" : "If they win", $0, tone: .pos) }, odds.loss.map { StatItem(mine ? "If you lose" : "If they lose", $0, tone: .neg) }]
+                if ways.contains(where: { $0 != nil }) { StatCells(ways.compactMap { $0 }, nested: true) }
+            }
         }
     }
 }
@@ -253,10 +254,11 @@ private struct PlayoffsPanel: View {
     let hasStakes: Bool
 
     var body: some View {
-        if playoffs.where != nil || !hasStakes {
+        let title = hasStakes || playoffs.title.isNone ? nil : playoffs.title.text
+        if playoffs.where != nil || title != nil {
             Panel(hasGame ? playoffs.sub : playoffs.heading) {
                 if let place = playoffs.where { Text(place).textRole(.body).fixedSize(horizontal: false, vertical: true) }
-                if !hasStakes { FigureRow("Title odds", playoffs.title.text) }
+                if let title { FigureRow("Title odds", title) }
             }
         }
     }
@@ -271,18 +273,6 @@ private struct InjuryRow: View {
             said: [injury.status, injury.play.isNone ? nil : "\(Spoken.figure(injury.play.text)) to play", injury.starting ? "starting" : "on your bench"]
         ) {
             if !injury.play.isNone { RowFigures(injury.play.text, unit: "to play", tone: injury.player.out ? .neg : .warn) }
-        }
-    }
-}
-
-private struct NextPanel: View {
-    let next: NextGame
-
-    var body: some View {
-        Panel("Week \(next.week) Matchup") {
-            TeamLine(team: next.opponent, detail: next.opponent.owner, said: next.win.isNone ? [] : ["\(Spoken.figure(next.win.text)) to beat them"]) {
-                if !next.win.isNone { RowFigures(next.win.text, unit: "to beat") }
-            }
         }
     }
 }

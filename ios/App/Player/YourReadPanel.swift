@@ -27,6 +27,10 @@ struct YourReadPanel: View {
 
     var body: some View {
         Panel("Your Projection") {
+            if !isNone {
+                OptionMenu("How long", selection: lasting, options: [.init(.week, "Week \(yours.week) only"), .init(.season, "Rest of season")], look: .words)
+            }
+        } content: {
             VStack(alignment: .leading, spacing: 8) {
                 if !cells.isEmpty { StatCells(cells) }
                 // The slider's own end labels are drawn and never read out.
@@ -35,9 +39,6 @@ struct YourReadPanel: View {
                     ValueSlider("Your projection", value: picked, in: 0...Double(max(1, yours.stops.count - 1)), step: 1, said: isNone ? "Same as projected" : Spoken.figure(label))
                         .accessibilityIdentifier("your-read")
                     end(ends.last).accessibilityLabel("To \(Spoken.figure(ends.last))")
-                }
-                if !isNone {
-                    Segments("How long", selection: lasting, options: [(value: .week, title: "Week \(yours.week) Only"), (value: .season, title: "Rest of Season")])
                 }
                 if let trouble { Text(trouble).textRole(.detail).toned(.neg).fixedSize(horizontal: false, vertical: true) }
             }

@@ -32,7 +32,7 @@ final class WeekTests: XCTestCase {
             let matchup = try XCTUnwrap(seen.first { $0.id == "open \(Self.path(week.matchup))" }, "\(league) has no matchup")
             XCTAssertLessThanOrEqual(matchup.frame.maxY, bottom, "\(league): the matchup is under the tab bar")
             if let decision = week.moves.items.first(where: { !["news", "role"].contains($0.kind.string) }) {
-                let words = said(Self.words(decision))
+                let words = said(decision.brief.string)
                 let shown = try XCTUnwrap(seen.first { $0.label.contains(words) }, "\(league) has no decision")
                 XCTAssertLessThanOrEqual(shown.frame.maxY, bottom, "\(league): the next decision is under the tab bar")
             }
@@ -73,25 +73,26 @@ final class WeekTests: XCTestCase {
             row("matchup", sides(week.matchup) + left + [week.decidedBy.string])
         }
         for other in week.others.items { row("other matchup", sides(other)) }
-        for move in week.moves.items { row("move", [words(move), move.worth.figure]) }
+        // The first to make is a sentence over the page, and the rest are rows.
+        let first = week.moves.items.first { !["news", "role"].contains($0.kind.string) }?.key.string
+        for move in week.moves.items { row("move", (move.key.string == first ? [move.brief.string] : [move.title.string, move.why.string]) + [move.worth.figure]) }
         for injury in week.injuries.items { row("injury", [injury.player.name.string, injury.status.string, injury.play.figure]) }
         for playing in week.playing.items where playing.side.string == "mine" {
             let live = playing.score.kind.string == "live"
             row("player", [playing.player.name.string, playing.score.value.figure, live ? playing.expect.figure : nil, live ? playing.clock.string : nil, playing.line.string])
         }
-        // Only those with somebody of yours or theirs in them.
-        for game in week.games.items where !game.mine.items.isEmpty || !game.theirs.items.isEmpty {
+        // Only those that are on, with somebody of yours or theirs in them.
+        for game in week.games.items where week.phase.string == "live" && game.state.string == "live" && (!game.mine.items.isEmpty || !game.theirs.items.isEmpty) {
             let scores = game.awayScore.exists ? ["\(game.away.string) \(game.awayScore.string)", "\(game.home.string) \(game.homeScore.string)"] : [game.away.string, game.home.string]
             row("NFL game", scores + (game.mine.items + game.theirs.items).map(\.short.string) + [game.state.string == "final" ? nil : game.swing.figure?.replacingOccurrences(of: "±", with: "plus or minus ")])
         }
         for stake in [week.stakes.win, week.stakes.loss, week.stakes.now] { if let figure = stake.figure { row("stakes", [figure]) } }
         if week.phase.string == "reveal", week.last.exists { row("last result", [week.last.mine.figure, week.last.theirs.figure, week.last.opponent.name.string]) }
-        if week.phase.string == "offseason", week.next.exists { row("next", [week.next.opponent.name.string, week.next.win.figure]) }
+        if ["offseason", "settled"].contains(week.phase.string) { for next in week.next.items { row("next", [next.opponent.name.string, next.win.figure]) } }
         if let title = week.playoffs.title.figure { row("playoffs", [title]) }
         for warning in week.warnings.items { row("warning", [warning.string]) }
         return out
     }
-    private static func words(_ move: Fixture) -> String { move.parts.items.map(\.text.string).joined() }
     private static func path(_ matchup: Fixture) -> String { "matchup/\(matchup.a.team.id.string)/\(matchup.b.team.id.string)" }
 
     // ---------- Trays ----------
@@ -201,10 +202,15 @@ final class WeekTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "plays-\(appearance)-2")
         app.buttons["route plays"].tap()
-        let game = week.games.items[0].key.string
-        let row = app.buttons["open game/\(game)"].firstMatch
-        reach(row, app)
+        // The week's NFL games, those that are over too, and one of them.
+        let games = app.buttons["open games"].firstMatch
+        reach(games, app)
         keep(app.screenshot(), as: "week-games-\(appearance)")
+        games.tap()
+        try look("games", "games")
+        let game = try XCTUnwrap(week.games.items.first { $0.state.string == "final" }).key.string
+        let row = inTray(app, "open game/\(game)")
+        reach(row, app)
         row.tap()
         try look("game", "game/\(game)")
     }
@@ -361,7 +367,7 @@ final class WeekTests: XCTestCase {
         let first = try open("wk5")
         try check(first, "wk5")
         try auditScreen(first, .all, "week-wk5-light")
-        for (state, words) in [("saved", "Last updated 3h ago, updating"), ("loading", "Teams and rosters"), ("failed", "Couldn’t Open Your League"), ("trouble", "Sleeper didn’t answer.")] {
+        for (state, words) in [("saved", "Last updated 3h ago, updating"), ("loading", "Loading teams and rosters"), ("failed", "Couldn’t Open Your League"), ("trouble", "Your league couldn’t be updated.")] {
             let app = XCUIApplication()
             app.launchArguments = ["-fixture", "wk5", "-state", state, "-appearance", "light"]
             app.launch()

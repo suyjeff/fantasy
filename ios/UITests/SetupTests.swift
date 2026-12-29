@@ -18,31 +18,40 @@ final class SetupTests: XCTestCase {
         continueAfterFailure = true
         let app = launch("-clean", "-appearance", "dark")
         find("manager5", in: app)
-        XCTAssertTrue(app.buttons["pick Fixture League 2"].waitForExistence(timeout: 20), "The second league isn't there")
-        XCTAssertTrue(app.buttons["pick Fixture League"].exists, "The first league isn't there")
+        let (first, second) = (app.buttons["pick Fixture League"].firstMatch, app.buttons["pick Fixture League 2"].firstMatch)
+        XCTAssertTrue(second.waitForExistence(timeout: 20), "The second league isn't there")
+        XCTAssertTrue(first.exists, "The first league isn't there")
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "setup-leagues-dark")
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "setup-leagues-dark")
-        app.buttons["pick Fixture League 2"].tap()
+        let (now, other) = first.frame.minY < second.frame.minY ? ("Fixture League", "Fixture League 2") : ("Fixture League 2", "Fixture League")
+        // Both have a check until one is taken off it.
+        let add = app.buttons["add leagues"].firstMatch
+        XCTAssertEqual(add.label, "Add 2 Leagues")
+        first.tap()
+        XCTAssertEqual(add.label, "Add League")
+        first.tap()
+        add.tap()
         keep(app.screenshot(), as: "setup-opening-dark")
-        try opens(app, "Fixture League 2")
+        // The first on the list is the one that opens.
+        try opens(app, now)
 
-        // Another league, from the menu that holding the button opens. A tap opens Settings.
+        // The other league, from the menu that holding the button opens. A tap opens Settings.
         for tries in 0..<3 {
             leagueButton(app).press(forDuration: 1.2)
             Thread.sleep(forTimeInterval: 1)
             if tries == 0 { keep(app.screenshot(), as: "league-menu-dark") }
             // The page can be drawn again under an open menu, which shuts it.
-            let other = app.buttons["Fixture League"].firstMatch
-            if other.exists { other.tap() }
+            let choice = app.buttons[other].firstMatch
+            if choice.exists { choice.tap() }
             Thread.sleep(forTimeInterval: 1)
             settings(app)
-            let open = isOpen(app, "Fixture League", within: 5)
+            let open = isOpen(app, other, within: 5)
             app.buttons["route settings"].tap()
             Thread.sleep(forTimeInterval: 1)
             if open { break }
         }
-        try opens(app, "Fixture League")
+        try opens(app, other)
 
         // A season with no league opens nothing, and Settings is the way back.
         settings(app)
@@ -50,7 +59,14 @@ final class SetupTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Couldn’t Open Your League"].waitForExistence(timeout: 30), "2025 opened")
         app.buttons["Open Settings"].tap()
         choose("2026", from: "Season", in: app)
-        try opens(app, "Fixture League")
+        try opens(app, other)
+
+        // The one that isn't open can go.
+        settings(app)
+        keep(app.screenshot(), as: "settings-leagues-dark")
+        app.buttons["Remove \(now)"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["league \(now)"].firstMatch.waitForNonExistence(timeout: 5), "\(now) is still there")
+        XCTAssertTrue(isOpen(app, other, within: 5), "\(other) went with it")
     }
 
     @MainActor func testNone() throws {
@@ -154,11 +170,11 @@ final class SetupTests: XCTestCase {
         app.buttons["route settings"].tap()
         Thread.sleep(forTimeInterval: 1)
     }
-    /// Whether Settings names it as the open one: what the menu is set to, or, where there is only one, said with its setting.
+    /// Whether Settings has a check by it.
     @MainActor
     private func isOpen(_ app: XCUIApplication, _ league: String, within seconds: Double) -> Bool {
-        let named = NSPredicate(format: "label == %@ OR (label == 'League' AND value == %@)", "League, \(league)", league)
-        return app.descendants(matching: .any).matching(named).firstMatch.waitForExistence(timeout: seconds)
+        let row = app.buttons["league \(league)"].firstMatch
+        return row.waitForExistence(timeout: seconds) && row.isSelected
     }
     @MainActor
     private func choose(_ option: String, from menu: String, in app: XCUIApplication) {

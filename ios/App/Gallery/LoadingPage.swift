@@ -4,6 +4,7 @@ import SwiftUI
 /// What is there while a league is read: the drawings of a page that is pulled, at moments of each, and the icon that opens one.
 struct LoadingPage: View {
     @State private var icon = Icon.league
+    @State private var share = 0.0
 
     var body: some View {
         ForEach(PullArt.allCases, id: \.self) { art in
@@ -16,9 +17,14 @@ struct LoadingPage: View {
         }
         Panel("Opening a League") {
             HStack(spacing: 14) {
-                LoadingTile(icon, isBusy: false)
-                Button("Next Icon") { icon = Icon.allCases[(Icon.allCases.firstIndex(of: icon)! + 1) % Icon.allCases.count] }.contentAction()
+                LoadingTile(icon)
+                Button("Next Icon") {
+                    icon = Icon.allCases[(Icon.allCases.firstIndex(of: icon)! + 1) % Icon.allCases.count]
+                    share = min(1, share + 0.1)
+                }
+                .contentAction()
             }
+            LoadingBar(share).padding(.top, 14)
         }
     }
 

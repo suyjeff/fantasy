@@ -65,14 +65,14 @@ private struct IdeasPart: View {
             } catch is CancellationError {
                 // The tab was left, or the league is built again, which starts it over.
             } catch {
-                trouble = error.localizedDescription
+                trouble = error.said(or: "Check your connection and try again.")
             }
         }
     }
 
     @ViewBuilder private func page(_ slice: TradeIdeasSlice) -> some View {
         if slice.closed {
-            Panel("Trade Deadline Passed") {
+            Panel("Trading Is Closed") {
                 Text(TradeWords.closed(slice.deadline)).textRole(.body).fixedSize(horizontal: false, vertical: true)
                 if !looking { Button("Show Ideas") { looking = true }.contentAction(wide: true).padding(.top, 14) }
             }
@@ -270,20 +270,23 @@ private struct TargetsPart: View {
     }
 
     @ViewBuilder private func needs(_ rows: [NeedRow]) -> some View {
-        FigureKey("Team", "Points below average")
+        FigureKey("Team", "Pts/wk below average")
         ForEach(Array(rows.enumerated()), id: \.element.team.id) { index, row in
             let big = row.holes.filter(\.big)
             Opens(.team(row.team.id), said: Spoken.sentence([row.team.name, row.team.mine ? "your team" : nil, Spoken.figure(TradeWords.needs(row)), TradeWords.offers(row)])) {
                 ListRow(row.team.name, detail: TradeWords.offers(row) ?? (big.isEmpty ? "No big needs" : nil), mine: row.team.mine) {
                     Crest(team: row.team)
                 } figures: {
-                    HStack(spacing: 12) {
+                    HStack(spacing: Card.seam) {
                         ForEach(big.prefix(3), id: \.pos) { hole in
-                            VStack(alignment: .trailing, spacing: 0) {
+                            VStack(spacing: 0) {
                                 Text(TradeWords.short(hole.pts)).textRole(.smallFigure)
                                 Text(hole.pos).textRole(.detail).foregroundStyle(Ink.detail)
                             }
                             .lineLimit(1)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .ground(.box, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                     }
                 }

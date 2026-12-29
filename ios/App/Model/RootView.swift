@@ -23,6 +23,7 @@ struct RootView: View {
         .onChange(of: app.isOpening) { _, isOpening in if !isOpening { app.arrived() } }
         .environment(app)
         .onOpenURL { app.follow($0) }
+        .onChange(of: app.readLeague.map { [$0.leagueId.rawValue, $0.league] }, initial: true) { app.nameLeague() }
         .onChange(of: app.notice, initial: true) { app.setNotice() }
         .onChange(of: app.glance, initial: true) { app.setGlance() }
         .task(id: app.linkStep) { await app.openLink() }
@@ -67,13 +68,14 @@ private struct Tabs: View {
             }
         }
         .environment(\.revealSpace, space)
-        .fullScreenCover(isPresented: $app.isBuilding) {
+        .sheet(isPresented: $app.isBuilding) {
             if reduceMotion {
                 Builder(app: app, league: league).navigationTransition(.crossFade)
             } else {
                 Builder(app: app, league: league).navigationTransition(.zoom(sourceID: BuilderSource.id, in: space))
             }
         }
+        .fullScreenCover(isPresented: $app.isAdding) { Onboarding { app.isAdding = false }.environment(app) }
         .fullScreenCover(item: $app.reveal) { shown in
             if reduceMotion {
                 RevealScreen(shown: shown, league: league).navigationTransition(.crossFade)

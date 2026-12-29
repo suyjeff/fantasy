@@ -68,7 +68,7 @@ private struct MatchupPage: View {
     }
 
     @ViewBuilder private func stakes(_ team: TeamRef, _ stake: Stake?) -> some View {
-        if let stake { StakesPanel(title: "\(stake.label.capitalized), \(team.name)", stakes: stake) }
+        if let stake { StakesPanel(title: "\(stake.label.capitalized), \(team.name)", stakes: stake, mine: team.mine) }
     }
 
     @ViewBuilder private func thin(_ team: TeamRef, _ spots: [WeakSpot]) -> some View {
@@ -78,7 +78,7 @@ private struct MatchupPage: View {
                     if let player = spot.player {
                         PlayerLine(player, detail: spot.text, said: [spot.text]) {}
                     } else {
-                        ListRow("\(spot.slot), empty", detail: spot.text) {} figures: {}.said(Spoken.sentence([spot.slot, "empty", spot.text]))
+                        ListRow("\(spot.slot), empty", detail: nil) {} figures: {}.said("\(spot.slot), empty")
                     }
                 }
             }

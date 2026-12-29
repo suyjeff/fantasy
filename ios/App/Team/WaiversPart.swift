@@ -54,10 +54,18 @@ private struct MoveList: View {
         if groups.isEmpty {
             EmptyState("No Adds Suggested", icon: .check, detail: "No free agent would improve your lineup. See Free Agents for everyone available.").padding(.top, 60)
         } else {
-            if slice.hold { Banner(TeamWords.hold, icon: .tip).onPage() }
+            if slice.hold, (slice.faab?.left.n ?? 0) > 0 { Banner(TeamWords.hold, icon: .info).onPage() }
             ForEach(groups, id: \.title) { group in
-                Panel(group.title) { Text(group.counts) } content: { Lines(group.moves) { row($0) } }
+                Panel(group.title, badge: badge(group.kind)) { Text(group.counts) } content: { Lines(group.moves) { row($0) } }
             }
+        }
+    }
+
+    private func badge(_ kind: WaiverMove.Kind) -> TitleBadge {
+        switch kind {
+        case .add: TitleBadge(.rise, .pos)
+        case .stream: TitleBadge(.stream, .accent)
+        case .stash, .handcuff: TitleBadge(.stash, .warn)
         }
     }
 
@@ -80,6 +88,8 @@ private struct FreeAgentList: View {
         var limit = Filter.page
 
         static let page = 60
+        /// How many rows before the end the next ones are asked for, so that they are there when the end is.
+        static let early = 20
     }
 
     let league: League
@@ -102,7 +112,7 @@ private struct FreeAgentList: View {
                 ForEach(Array(slice.rows.enumerated()), id: \.element.player.id) { index, row in
                     line(row, slice.sort)
                         .cardRow(first: false, last: index == slice.rows.count - 1)
-                        .onAppear { if index == slice.rows.count - 1, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
+                        .onAppear { if index == slice.rows.count - Filter.early, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
                 }
                 if slice.rows.isEmpty { EmptyState("No Free Agents at This Position", icon: .nobody, detail: "Choose another position.").padding(.top, 60) }
             }
@@ -176,7 +186,7 @@ private struct StreamerList: View {
     }
 
     private func line(_ row: StreamLine) -> some View {
-        let reason = row.reasons.first.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") }
+        let reason = row.reasons.first.map(TeamWords.reason)
         let pick = TeamWords.pick(row)
         return PlayerLine(
             row.player, detail: TeamWords.game(row), note: pick ?? reason, opens: .waiver(row.player.id),

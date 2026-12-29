@@ -26,7 +26,7 @@ struct GradePanel: View {
                         .frame(minHeight: 32)
                     }
                     Beside(spacing: 12) {
-                        Footnote("Changes the odds you see on similar trades. Only you see it.")
+                        Footnote("Changes the odds you see for this manager. Only you see it.")
                         if slice.graded != nil { Button("Clear") { save(GradeArg(trade, nil)) }.contentAction().accessibilityLabel("Clear your guess") }
                     }
                     if let trouble { Text(trouble).textRole(.body).toned(.neg).fixedSize(horizontal: false, vertical: true) }
@@ -54,7 +54,7 @@ struct GradePanel: View {
                 try await league.grade(grade)
                 (trouble, saved) = (nil, saved + 1)
             } catch {
-                trouble = error.localizedDescription
+                trouble = error.said(or: "That didn’t work. Try again.")
             }
         }
     }

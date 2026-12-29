@@ -185,6 +185,32 @@ struct TeamLine<Trailing: View>: View {
     }
 }
 
+/// Whom a team plays next, each with how likely it is to win.
+struct NextMatchups: View {
+    let games: [NextGame]
+
+    var body: some View {
+        if !games.isEmpty {
+            Panel(games.count == 1 ? "Next Matchup" : "Next Matchups") {
+                if games.contains(where: { !$0.win.isNone }) { Text("win odds") }
+            } content: {
+                Lines(games) { MatchupLine(week: $0.week, opponent: $0.opponent, win: $0.win) }
+            }
+        }
+    }
+}
+
+/// A week still to play: against whom, and how likely a win is.
+struct MatchupLine: View {
+    let week: Int
+    let opponent: TeamRef
+    let win: Slices.Figure
+
+    var body: some View {
+        TeamLine(team: opponent, detail: "Week \(week)", said: win.isNone ? [] : ["win odds \(Spoken.figure(win.text))"]) { if !win.isNone { RowFigures(win.text) } }
+    }
+}
+
 /// The first row of a card as long as its list: the names of its two columns.
 struct FigureKey: View {
     private let rows: String

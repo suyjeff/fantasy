@@ -86,11 +86,8 @@ public struct NextGame: Codable, Equatable, Sendable {
   public var week: Int
   public var opponent: TeamRef
   public var win: Figure
-}
 
-/// Which of a lineup’s ends to play for.
-public enum Lean: String, Codable, Sendable, CaseIterable {
-  case floor, ceiling
+  public init(week: Int, opponent: TeamRef, win: Figure) { (self.week, self.opponent, self.win) = (week, opponent, win) }
 }
 
 /// One player against another, or sets of them.

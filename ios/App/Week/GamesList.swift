@@ -1,45 +1,80 @@
 import Design
+import LeagueModel
 import Screens
 import Slices
 import SwiftUI
 
-/// The NFL's games with somebody of yours or your opponent's in them, by how far along they are.
-struct GamesList: View {
+/// The NFL games that are on now with somebody of yours or your opponent's in them, and the way to the week's others. Before and
+/// after, there is nothing to watch, and it isn't on the page.
+struct GamesPanel: View {
     let week: WeekSlice
-    @Environment(\.dynamicTypeSize) private var size
+    @Environment(AppModel.self) private var app
 
     var body: some View {
-        let games = week.games.filter { !$0.mine.isEmpty || !$0.theirs.isEmpty }
-        let scores = Dictionary(week.playing.map { ($0.player.id, $0.score) }, uniquingKeysWith: { first, _ in first })
-        if !games.isEmpty {
-            PageHead {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("NFL Games").textRole(.title).accessibilityAddTraits(.isHeader)
-                    // Whose players are in which column, all the way down.
-                    if !size.isAccessibilitySize, let you = week.matchup.map({ $0.a.team.mine ? $0.a.team : $0.b.team }), let them = week.matchup.map({ $0.a.team.mine ? $0.b.team : $0.a.team }) {
-                        HStack(spacing: 16) {
-                            Text(you.name).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(them.name).frame(maxWidth: .infinity, alignment: .trailing)
-                        }
-                        .detailed()
-                        .lineLimit(1)
-                    }
-                }
-                .padding(.horizontal, Card.inset)
-            }
-            .padding(.top, 8)
-            ForEach([(GameRow.State.live, "Playing Now"), (.pre, "Still to Play"), (.final, "Final")], id: \.1) { state, title in
-                let these = games.filter { $0.state == state }
-                if !these.isEmpty {
-                    Panel(title) {
-                        ForEach(Array(these.enumerated()), id: \.element.key) { index, game in
-                            if index > 0 { WavyLine().padding(.vertical, 4) }
-                            GameLine(game: game, scores: scores)
-                        }
-                    }
+        Panel("NFL Games") {
+            Button { app.trail.open(.games) } label: { Pill("See All", opens: true) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("See All NFL Games")
+                .accessibilityIdentifier("open games")
+        } content: {
+            GameLines(week: week, games: WeekWords.games(week, .live))
+        }
+    }
+}
+
+/// All of the week's, by how far along they are.
+struct GamesTray: View {
+    let league: League
+
+    var body: some View {
+        Asked(league, about: .games) {
+            let week = try await league.ask(.week)
+            return GameRow.State.allCases.contains { !WeekWords.games(week, $0).isEmpty } ? week : nil
+        } content: { week in
+            TrayPage("NFL Games", shows: .games) {
+                ForEach([(GameRow.State.live, "Playing Now"), (.pre, "Still to Play"), (.final, "Final")], id: \.1) { state, title in
+                    let games = WeekWords.games(week, state)
+                    if !games.isEmpty { Panel(title) { GameLines(week: week, games: games) } }
                 }
             }
         }
+    }
+}
+
+/// Games on one card, under the two teams whose players are in their two columns.
+private struct GameLines: View {
+    let week: WeekSlice
+    let games: [GameRow]
+    @Environment(\.dynamicTypeSize) private var size
+
+    var body: some View {
+        let scores = Dictionary(week.playing.map { ($0.player.id, $0.score) }, uniquingKeysWith: { first, _ in first })
+        // At the accessibility sizes there is one column, and no use for its name.
+        if !size.isAccessibilitySize, let match = week.matchup {
+            let (you, them) = match.a.team.mine ? (match.a.team, match.b.team) : (match.b.team, match.a.team)
+            HStack(spacing: 16) {
+                HStack(spacing: 7) {
+                    Crest(team: you, size: 22)
+                    Text(you.name)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 7) {
+                    Text(them.name)
+                    Crest(team: them, size: 22)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .textRole(.label)
+            .lineLimit(1)
+            .accessibilityHidden(true)
+            .padding(.bottom, 10)
+            SoftLine()
+        }
+        ForEach(Array(games.enumerated()), id: \.element.key) { index, game in
+            if index > 0 { SoftLine() }
+            GameLine(game: game, scores: scores)
+        }
+        .padding(.bottom, -6)
     }
 }
 

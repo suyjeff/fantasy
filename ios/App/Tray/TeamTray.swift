@@ -32,26 +32,16 @@ private struct TeamPage: View {
     var body: some View {
         // Yours is filled, as it is everywhere.
         if slice.team.mine { HeroBlock { head } } else { Panel { head } }
-        if let next = slice.next {
-            Panel("Week \(next.week) Matchup") { TeamLine(team: next.opponent, detail: next.opponent.owner, said: [toWin(next.win)]) { odds(next.win) } }
-        }
+        NextMatchups(games: Array(coming.prefix(3)))
         roster("Starters", slice.roster.filter(\.starting))
         roster("Bench", slice.roster.filter { !$0.starting })
         let players = slice.roster.map(\.player)
         FactPanel(title: "Strengths", badge: .init(.strength, .pos), facts: slice.strengths, players: players)
         FactPanel(title: "Weaknesses", badge: .init(.weakness, .neg), facts: slice.weaknesses, players: players)
         if !slice.playoffs.isNone, !slice.ahead.isEmpty { Onward("Playoff Paths", to: .paths(slice.team.id)) }
-        let ahead = slice.ahead.filter { $0.opponent != nil && $0.week != slice.next?.week }
-        if !ahead.isEmpty {
-            Panel("Remaining Schedule") {
-                Text("to beat")
-            } content: {
-                Lines(ahead) { week in
-                    if let opponent = week.opponent {
-                        TeamLine(team: opponent, detail: "Week \(week.week)", said: [toWin(week.win)]) { if !week.win.isNone { RowFigures(week.win.text) } }
-                    }
-                }
-            }
+        let later = Array(coming.dropFirst(3))
+        if !later.isEmpty {
+            Panel("Later Matchups") { Text("win odds") } content: { Lines(later) { MatchupLine(week: $0.week, opponent: $0.opponent, win: $0.win) } }
         }
         let played = slice.weeks.filter { $0.opponent != nil }
         if !played.isEmpty {
@@ -61,6 +51,12 @@ private struct TeamPage: View {
                 Lines(Array(played.reversed())) { result($0) }
             }
         }
+    }
+
+    /// Every week it still plays, this one's first.
+    private var coming: [NextGame] {
+        let ahead = slice.ahead.compactMap { week in week.opponent.map { NextGame(week: week.week, opponent: $0, win: week.win) } }
+        return [slice.next].compactMap { $0 } + ahead.filter { $0.week != slice.next?.week }
     }
 
     // ---------- Who it is ----------
@@ -74,8 +70,8 @@ private struct TeamPage: View {
                 Beside(spacing: 6) {
                     if let seed { Pill(seed) }
                     if let status {
-                        let isOut = ["Missed", "Eliminated"].contains(slice.status), isIn = slice.status == "Clinched"
-                        Pill(status, tone: isIn ? .pos : isOut ? .neg : .neutral, icon: isIn ? .helps : isOut ? .hurts : nil)
+                        let good = slice.status.flatMap(LeagueWords.isGood)
+                        Pill(status, tone: good.map { $0 ? .pos : .neg } ?? .neutral, icon: slice.status == "Champion" ? .trophy : good.map { $0 ? .helps : .hurts })
                     }
                 }
             }
@@ -124,6 +120,4 @@ private struct TeamPage: View {
         }
     }
 
-    private func toWin(_ win: Slices.Figure) -> String? { win.isNone ? nil : "\(Spoken.figure(win.text)) to beat them" }
-    @ViewBuilder private func odds(_ win: Slices.Figure) -> some View { if !win.isNone { RowFigures(win.text, unit: "to beat") } }
 }

@@ -87,6 +87,7 @@ private struct TrayContent: View {
         case .trade(let key): TradeTray(key: key, league: league)
         case .share(let key): ShareTray(key: key, league: league)
         case .plays: PlaysTray(league: league)
+        case .games: GamesTray(league: league)
         case .compare: CompareTray(league: league)
         case .bracket: BracketTray(league: league)
         case .season: SeasonTray(league: league)
@@ -199,7 +200,7 @@ struct Asked<Slice: Sendable, Content: View>: View {
             } catch is CancellationError {
                 // The tray closed, or the league is asked again.
             } catch {
-                (trouble, failed) = (error.localizedDescription, true)
+                (trouble, failed) = (error.said(or: "Check your connection and try again."), true)
             }
         }
     }

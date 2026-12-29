@@ -28,6 +28,12 @@ final class AppModel {
     }
     /// Nil until one has been picked.
     private(set) var league: League?
+    /// The leagues in the app, and which of them is open.
+    private(set) var leagues = SavedLeagues() { didSet { if leagues != oldValue, keepsLeagues { remembered.leagues = leagues } } }
+    /// Not in a test league, which must not be among them.
+    @ObservationIgnored private var keepsLeagues = true
+    /// Another league is being found.
+    var isAdding = false
     /// The results picked on the race, while it is being played with. Nil shows it as it is.
     var whatIf: WhatIfArg?
     /// The week whose reveal is up, over everything.
@@ -72,7 +78,7 @@ final class AppModel {
     @ObservationIgnored private var opensBuilder = false
     /// The screen's height, which a tray's is measured against.
     var height: CGFloat = 0
-    /// The league picked in each season, as long as the app is open. This season is "".
+    /// The league picked in each earlier season of the open one, as long as the app is open.
     @ObservationIgnored private var picked: [String: LeagueID] = [:]
     /// The time where the league is: a test league's stands still.
     @ObservationIgnored private(set) var now: @Sendable () -> Date = { Date() }
@@ -104,7 +110,7 @@ final class AppModel {
             make = { Recorded.league(in: $0) }
             get = { Recorded.reply($0) }
             now = { Recorded.now }
-            (draft, shelf) = (remembered.draft, remembered.compared)
+            (draft, shelf, leagues) = (remembered.draft, remembered.compared, remembered.leagues)
             if let last = remembered.league { open(last) }
             return
         }
@@ -113,6 +119,8 @@ final class AppModel {
         if let launch, let name = launch.fixture, let test = TestLeague.open(name, state: launch.state.flatMap { TestLeague.State(rawValue: $0) }) {
             // What is chosen in it isn't what the app opens next time.
             home = Recorded.home()
+            keepsLeagues = false
+            leagues.open(test.arg)
             (kept, league, now) = (test.league, test.league, test.now)
             draft = launch.draft ? remembered.draft : nil
             shelf = launch.draft ? remembered.compared : []
@@ -125,25 +133,47 @@ final class AppModel {
         (draft, shelf, tellsReveal) = (remembered.draft, remembered.compared, remembered.tellsReveal)
         shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Glance.group)
         notices = Notices { [weak self] in self?.follow($0) }
-        if let asked = launch.league ?? remembered.league { open(asked) }
+        leagues = remembered.leagues
+        if let asked = launch.league ?? remembered.league {
+            leagues.open(asked)
+            open(asked)
+        }
     }
 
     // ---------- Which league ----------
 
-    /// Opens a league, and it is the one opened next time. The trays go, since what they show is the last one's.
-    func choose(_ asked: LoadArg, arriving: Bool = false) {
+    /// Opens a league, or an earlier season of the open one, and it is what opens next time. The trays go, since what they show is
+    /// the last one's.
+    func choose(_ asked: LoadArg, named name: String? = nil, arriving: Bool = false) {
         isArriving = arriving
         var asked = asked
-        if let now = league?.asked, now.username == asked.username, now.provider == asked.provider {
-            picked[now.season ?? ""] = now.leagueId
-            // A season is asked for without a league. Back in one you had picked a league in, it is that one again.
-            if asked.leagueId == nil { asked.leagueId = picked[asked.season ?? ""] }
-        } else {
-            picked = [:]
-        }
+        let now = league?.asked
+        if let season = now?.season { picked[season] = now?.leagueId }
+        // A season is asked for without a league. Back in this one it is the league that was open, and in an earlier one the league
+        // you had picked there.
+        if asked.leagueId == nil { asked.leagueId = asked.season.map { picked[$0] } ?? leagues.open?.arg.leagueId }
+        // All of them are priced alike.
+        if asked.horizon == nil { (asked.horizon, asked.playoffWeight) = (now?.horizon, now?.playoffWeight) }
+        let was = leagues.openID
+        leagues.open(asked, name: name)
+        if leagues.openID != was { picked = [:] }
         (trail, whatIf, discarded) = (Trail(tab: trail.tab), nil, nil)
         price(asked)
     }
+    /// Adds leagues that were found, and opens the first of them.
+    func add(_ found: [SavedLeague], arriving: Bool) {
+        guard let first = found.first else { return }
+        for league in found { leagues.add(league.arg, name: league.name) }
+        choose(first.arg, named: first.name, arriving: arriving)
+    }
+    func remove(_ league: SavedLeague) {
+        leagues.remove(league.id)
+        Feel.discard.play()
+    }
+    /// The open one as it was read, once it has been. Nil in an earlier season, which goes by another number.
+    var readLeague: SettingsSlice? { league?.stage == .ready && league?.asked?.season == nil ? league?.settings : nil }
+    func nameLeague() { if let readLeague { leagues.read(readLeague) } }
+
     /// The same league, priced another way.
     func price(_ asked: LoadArg) {
         remembered.league = asked
@@ -272,10 +302,18 @@ final class AppModel {
         guard let league, let week = league.week else { return nil }
         return Glance(week.slice, at: max(week.at, league.scored ?? .distantPast))
     }
+    /// The last one written, or on its way.
+    @ObservationIgnored private var writing: Task<Void, Never>?
     /// Redrawing them is free while the app is open.
     func setGlance() {
-        guard let glance, let shared, (try? glance.write(in: shared)) != nil else { return }
-        WidgetCenter.shared.reloadAllTimelines()
+        guard let glance, let shared else { return }
+        // One after another, so that an older one never lands last.
+        let before = writing
+        writing = Task.detached(priority: .utility) {
+            await before?.value
+            guard !Task.isCancelled, (try? glance.write(in: shared)) != nil else { return }
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     // ---------- Trades side by side ----------
@@ -306,7 +344,8 @@ final class AppModel {
     func startOver() {
         shut()
         home.startOver()
-        (league, trail, whatIf, draft, discarded, shelf, tellsReveal, theme) = (nil, Trail(), nil, nil, nil, [], false, .standard)
+        (league, leagues, picked, trail, whatIf) = (nil, SavedLeagues(), [:], Trail(), nil)
+        (draft, discarded, shelf, tellsReveal, theme) = (nil, nil, [], false, .standard)
         sounds = true
         Feel.discard.play()
         notices?.clear()

@@ -3,7 +3,7 @@ import LeagueModel
 import Screens
 import SwiftUI
 
-/// A tab with more than one page. Its name and the control that switches them stay at the top while the page goes under them.
+/// A tab with more than one page. Its name, which for Team is your team's, and the control that switches them stay at the top while the page goes under them.
 struct PartedTab<Content: View>: View {
     let tab: TabName
     let part: TabPart
@@ -15,7 +15,7 @@ struct PartedTab<Content: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .safeAreaBar(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {
-                    TabHead(title: tab.title) {}
+                    TabHead(title: tab == .team ? app.me?.name ?? tab.title : tab.title) {}
                     Segments(tab.title, selection: Binding { part } set: { app.trail.open(.part($0)) }, options: TabPart.of(tab).map { (value: $0, title: $0.title) })
                         .onPage()
                 }
@@ -45,6 +45,7 @@ struct TabHead<Side: View>: View {
     var isOpen: Binding<Bool>?
     var finger: Binding<HeldFinger?> = .constant(nil)
     @ViewBuilder let side: Side
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         HStack(spacing: 0) {
@@ -59,7 +60,8 @@ struct TabHead<Side: View>: View {
     }
 
     private var name: some View {
-        Text(title).textRole(.hero).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
+        Text(title).textRole(.hero).lineLimit(1).minimumScaleFactor(0.6).frame(minHeight: 44).accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
+            .accessibilityAction(named: "Refresh") { Task { await app.league?.pulled() } }
     }
 
     private func titled(_ isOpen: Binding<Bool>) -> some View {
@@ -107,5 +109,24 @@ extension League {
     func pull() async {
         await retry()
         (trouble == nil ? Feel.success : .error).play()
+    }
+}
+
+/// Whether something in a list is picked: a tick on your colour, or an empty ring.
+struct CheckMark: View {
+    let isOn: Bool
+
+    var body: some View {
+        ZStack {
+            if isOn {
+                Circle().fill(Ink.hero)
+                IconImage(.check, size: 15).foregroundStyle(Ink.onHero)
+            } else {
+                Circle().strokeBorder(Ink.detail.opacity(0.6), lineWidth: 1.5)
+            }
+        }
+        .frame(width: 24, height: 24)
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .accessibilityHidden(true)
     }
 }

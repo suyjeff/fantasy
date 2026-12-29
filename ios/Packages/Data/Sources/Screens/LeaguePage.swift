@@ -47,7 +47,15 @@ public enum LeagueWords {
     [record, status.map { self.status($0) }.map { $0.prefix(1).lowercased() + $0.dropFirst() }].compactMap { $0 }.joined(separator: ", ")
   }
   /// How a team stands in the playoffs, in full: "Missed playoffs" for "Missed".
-  public static func status(_ status: String) -> String { ["Missed": "Missed playoffs", "Quarters": "Quarterfinals", "Semis": "Semifinals"][status] ?? status }
+  public static func status(_ status: String) -> String {
+    if status.hasPrefix("Out, ") { return "Out in \(["semis": "semifinals", "quarters": "quarterfinals", "final": "the final"][String(status.dropFirst(5))] ?? String(status.dropFirst(5)))" }
+    return ["Missed": "Missed playoffs", "Quarters": "Quarterfinals", "Semis": "Semifinals"][status] ?? status
+  }
+  /// Whether that is as good as it gets or the end of it; nil while there is something to play for.
+  public static func isGood(_ status: String) -> Bool? {
+    if ["Clinched", "Champion"].contains(status) { return true }
+    return ["Missed", "Eliminated"].contains(status) || status.hasPrefix("Out, ") ? false : nil
+  }
 
   /// How far a part of the score is from the league's average, in words.
   public static func standing(_ part: PowerLine.Part) -> String {

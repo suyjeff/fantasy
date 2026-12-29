@@ -20,6 +20,15 @@ import Testing
       if let swap = row.swap { #expect(row.against.first?.id == swap.player.id) }
     }
   }
+  @Test("How a team did in the playoffs is said in full, and as good or bad only once it is over") func status() {
+    #expect(["Out, semis", "Out, final", "Missed", "Semis", "Champion"].map(LeagueWords.status) == ["Out in semifinals", "Out in the final", "Missed playoffs", "Semifinals", "Champion"])
+    #expect(["Clinched", "Champion", "Eliminated", "Out, semis", "Semis"].map(LeagueWords.isGood) == [true, true, false, false, nil])
+  }
+  @Test("A streamer's reason leaves out how easy his matchup is, which the line over it says") func streamer() throws {
+    let lines = try Golden.leagues().flatMap { try read($0, "streamers", StreamersSlice.self) }.flatMap(\.rows).flatMap(\.reasons)
+    #expect(lines.contains { $0.text.hasPrefix("Easy matchup: ") })
+    #expect(lines.allSatisfy { !TeamWords.reason($0).contains("matchup: ") && $0.text.hasSuffix(TeamWords.reason($0).split(separator: ": ").last!) })
+  }
   @Test("How sure a pick is said to be is as far as its odds are apart") func verdict() throws {
     let several = try read("wk13", "startSit", StartSitSlice.self).first { $0.options.count == 3 }
     var slice = try #require(several)
@@ -50,11 +59,9 @@ import Testing
     // Nothing to change, and a start that is nearly even.
     var close = try lineup("wk5")
     for i in close.rows.indices { close.rows[i].swap = nil }
-    #expect(TeamWords.change(close)?.text == "Start Deebo Samuel Sr. over Courtland Sutton")
+    #expect(TeamWords.change(close)?.text == "Close call: Deebo Samuel Sr. over Courtland Sutton")
     #expect(TeamWords.change(close)?.gain == "+0.1")
     #expect(close.rows.allSatisfy { TeamWords.note($0, close) == nil })
-    let one = try #require(two.elimination)
-    #expect(TeamWords.elimination(one).hasPrefix("\(one.win.text) to beat Tight Leading."))
   }
   @Test("A place is named only where it isn't his position") func place() throws {
     let rows = try read("wk5", "lineup", LineupSlice.self)[0].rows

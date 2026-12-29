@@ -39,6 +39,19 @@ public struct ScriptError: LocalizedError, Equatable, Sendable {
     self.stack = stack
   }
   public var errorDescription: String? { message }
+
+  /// What the engine throws for whoever reads it. Anything else is an address, a status or a slip of ours.
+  fileprivate var isForPeople: Bool {
+    ["No ESPN league ", "Sleeper user ", "No NFL leagues found"].contains(where: message.hasPrefix) || message.contains(" is private. ") || message.contains(" is probably private. ") || message.contains(" has no teams yet")
+  }
+}
+
+extension Error {
+  /// What to say about it: its own words where they are written for people, and otherwise these.
+  public func said(or words: String) -> String {
+    if let script = self as? ScriptError { return script.isForPeople ? script.message : words }
+    return (self as? LocalizedError)?.errorDescription ?? words
+  }
 }
 
 /// Strings by key, read and written at once.

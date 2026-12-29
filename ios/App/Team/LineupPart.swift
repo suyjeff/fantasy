@@ -25,11 +25,6 @@ struct LineupPart: View {
             }
         }
         .onPage()
-        if let one = slice.elimination {
-            Banner(["Elimination Game", TeamWords.lean(one)].compactMap { $0 }.joined(separator: ". "), icon: .alert, stat: one.win.isNone ? nil : one.win.text, unit: "to win", urgent: true)
-                .said("Elimination Game, \(TeamWords.elimination(one))")
-                .onPage()
-        }
         if let change = TeamWords.change(slice) { ChangeBanner(change: change) }
         Panel("Starters") { Lines(slice.rows) { StarterLine(row: $0, note: TeamWords.note($0, slice)) } }
         if !slice.bench.isEmpty {
@@ -66,7 +61,7 @@ private struct ChangeBanner: View {
 
     var body: some View {
         let said = Spoken.sentence([change.text, "\(Spoken.figure(change.gain)) points"])
-        let banner = Banner(change.text, icon: .tip, stat: change.gain, unit: "pts")
+        let banner = Banner(change.text, icon: .swap, stat: change.gain, unit: "pts")
         Group {
             if let route = change.opens { Opens(route, said: said, press: .tile) { banner } } else { banner.said(said) }
         }

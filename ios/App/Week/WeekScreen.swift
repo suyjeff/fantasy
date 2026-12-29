@@ -153,9 +153,10 @@ private struct Opening: View {
     let stage: League.Stage
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             LoadingTile(stage.icon)
-            Text(stage.words).detailed().contentTransition(.opacity).motion(.fade, value: stage.words)
+            LoadingBar(stage.share).frame(width: 200)
+            Text(stage.words).textRole(.body).foregroundStyle(Ink.words).multilineTextAlignment(.center).contentTransition(.opacity).motion(.fade, value: stage.words)
         }
         .padding(16)
         .accessibilityElement(children: .combine)

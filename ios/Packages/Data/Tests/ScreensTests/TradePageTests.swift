@@ -52,11 +52,23 @@ import Testing
     #expect(TradeWords.changes(deal)[0].best != nil)
     deal.word = "Worse for you"
     deal.leverage = nil
-    #expect(TradeWords.outcome(deal) == "Worse for you, better in 3 of 5 weeks" && TradeWords.changes(deal).count == 2)
+    #expect(TradeWords.outcome(deal) == "Worse for you" && TradeWords.changes(deal).count == 2)
   }
   @Test("A trade to send says who gets whom") func message() throws {
     let lines = TradeWords.message(try read("wk13", "shareTrade", ShareTradeSlice.self)[0]).split(separator: "\n").map(String.init)
     #expect(lines[1] == "“You need a back”" && lines.contains("Dense Tables gets Joe Burrow") && lines.contains("Playoff odds +1.6%"))
+  }
+  @Test("What a trade adds is the banner's figure, whatever else is said of it") func compared() throws {
+    var slice = try #require(try Golden.cases("wk13", "compare").first.map { try JSONDecoder().decode(CompareSlice.self, from: $0.out.data()) })
+    for (said, text, points) in [
+      ("Trade A adds the most, 2.0 points a week.", "Trade A adds the most", "+2.0"),
+      ("Trade A adds the most, 2.0 points a week, and is the most likely to be accepted.", "Trade A adds the most and is the most likely to be accepted", "+2.0"),
+      ("Trade B is the most likely to be accepted.", "Trade B is the most likely to be accepted", nil as String?),
+    ] {
+      slice.verdict = said
+      let banner = CompareWords.verdict(slice)
+      #expect(banner.text == text && banner.perWeek == points)
+    }
   }
   @Test("Trades side by side say which leads, and only what any of them has", arguments: try! Golden.leagues()) func compare(_ league: String) throws {
     for slice in try read(league, "compare", CompareSlice.self) {

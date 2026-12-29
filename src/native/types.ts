@@ -68,11 +68,16 @@ export type MatchupRow = {
   /** "Semifinals" in the playoffs. */
   round: string | null
 }
+export type NextGame = { week: number; opponent: TeamRef; win: Figure }
 export type MoveLine = {
   key: string
   kind: 'start' | 'fill' | 'cover' | 'bye' | 'add' | 'role' | 'news'
   week: number | null
-  parts: Part[]
+  /** "Add Devin Singletary", and "Cam Skattebo is out". */
+  title: string
+  why: string | null
+  /** Both as one line: "Cam Skattebo is out. Add Devin Singletary". */
+  brief: string
   /** What it is worth, and what that counts: "pts", "pts/wk", "touches". Null for news. */
   worth: Figure | null
   worthOf: string | null
@@ -136,8 +141,8 @@ export type WeekSlice = {
   decidedBy: string | null
   /** What a win or a loss does to your playoff odds; null until the season has been played out, and out of season. */
   stakes: Stake | null
-  /** Your next game, when it is not this week's. */
-  next: { week: number; opponent: TeamRef; win: Figure } | null
+  /** Your next games past this week's, three at most. */
+  next: NextGame[]
   last: LastResult | null
   /** The weeks already played, first to last. */
   past: PastResult[]
@@ -278,8 +283,6 @@ export type LineupSlice = {
   leagueAvg: Figure
   drag: Figure
   hole: string | null
-  /** One game to play for: a floor or a ceiling, by your odds. */
-  elimination: { opponent: TeamRef; win: Figure; lean: 'floor' | 'ceiling' | null } | null
 }
 
 export type StartSitPlayer = {
@@ -324,7 +327,7 @@ export type StartSitSlice = {
   scenarios: { toward: string; text: string }[]
 }
 
-export type Bid = { bid: Figure; low: number; high: number; tier: 'priority' | 'solid' | 'depth' | 'stream'; note: string; reasons: ReasonLine[] }
+export type Bid = { bid: Figure; low: number; high: number; tier: 'priority' | 'solid' | 'depth' | 'stream'; note: string | null; reasons: ReasonLine[] }
 export type WaiverMove = {
   key: string
   kind: 'add' | 'stream' | 'stash' | 'handcuff'
@@ -694,7 +697,7 @@ export type TeamSlice = {
   moves: number
   trades: number
   dormant: boolean
-  next: { week: number; opponent: TeamRef; win: Figure } | null
+  next: NextGame | null
   summary: string | null
   strengths: Fact[]
   weaknesses: Fact[]

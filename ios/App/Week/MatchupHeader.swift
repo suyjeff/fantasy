@@ -11,7 +11,7 @@ struct MatchupHeader: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let pair = ScorePair(ScoreSide(row.a, in: row), ScoreSide(row.b, in: row))
+        let pair = ScorePair(ScoreSide(row.a, in: row), ScoreSide(row.b, in: row), round: row.round)
         if opensTeams {
             pair.accessibilityHidden(true)
                 .overlay {
