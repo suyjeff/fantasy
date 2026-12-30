@@ -232,10 +232,19 @@ struct StakesPanel: View {
             Panel(title) {
                 Text(odds.now).textRole(.title).foregroundStyle(Ink.words).accessibilityLabel(Spoken.figure(odds.now))
             } content: {
-                let ways = [odds.win.map { StatItem(mine ? "If you win" : "If they win", $0, tone: .pos) }, odds.loss.map { StatItem(mine ? "If you lose" : "If they lose", $0, tone: .neg) }]
+                let ways = [odds.win.map { way(mine ? "If you win" : "If they win", $0) }, odds.loss.map { way(mine ? "If you lose" : "If they lose", $0) }]
                 if ways.contains(where: { $0 != nil }) { StatCells(ways.compactMap { $0 }, nested: true) }
             }
         }
+    }
+
+    private func way(_ label: String, _ way: WeekWords.Way) -> StatItem {
+        let (tone, said): (Tone, String) = switch way.change {
+        case .up: (.pos, "up")
+        case .down: (.neg, "down")
+        case .little: (.warn, "about the same")
+        }
+        return StatItem(label, way.odds, tone: tone, said: Spoken.sentence([label, Spoken.figure(way.odds), said]))
     }
 }
 

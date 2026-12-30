@@ -121,13 +121,25 @@ public enum WeekWords {
   /// Odds as they are, and what a win and a loss make them. In the playoffs there can be only what the game is for.
   public struct Stakes: Equatable, Sendable {
     public var now: String
-    public var win: String?
-    public var loss: String?
+    public var win: Way?
+    public var loss: Way?
   }
+  /// What the odds would be, and whether that is better than now, worse, or next to no change.
+  public struct Way: Equatable, Sendable {
+    public var odds: String
+    public var change: Change
+  }
+  public enum Change: Sendable { case up, down, little }
   public static func stakes(_ stake: Stake?) -> Stakes? {
     guard let stake else { return nil }
     if stake.now.isNone { return stake.win.isNone ? nil : Stakes(now: stake.win.text) }
-    return Stakes(now: stake.now.text, win: stake.win.isNone ? nil : stake.win.text, loss: stake.loss.isNone ? nil : stake.loss.text)
+    return Stakes(now: stake.now.text, win: way(stake.win, from: stake.now), loss: way(stake.loss, from: stake.now))
+  }
+  /// Under three points is next to none, as it is for a result to pick (`WhatIfWords`).
+  private static func way(_ odds: Figure, from now: Figure) -> Way? {
+    guard !odds.isNone else { return nil }
+    let by = (odds.n ?? 0) - (now.n ?? 0)
+    return Way(odds: odds.text, change: abs(by) < 0.03 ? .little : by > 0 ? .up : .down)
   }
 
   /// "Your Playoff Odds", and in a game for a place what it is for: "Playing For".

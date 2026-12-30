@@ -60,9 +60,14 @@ private struct PathsPage: View {
                 StatCells([row.seed.map { StatItem("Most likely seed", Figures.place($0)) }, StatItem("Chance of this", row.chance.text)].compactMap { $0 })
                 if let need = PathWords.need(row) { Reasons([Reason(need)]).boxed() }
                 if !row.picks.isEmpty {
-                    Button("See in Playoff Scenarios") {
+                    Button {
                         app.whatIf = WhatIfArg(picks: row.picks)
                         app.trail.open(.part(.standings))
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("See in Playoff Scenarios")
+                            IconImage(.forward, size: 13, relativeTo: .footnote)
+                        }
                     }
                     .smallAction()
                     .accessibilityLabel("See \(PathWords.title(row).lowercased()) in playoff scenarios")

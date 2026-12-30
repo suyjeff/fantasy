@@ -90,8 +90,8 @@ private struct SeasonPage: View {
     }
 }
 
-/// The game for the title, on gold: the two who played it leaning into each other, whoever won larger and in front, and
-/// under them how it went, with the cup beside the score that took it.
+/// The game for the title, on gold: the two who played it leaning into each other, whoever won edged in white as a sticker is,
+/// and under them how it went, with the cup beside the score that took it.
 private struct FinalCard: View {
     let final: SeasonWords.Game
     @Environment(\.dynamicTypeSize) private var size
@@ -100,19 +100,21 @@ private struct FinalCard: View {
         let stacked = size.isAccessibilitySize
         VStack(spacing: 16) {
             Text("Championship").textRole(.title).accessibilityAddTraits(.isHeader)
-            HStack(spacing: -10) {
-                crest(final.winner, 124, leaning: -9).zIndex(1)
-                crest(final.loser, 88, leaning: 9)
+            HStack(spacing: 2) {
+                crest(final.winner, leaning: -9, won: true).zIndex(1)
+                crest(final.loser, leaning: 9, won: false)
             }
-            .overlay(alignment: .leading) {
+            .overlay {
                 // Where the two meet.
                 Text("vs").lettering(14).foregroundStyle(Ink.gold)
                     .frame(width: 38, height: 38)
                     .background(Ink.onGold, in: .circle)
                     .background { Circle().fill(Ink.gold).padding(-4) }
-                    .offset(x: 124 - 5 - 19, y: 22)
+                    .offset(x: 2, y: 26)
             }
-            .padding(.vertical, 8)
+            // The white is on one side only, and the two are in the middle with it.
+            .offset(x: Self.edge / 2)
+            .padding(.vertical, 8 + Self.edge)
             .dynamicTypeSize(.large)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(final.winner.name) beat \(final.loser.name)")
@@ -129,10 +131,18 @@ private struct FinalCard: View {
         .onPage()
     }
 
-    /// Edged in the card's colour, so that the one in front stands clear of the other.
-    private func crest(_ team: TeamRef, _ size: CGFloat, leaning: Double) -> some View {
-        Crest(team: team, size: size)
-            .background { RoundedRectangle(cornerRadius: size * 0.3 + 4, style: .continuous).fill(Ink.gold).padding(-4) }
+    private static let edge: CGFloat = 6
+
+    /// Both are one size. Outside the white the card shows, so that the one in front stands clear of the other.
+    private func crest(_ team: TeamRef, leaning: Double, won: Bool) -> some View {
+        let size: CGFloat = 108, edge = Self.edge
+        return Crest(team: team, size: size)
+            .background {
+                if won {
+                    RoundedRectangle(cornerRadius: size * 0.3 + edge + 4, style: .continuous).fill(Ink.gold).padding(-edge - 4)
+                    RoundedRectangle(cornerRadius: size * 0.3 + edge, style: .continuous).fill(.white).padding(-edge)
+                }
+            }
             .rotationEffect(.degrees(leaning))
     }
 

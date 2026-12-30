@@ -71,8 +71,11 @@ private func week(_ league: String) throws -> WeekSlice {
     }
   }
   @Test("Stakes in the season, and in the playoffs where a loss ends it") func stakes() throws {
-    #expect(WeekWords.stakes(try week("live13").stakes) == .init(now: "87%", win: ">99%", loss: "75%"))
-    #expect(WeekWords.stakes(try week("playoffs15").stakes) == .init(now: "8%", win: "15%", loss: "0%"))
+    #expect(WeekWords.stakes(try week("live13").stakes) == .init(now: "87%", win: .init(odds: ">99%", change: .up), loss: .init(odds: "75%", change: .down)))
+    #expect(WeekWords.stakes(try week("playoffs15").stakes) == .init(now: "8%", win: .init(odds: "15%", change: .up), loss: .init(odds: "0%", change: .down)))
+    var close = try #require(try week("live13").stakes)
+    close.win.n = close.now.n.map { $0 + 0.02 }
+    #expect(WeekWords.stakes(close)?.win?.change == .little)
     #expect(WeekWords.stakes(nil) == nil)
   }
   @Test("NFL games: the score once there is one, and no swing once it's over") func games() throws {

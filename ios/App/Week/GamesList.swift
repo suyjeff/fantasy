@@ -12,7 +12,7 @@ struct GamesPanel: View {
 
     var body: some View {
         Panel("NFL Games") {
-            Button { app.trail.open(.games) } label: { Pill("See All", opens: true) }
+            Button { app.trail.open(.games) } label: { Pill("See All", arrow: .forward) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("See All NFL Games")
                 .accessibilityIdentifier("open games")

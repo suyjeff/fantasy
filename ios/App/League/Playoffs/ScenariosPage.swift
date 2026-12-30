@@ -124,46 +124,50 @@ private struct Everybody: View {
     private let teams: [TeamRef]
     private let toss: Toss
     @Binding private var isDown: Bool
+    private let tumble: Tumble
+    /// By how many teams there are. One takes a few milliseconds to work out.
+    private static var tumbles: [Int: Tumble] = [:]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(teams: [TeamRef], isDown: Binding<Bool>) {
         toss = Toss.all.first { $0.places.count >= teams.count } ?? Toss.all[Toss.all.count - 1]
         // Yours has the largest place, and the others an order that isn't the standings.
         self.teams = Array((teams.filter(\.mine) + teams.filter { !$0.mine }.sorted { $0.id.rawValue < $1.id.rawValue }).prefix(toss.places.count))
         _isDown = isDown
+        let count = self.teams.count
+        tumble = Self.tumbles[count] ?? Tumble(Array(toss.places.prefix(count)), around: toss.middle, from: -toss.size.height / 2 - Card.inset - 2)
+        Self.tumbles[count] = tumble
     }
 
     var body: some View {
         GeometryReader { room in
             let scale = room.size.width / toss.size.width
             ZStack {
-                ForEach(Array(zip(teams, toss.places)), id: \.0.id) { team, place in
-                    let fall = toss.fall(place)
-                    Crest(team: team, size: place.size * scale)
-                        .rotationEffect(.degrees(isDown ? place.turn : place.turn + (place.turn > 0 ? -14 : 14)))
-                        .motion(.drop.delay(fall.delay), value: isDown)
-                        .offset(x: isDown ? 0 : fall.aside * scale)
-                        .motion(.tuck.delay(fall.delay + 0.15), value: isDown)
-                        .offset(y: isDown ? 0 : -(toss.size.height * scale + 34))
-                        .motion(.drop.delay(fall.delay), value: isDown)
-                        .position(x: room.size.width / 2 + place.x * scale, y: room.size.height / 2 + place.y * scale)
+                ForEach(Array(teams.enumerated()), id: \.element.id) { index, team in
+                    Crest(team: team, size: toss.places[index].size * scale).modifier(falling(index + 1, scale, in: room.size))
                 }
-                trophy(toss.middle.size * scale)
-                    .position(x: room.size.width / 2 + toss.middle.x * scale, y: room.size.height / 2 + toss.middle.y * scale)
+                trophy(toss.middle.size * scale).modifier(falling(0, scale, in: room.size))
             }
+            .animation(reduceMotion ? nil : .linear(duration: Tumble.length), value: isDown)
         }
         .aspectRatio(toss.size.width / toss.size.height, contentMode: .fit)
         .frame(maxWidth: toss.size.width)
         .frame(maxWidth: .infinity)
-        // They come in at the card's own edge, with a little room to land in.
+        // They come in at the card's own edge, with room to land in.
         .padding([.top, .horizontal], Card.inset)
-        .padding(.bottom, 8)
+        .padding(.bottom, 20)
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: Card.radius, topTrailingRadius: Card.radius, style: .continuous))
         .padding([.top, .horizontal], -Card.inset)
-        .padding(.bottom, -8)
+        .padding(.bottom, -20)
         .dynamicTypeSize(...DynamicTypeSize.large)
+        // Once: coming back to the page doesn't drop them again.
         .onAppear { isDown = true }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func falling(_ index: Int, _ scale: CGFloat, in room: CGSize) -> Falling {
+        Falling(time: isDown ? Tumble.length : 0, index: index, tumble: tumble, scale: scale, middle: CGPoint(x: room.width / 2, y: room.height / 2))
     }
 
     /// As the bracket's final is marked, in the shape of a team's picture.
@@ -174,29 +178,38 @@ private struct Everybody: View {
     }
 }
 
+/// One of them where it is `time` seconds into the fall.
+private struct Falling: ViewModifier, Animatable {
+    nonisolated var time: Double
+    let index: Int
+    let tumble: Tumble
+    let scale: CGFloat
+    let middle: CGPoint
+
+    nonisolated var animatableData: Double {
+        get { time }
+        set { time = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let at = tumble.piece(index, at: time)
+        content
+            .rotationEffect(.degrees(at.turn))
+            .position(x: middle.x + at.x * scale, y: middle.y + at.y * scale)
+    }
+}
+
 /// Where the pictures of a league lie around the trophy: each from the middle, with its size and how far it is turned. The first
 /// place is yours.
 private struct Toss {
-    struct Place { let x, y, size, turn: CGFloat }
     let size: CGSize
-    let middle: Place
-    let places: [Place]
+    let middle: Tumble.Piece
+    let places: [Tumble.Piece]
 
     private init(_ width: CGFloat, _ height: CGFloat, middle: (CGFloat, CGFloat, CGFloat, CGFloat), _ places: [(CGFloat, CGFloat, CGFloat, CGFloat)]) {
         size = CGSize(width: width, height: height)
-        self.middle = Place(x: middle.0, y: middle.1, size: middle.2, turn: middle.3)
-        self.places = places.map { Place(x: $0.0, y: $0.1, size: $0.2, turn: $0.3) }
-    }
-
-    /// How one gets to its place. The lowest go first, so that none has to pass another, and one that lies under the trophy comes
-    /// down beside it and tucks in.
-    func fall(_ place: Place) -> (delay: Double, aside: CGFloat) {
-        let across = place.x - middle.x, clear = middle.size / 2 + place.size / 2
-        guard place.y > middle.y + 4, abs(across) < clear + 2 else {
-            let above = (size.height / 2 - place.y - place.size / 2) / size.height
-            return (0.15 + 0.25 * (0.3 + 0.7 * above), 0)
-        }
-        return (0.15, (across < 0 ? -1 : 1) * (clear + place.size * 0.05 + 5) - across)
+        self.middle = Tumble.Piece(x: middle.0, y: middle.1, size: middle.2, turn: middle.3)
+        self.places = places.map { Tumble.Piece(x: $0.0, y: $0.1, size: $0.2, turn: $0.3) }
     }
 
     /// By how many teams there are. An odd one out leaves the last place empty.

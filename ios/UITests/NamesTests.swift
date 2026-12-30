@@ -26,6 +26,7 @@ final class NamesTests: XCTestCase {
         }
         app.buttons["open scenarios"].firstMatch.tap()
         XCTAssertTrue(weighed(app).waitForExistence(timeout: 60), "No game has odds")
+        Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "names-scenarios")
         app.swipeUp()
         keep(app.screenshot(), as: "names-scenarios-2")

@@ -6,17 +6,17 @@ public struct Pill: View {
   private let text: String
   private let tone: Tone
   private let icon: Icon?
-  private let opens: Bool
+  private let arrow: Icon?
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.ground) private var ground
   @ScaledMetric(relativeTo: .footnote) private var height = 28.0
 
-  /// `opens` draws the arrow of a menu.
-  public init(_ text: String, tone: Tone = .neutral, icon: Icon? = nil, opens: Bool = false) {
+  /// `arrow` says what a tap does: `.down` opens a menu there, `.forward` goes to a page or a sheet.
+  public init(_ text: String, tone: Tone = .neutral, icon: Icon? = nil, arrow: Icon? = nil) {
     self.text = text
     self.tone = tone
     self.icon = icon
-    self.opens = opens
+    self.arrow = arrow
   }
 
   /// How likely somebody is to say yes.
@@ -34,7 +34,7 @@ public struct Pill: View {
     HStack(spacing: 4) {
       if let icon { IconImage(icon, size: 16, relativeTo: .footnote) }
       Text(text).lineLimit(1)
-      if opens { IconImage(.down, size: 13, relativeTo: .footnote) }
+      if let arrow { IconImage(arrow, size: 13, relativeTo: .footnote) }
     }
     .textRole(.label)
     .foregroundStyle(ink)

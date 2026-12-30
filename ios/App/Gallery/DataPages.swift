@@ -11,7 +11,8 @@ struct FiguresPage: View {
         }
         Panel("Cells") {
             VStack(spacing: 12) {
-                StatCells([StatItem("Now", "64%"), StatItem("With a win", ">99%", tone: .pos), StatItem("With a loss", "<1%", tone: .neg)])
+                StatCells([StatItem("If you win", ">99%", tone: .pos), StatItem("If you lose", "75%", tone: .neg)], nested: true)
+                StatCells([StatItem("If you win", "98%", tone: .warn), StatItem("If you lose", "96%", tone: .warn)], nested: true)
                 StatCells([
                     StatItem("Scoring", "118.4", unit: "pts/wk", note: .versus("+6.2", .pos, "average")), StatItem("Power Rank", "4th", note: .badge("Up 2", .pos)),
                 ])
@@ -105,7 +106,7 @@ struct WordsPage: View {
             VStack(alignment: .leading, spacing: 8) {
                 FlowOfPills()
                 ForEach([("Very likely", Design.Tone.pos), ("Possible", .warn), ("No chance", .neg)], id: \.0) { Pill(odds: $0.0, $0.1) }
-                Pill("Your guess", opens: true)
+                HStack(spacing: 6) { Pill("2 other offers", arrow: .down); Pill("See All", arrow: .forward) }
                 TeamPill(Longest.team, id: "7", picture: nil)
                 MoneyPill("$186", said: "$186 of FAAB left")
                 HStack(spacing: 6) { ForEach(["QB", "RB", "WR", "TE", "FLEX", "K", "DEF"], id: \.self) { SlotPill($0 == "FLEX" ? "FLX" : $0, position: $0) } }

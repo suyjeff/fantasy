@@ -61,7 +61,10 @@ final class LeagueTests: XCTestCase {
         continueAfterFailure = true
         let app = try league("wk13", page: "Standings")
         app.buttons["open scenarios"].firstMatch.tap()
+        // The teams on their way down, and then where they lie.
+        for frame in 1...4 { keep(XCUIScreen.main.screenshot(), as: "league-scenarios-falling-\(frame)") }
         XCTAssertTrue(weighed(app).waitForExistence(timeout: 60), "No game has odds")
+        Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "league-scenarios-light")
         let side = app.buttons["pick 13:4:8 4"].firstMatch
         reach(side, app)

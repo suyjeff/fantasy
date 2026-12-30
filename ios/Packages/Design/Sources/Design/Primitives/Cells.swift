@@ -17,7 +17,8 @@ enum Joined {
 }
 
 /// A few figures side by side, each over what it is. On a hero each has a box; on a card they stand on the card itself, which
-/// is box enough, unless they are ways a thing can go or parts of a whole, `nested`. There a gain and a loss have their arrows.
+/// is box enough, unless they are ways a thing can go or parts of a whole, `nested`. There a gain, a loss and next to no change
+/// each have a colour and a mark.
 /// One over another at the accessibility sizes.
 public struct StatCells: View {
   private let items: [StatItem]
@@ -33,21 +34,25 @@ public struct StatCells: View {
     let layout = stacked ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
     layout {
       ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+        let (ink, fill) = nested ? Self.colors(item.tone) : (.words, .box), colored = fill != .box
         VStack(alignment: .leading, spacing: 2) {
           HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if nested, item.tone == .pos || item.tone == .neg { Caret(up: item.tone == .pos).toned(item.tone) }
-            Text(item.value).textRole(.large).toned(item.tone).contentTransition(.numericText()).minimumScaleFactor(0.7)
+            if colored {
+              if item.tone == .warn { IconImage(.even, size: 15, relativeTo: .footnote) } else { Caret(up: item.tone == .pos) }
+            }
+            Text(item.value).textRole(.large).toned(colored ? .neutral : item.tone, neutral: ink).contentTransition(.numericText()).minimumScaleFactor(0.7)
             if let unit = item.unit { Text(unit).textRole(.detail).foregroundStyle(Ink.detail) }
           }
           .lineLimit(1)
-          Text(item.label).textRole(.detail).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true)
+          Text(item.label).textRole(.detail).foregroundStyle(colored ? ink : .detail).fixedSize(horizontal: false, vertical: true)
           if let note = item.note { written(note).fixedSize(horizontal: false, vertical: true) }
         }
         .multilineTextAlignment(.leading)
         .padding(.horizontal, boxed ? 14 : 0)
         .padding(.vertical, boxed ? 12 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .modifier(Boxed(isOn: boxed, first: stacked || index == 0, last: stacked || index == items.count - 1))
+        .foregroundStyle(ink)
+        .modifier(Boxed(fill: boxed ? fill : nil, first: stacked || index == 0, last: stacked || index == items.count - 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.spoken)
         .accessibilityAddTraits(.isStaticText)
@@ -58,11 +63,30 @@ public struct StatCells: View {
   }
 
   private struct Boxed: ViewModifier {
-    let isOn: Bool
+    let fill: Ink?
     let first: Bool
     let last: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
 
-    func body(content: Content) -> some View { if isOn { content.cell(first: first, last: last, radius: 20) } else { content } }
+    func body(content: Content) -> some View {
+      if let fill, fill != .box {
+        let shape = Joined.shape(first: first, last: last, outer: 20, inner: 5)
+        content.background(fill, in: shape).overlay { if contrast == .increased { shape.strokeBorder(lineWidth: 1) } }
+      } else if fill != nil {
+        content.cell(first: first, last: last, radius: 20)
+      } else {
+        content
+      }
+    }
+  }
+
+  private static func colors(_ tone: Tone) -> (Ink, Ink) {
+    switch tone {
+    case .pos: (.gain, .gainFill)
+    case .neg: (.loss, .lossFill)
+    case .warn: (.caution, .cautionFill)
+    case .neutral, .accent: (.words, .box)
+    }
   }
 
   @ViewBuilder private func written(_ note: StatItem.Note) -> some View {

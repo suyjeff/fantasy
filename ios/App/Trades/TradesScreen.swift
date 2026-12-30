@@ -196,7 +196,7 @@ private struct IdeaCard: View {
 
     private var offers: some View {
         let count = group.versions.count - 1
-        return Pill(count == 1 ? "1 other offer" : "\(count) other offers", opens: true).frame(minHeight: 44)
+        return Pill(count == 1 ? "1 other offer" : "\(count) other offers", arrow: .down).frame(minHeight: 44)
     }
     private var others: some View {
         Menu {
