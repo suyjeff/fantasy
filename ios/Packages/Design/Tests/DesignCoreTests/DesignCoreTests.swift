@@ -66,6 +66,15 @@ import Testing
 }
 
 @Suite struct LayoutTests {
+  @Test("A ring has a part for each game, wins first, and all of it for one game") func games() {
+    let arcs = GamesMath.arcs(wins: 1, losses: 3, gap: 0.05)
+    #expect(arcs.map(\.won) == [true, false, false, false] && arcs[0].from == 0.025 && abs(arcs[3].to - 0.975) < 1e-9)
+    let one = GamesMath.arcs(wins: 0, losses: 1, gap: 0.05)
+    #expect(one.count == 1 && one[0].from == 0 && one[0].to == 1 && !one[0].won)
+    #expect(GamesMath.arcs(wins: 9, losses: 5, gap: 0.05).map(\.won) == [true, false])
+    #expect(GamesMath.arcs(wins: 14, losses: 0, gap: 0.05).count == 1 && GamesMath.arcs(wins: 0, losses: 0, gap: 0.05).isEmpty)
+    #expect([(2, 0), (3, 1), (1, 1), (1, 3), (0, 2)].map { GamesMath.icon(wins: $0.0, losses: $0.1) } == [.hot, .rise, .balance, .slump, .cold])
+  }
   @Test func meters() {
     #expect(MeterMath.share(3, of: 4) == 0.75)
     #expect(MeterMath.share(9, of: 4) == 1)

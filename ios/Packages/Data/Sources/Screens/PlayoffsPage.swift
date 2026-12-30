@@ -85,10 +85,10 @@ public enum PathWords {
   public static func need(_ row: PathsSlice.Record) -> String? {
     row.need.map { "If \($0.winner.name) beats \($0.loser.name) in week \($0.week): \($0.odds.text)" }
   }
-  /// "2 wins get you in, whatever else happens".
+  /// "Clinch with 2 wins", which is said of a team's own wins, whatever anybody else does.
   public static func clinch(_ slice: PathsSlice) -> String? {
     guard let wins = slice.clinchWins, wins > 0 else { return nil }
-    return "\(wins) \(wins == 1 ? "win" : "wins") \(wins == 1 ? "gets" : "get") \(slice.team.mine ? "you" : "them") in, whatever else happens"
+    return "\(slice.team.mine ? "Clinch" : "Clinches") with \(wins) \(wins == 1 ? "win" : "wins")"
   }
   /// "Most likely opponent Terse Copy, 38%".
   public static func opponent(_ round: PathsSlice.Round) -> String? {

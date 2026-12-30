@@ -46,7 +46,7 @@ import Testing
     #expect(PathWords.how(slice.rows[1]) == "Beat Mono Labels, lose to Dot Grid")
     #expect(PathWords.how(slice.rows[2]) == "Lose to Dot Grid and Mono Labels")
     #expect(PathWords.need(slice.rows[2]) == "If Flat Fills beats Terse Copy in week 13: 47%")
-    #expect(PathWords.clinch(slice) == "2 wins get you in, whatever else happens")
+    #expect(PathWords.clinch(slice) == "Clinch with 2 wins")
     #expect(PathWords.opponent(slice.rounds[0]) == "Most likely opponent Terse Copy, 38%")
   }
   @Test("A bracket's sides are teams, or where they come from") func bracket() throws {

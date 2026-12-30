@@ -106,8 +106,8 @@ private struct About: View {
             VStack(spacing: 16) {
                 Everybody(teams: teams, isDown: $isDown)
                 VStack(spacing: 4) {
-                    Text("Pick the Winners").textRole(.title).accessibilityAddTraits(.isHeader)
-                    Text("Choose who wins the games left, and see what it does to your playoff odds.").textRole(.body).foregroundStyle(Ink.detail)
+                    Text("Predict the Rest of the Season").textRole(.title).accessibilityAddTraits(.isHeader)
+                    Text("Choose who wins each game left to see your playoff odds.").textRole(.body).foregroundStyle(Ink.detail)
                 }
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
