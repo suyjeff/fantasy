@@ -99,6 +99,8 @@ private struct GameLine: View {
     @Environment(\.dynamicTypeSize) private var size
     /// "Q4 12:30", with the light before it.
     @ScaledMetric(relativeTo: .footnote) private var middle = 74.0
+    /// What "WAS 26", "Q4 12:30" and "26 HOU" take on one line.
+    @ScaledMetric(relativeTo: .body) private var widest = 318.0
     /// "15.7".
     @ScaledMetric(relativeTo: .footnote) private var points = 36.0
 
@@ -136,6 +138,8 @@ private struct GameLine: View {
                         clock.frame(minWidth: middle)
                         team(game.home, game.homeScore, trails: true)
                     }
+                    // Asks for as much as the widest game does, so that all of a list's are on one line or none is.
+                    .frame(minWidth: widest)
                     VStack(spacing: 10) {
                         clock
                         HStack(spacing: 24) {
