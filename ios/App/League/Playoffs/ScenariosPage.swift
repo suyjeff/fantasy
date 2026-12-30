@@ -160,11 +160,12 @@ private struct Everybody: View {
         .accessibilityHidden(true)
     }
 
-    /// As the bracket's final is marked, in the shape of a team's picture.
+    /// In the shape of a team's picture.
     private func trophy(_ size: CGFloat) -> some View {
-        IconImage(.trophy, size: size * 0.58).foregroundStyle(Ink.warn)
+        IconImage(.trophy, size: size * 0.6)
+            .foregroundStyle(Ink.trophy)
             .frame(width: size, height: size)
-            .background(Ink.gold.opacity(0.3), in: .rect(cornerRadius: size * 0.3, style: .continuous))
+            .background(Ink.gold.opacity(0.26), in: .rect(cornerRadius: size * 0.3, style: .continuous))
     }
 }
 

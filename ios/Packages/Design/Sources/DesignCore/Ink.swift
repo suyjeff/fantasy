@@ -36,4 +36,6 @@ public enum Ink: Int, CaseIterable, Sendable {
   case up, down, warn
   /// Whoever won it all.
   case gold, onGold
+  /// A trophy on a wash of gold.
+  case trophy
 }

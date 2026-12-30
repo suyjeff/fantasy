@@ -1,6 +1,6 @@
 import Foundation
 
-/// A league's team pictures dropped around the trophy and on top of it: they fall, knock into each other and lie where they stop.
+/// A league's team pictures dropped around the trophy and on top of it: they fall loose, tip, roll and lie where they stop.
 /// Worked out ahead by `scripts/falls.py`, one for each size of league, so it goes the same way every time.
 public struct Fall: Sendable {
   /// Where one is: its middle across from the trophy and up from the floor it stands on, its side, and the degrees it is turned.
@@ -15,7 +15,7 @@ public struct Fall: Sendable {
   /// How wide the card is that it was worked out for, and how much of it shows over the floor. All of it scales together.
   public static let width = 370.0, height = 170.0
   /// The trophy's square, which stands on the floor in the middle.
-  public static let trophy = 72.0
+  public static let trophy = 70.0
   /// How long it takes until all of them lie still, in seconds.
   public let length: Double
   private let pieces: [(size: Double, points: [Point])]

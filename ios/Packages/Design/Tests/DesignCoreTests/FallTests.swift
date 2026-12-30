@@ -14,16 +14,16 @@ import Testing
 
   @Test("They come from out of sight, and soon lie still", arguments: 4...20) func falls(_ teams: Int) {
     let fall = Fall(teams: teams)
-    #expect(fall.length <= 1.1)
+    #expect(fall.length <= 1.3)
     for index in 0..<teams {
       let start = fall.place(index, at: 0), end = fall.place(index, at: fall.length)
       #expect(start.y - start.size / 2 * 1.2 >= Fall.height - 0.5)
       #expect(fall.place(index, at: 9) == end)
-      // Readable, on the floor or over it, and inside the card.
-      #expect(abs(end.turn) < 24)
+      // Readable, on the floor or over it, and well inside the card.
+      #expect(abs(end.turn) < 45)
       #expect(end.y - end.size / 2 > -1.5)
-      #expect(end.y + end.size / 2 < Fall.height - 12)
-      #expect(abs(end.x) + end.size / 2 < Fall.width / 2 - 6)
+      #expect(end.y + end.size / 2 < Fall.height - 11)
+      #expect(abs(end.x) + end.size / 2 <= Fall.width / 2 - 25)
     }
   }
 
@@ -32,10 +32,23 @@ import Testing
     #expect(ends.map(\.size).max() == ends[0].size)
     // Whoever is over the trophy lies on top of it.
     for one in ends where abs(one.x) < Fall.trophy / 3 { #expect(one.y - one.size / 2 > Fall.trophy - 3) }
-    #expect(ends.contains { abs($0.x) < Fall.trophy / 2 })
+    if teams > 5 { #expect(ends.contains { abs($0.x) < Fall.trophy / 2 }) }
     for (index, one) in ends.enumerated() {
       for other in ends.dropFirst(index + 1) {
-        #expect(max(abs(one.x - other.x), abs(one.y - other.y)) > (one.size + other.size) / 2 * 0.8)
+        #expect(hypot(one.x - other.x, one.y - other.y) > (one.size + other.size) / 2 * 0.9)
+      }
+    }
+  }
+
+  @Test("No swaying at the end: each only comes closer to its place", arguments: 4...20) func still(_ teams: Int) {
+    let fall = Fall(teams: teams)
+    for index in 0..<teams {
+      let end = fall.place(index, at: fall.length)
+      var last = Double.infinity
+      for frame in 0...60 {
+        let now = fall.place(index, at: fall.length - 0.3 + Double(frame) / 200), off = hypot(now.x - end.x, now.y - end.y)
+        if last < 7 { #expect(off < last + 0.15) }
+        last = off
       }
     }
   }

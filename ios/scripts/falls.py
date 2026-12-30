@@ -5,8 +5,9 @@ Packages/Design/Sources/DesignCore/Falls.swift.
   /tmp/falls/bin/python ios/scripts/falls.py            writes the drops in SEEDS
   /tmp/falls/bin/python ios/scripts/falls.py 12 1500    tries 1500 drops of 12 teams, and names the best
 
-A drop is rounded squares falling onto a floor, where the trophy stands in a square of its own. A good one is soon still, with no
-picture tipped too far to read, both sides about as high, and somebody on top of the trophy. SEEDS were picked by eye from those.
+A drop is rounded squares falling loose onto a floor, where the trophy stands in a square of its own: they tip, roll and come to
+rest on each other. Few are good: soon still, no name tipped too far to read, both sides about as high, somebody on top of the
+trophy, and room left at the card's edges. SEEDS were picked by eye from those.
 """
 import math, random, sys
 from multiprocessing import Pool
@@ -14,12 +15,13 @@ from pathlib import Path
 
 import pymunk
 
-WIDTH, TOP = 346, 170  # points: how wide they may lie, and what shows of the card over the floor
-SIZES = {4: 56, 6: 52, 8: 48, 10: 45, 12: 42, 14: 39, 16: 36, 18: 33, 20: 31}
-TROPHY = 72  # the side of the trophy's square, which stands on the floor in the middle
-SEEDS = {4: 1012, 6: 866, 8: 219, 10: 98, 12: 468, 14: 374, 16: 404, 18: 327, 20: 32}
-LENGTH, STEP, KEEP = 1.2, 1 / 480, 4
-LEAN, SWAY, CALM = 140, 9, 9  # how much they are drawn upright, and how soon they stop swaying
+WIDTH, TOP = 310, 170  # points: how wide they may lie, and what shows of the card over the floor
+SIZES = {4: 60, 6: 54, 8: 49, 10: 46, 12: 41, 14: 40, 16: 38, 18: 35, 20: 31}
+TROPHY = 70  # the side of the trophy's square, which stands on the floor in the middle
+SEEDS = {4: 1043, 6: 1251, 8: 1156, 10: 2340, 12: 17062, 14: 4130, 16: 46, 18: 34, 20: 289}
+LENGTH, STEP, KEEP = 1.5, 1 / 480, 4
+NEAR, TIPPED, STOP = 7, 11, 0.1  # points, degrees and seconds: how close to its place it goes straight there, and how fast
+ROLL, SLIDE = 20, 10  # how much what touches something is held back, turning and going across
 
 
 def drop(job):
@@ -28,12 +30,12 @@ def drop(job):
     space.gravity, space.iterations, space.collision_slop = (0, -2900), 20, 0.05
 
     def still(shape, friction):
-        shape.friction, shape.elasticity = friction, 0.11
+        shape.friction, shape.elasticity = friction, 0.22
         space.add(shape)
 
     still(pymunk.Segment(space.static_body, (-WIDTH, -4), (WIDTH, -4), 4), 0.9)
     for side in (-1, 1):
-        still(pymunk.Segment(space.static_body, (side * (WIDTH / 2 + 6), -10), (side * (WIDTH / 2 + 6), 900), 6), 0.2)
+        still(pymunk.Segment(space.static_body, (side * (WIDTH / 2 + 66), -10), (side * (WIDTH / 2 + 66), 900), 6), 0.2)
     corner, flat = TROPHY * 0.3, TROPHY * 0.2
     still(pymunk.Poly(space.static_body, [(x * flat, TROPHY / 2 + y * flat) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], radius=corner), 0.7)
 
@@ -44,10 +46,10 @@ def drop(job):
     order.insert(rnd.randrange(0, max(1, count // 3)), 0)
     mean = sum(sizes) / count
     # The first of them land beside the trophy, from it outward, and the rest on top, in a heap.
-    beside = min(2 * int((WIDTH - TROPHY) / 2 / (mean * 1.04)), round(count * 0.55 / 2) * 2)
+    beside = rnd.choice([2, 4, 4, 6]) if count > 6 else 2
     first, bodies = rnd.choice((-1, 1)), []
     over = max(1, count - beside)
-    spread = min(WIDTH / 2 - mean * 0.7, max(TROPHY * 0.3, over * mean * 0.27))
+    spread = rnd.uniform(0.35, 1) * (WIDTH / 2 - mean)
     slots = [(2 * (j + 0.5) / over - 1) * spread for j in range(over)]
     rnd.shuffle(slots)
     for k, index in enumerate(order):
@@ -60,12 +62,12 @@ def drop(job):
             across = slots[k - beside] + rnd.uniform(-9, 9)
         edge = WIDTH / 2 - size * 0.52
         body.position = (min(edge, max(-edge, across)), TOP + size * 0.75)
-        body.angle, body.angular_velocity, body.velocity = math.radians(rnd.uniform(-20, 20)), rnd.uniform(-2.2, 2.2), (rnd.uniform(-25, 25), -200)
+        body.angle, body.angular_velocity, body.velocity = math.radians(rnd.uniform(-14, 14)), rnd.uniform(-1.5, 1.5), (rnd.uniform(-25, 25), -200)
         corner = size * 0.27
         half = size / 2 - corner
         shape = pymunk.Poly(body, [(-half, -half), (half, -half), (half, half), (-half, half)], radius=corner)
-        shape.friction, shape.elasticity = 0.55, 0.16
-        bodies.append((body, shape, 0.06 + 0.34 * (k / max(1, count - 1)) ** 0.9))
+        shape.friction, shape.elasticity = 1.3, 0.12
+        bodies.append((body, shape, 0.04 + 0.46 * (k / max(1, count - 1)) ** 0.8 + rnd.uniform(0, 0.03)))
 
     track, falling = [[] for _ in bodies], set()
     for step in range(round(LENGTH / STEP) + 1):
@@ -77,25 +79,45 @@ def drop(job):
             if step % KEEP == 0:
                 track[k].append((time, body.position.x, body.position.y, math.degrees(body.angle)))
             if k in falling:
-                body.torque = body.moment * (-LEAN * math.sin(body.angle) - SWAY * body.angular_velocity)
-                # What still sways once the last is landing is calmed, so that it is over soon.
-                if time > 0.5:
-                    slower = math.exp(-STEP * CALM)
-                    body.angular_velocity *= slower
-                    body.velocity = (body.velocity.x * slower, body.velocity.y)
+                touching = []
+                body.each_arbiter(touching.append)
+                if touching:
+                    body.angular_velocity *= math.exp(-STEP * ROLL)
+                    body.velocity = (body.velocity.x * math.exp(-STEP * SLIDE), body.velocity.y)
         space.step(STEP)
 
+    track = [settle(t) for t in track]
+    # A square looks the same after a quarter turn, so one that rolls over starts turned, and its name ends upright.
+    track = [[(*p[:3], p[3] - 90 * round(t[-1][3] / 90)) for p in t] for t in track]
     ends = [t[-1] for t in track]
-    rest = max(p[0] for t, e in zip(track, ends) for p in t if math.hypot(p[1] - e[1], p[2] - e[2]) > 0.6 or abs(p[3] - e[3]) > 1)
+    rest = max(p[0] for t, e in zip(track, ends) for p in t if math.hypot(p[1] - e[1], p[2] - e[2]) > 1 or abs(p[3] - e[3]) > 1.6)
     tips, tops = [abs(e[3]) for e in ends], [e[2] + sizes[i] / 2 for e, i in zip(ends, order)]
     left, right = (max([t for t, e in zip(tops, ends) if e[1] * side > 0], default=0) for side in (-1, 1))
     heavier = abs(sum(e[1] > 0 for e in ends) - count / 2)
-    good = max(tips) < 24 and max(tops) < 150 and heavier <= 1 and max(math.hypot(*b.velocity) for b, _, _ in bodies) < 3
+    wide = max(abs(e[1]) + sizes[i] / 2 for e, i in zip(ends, order))
+    back = max(sways(t, rest) for t in track)
+    calm = back < 1 and max(math.hypot(*b.velocity) for b, _, _ in bodies) < 15 and rest <= (0.97 if count < 14 else 1.15)
+    good = calm and max(tips) < (34 if count < 14 else 41 if count < 20 else 45) and max(tops) < (152 if count < 14 else 158) and wide <= WIDTH / 2 + 4 and heavier <= (1 if count < 14 else 2)
     score = rest * 4 + max(tips) / 40 - 1.4 * sum(4 < t < 20 for t in tips) / count + abs(left - right) / 60 - 0.5 * any(e[2] > TROPHY and abs(e[1]) < TROPHY / 2 for e in ends)
     # Yours first, then as they fall, so that the last can be left out and nothing lies on air.
     own = order.index(0)
     kept = [own] + [k for k in range(count) if k != own]
     return (score if good else math.inf), seed, rest, [(sizes[order[k]], thin(track[k], rest)) for k in kept]
+
+
+def settle(track):
+    """Once it's about where it will lie, it goes straight there and stops, without the last sway and nudges of the pile."""
+    end = track[-1]
+    near = max([k for k, p in enumerate(track) if math.hypot(p[1] - end[1], p[2] - end[2]) > NEAR or abs(p[3] - end[3]) > TIPPED], default=0)
+    begin = track[near]
+    left = [1 - min(1, (p[0] - begin[0]) / STOP) for p in track]
+    return [p if k <= near else (p[0], *(e + (b - e) * left[k] ** 3 for b, e in zip(begin[1:], end[1:]))) for k, p in enumerate(track)]
+
+
+def sways(track, rest):
+    """How far it goes away from its place again in the last 0.3 seconds, after it was nearly there."""
+    off = [math.hypot(p[1] - track[-1][1], p[2] - track[-1][2]) for p in track if rest - 0.3 <= p[0] <= rest]
+    return max((b - a for k, a in enumerate(off) if a < NEAR for b in off[k:]), default=0)
 
 
 def thin(track, rest):
