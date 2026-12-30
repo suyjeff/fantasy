@@ -118,56 +118,46 @@ private struct About: View {
     }
 }
 
-/// Every team in the league, around what they play for. They drop from over the card and settle where they lie, once for each time
-/// the page is opened. Each place was set for a league of its size, so that nobody covers anybody.
+/// Every team in the league, on top of what they play for. The trophy stands at the foot of the picture, and they drop from over
+/// the card and pile up on it, once for each time the page is opened. Nobody covers anybody.
 private struct Everybody: View {
     private let teams: [TeamRef]
-    private let toss: Toss
+    private let fall: Fall
     @Binding private var isDown: Bool
-    private let tumble: Tumble
-    /// By how many teams there are. One takes a few milliseconds to work out.
-    private static var tumbles: [Int: Tumble] = [:]
+    /// By how many teams there are.
+    private static var falls: [Int: Fall] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(teams: [TeamRef], isDown: Binding<Bool>) {
-        toss = Toss.all.first { $0.places.count >= teams.count } ?? Toss.all[Toss.all.count - 1]
-        // Yours has the largest place, and the others an order that isn't the standings.
-        self.teams = Array((teams.filter(\.mine) + teams.filter { !$0.mine }.sorted { $0.id.rawValue < $1.id.rawValue }).prefix(toss.places.count))
         _isDown = isDown
-        let count = self.teams.count
-        tumble = Self.tumbles[count] ?? Tumble(Array(toss.places.prefix(count)), around: toss.middle, from: -toss.size.height / 2 - Card.inset - 2)
-        Self.tumbles[count] = tumble
+        fall = Self.falls[teams.count] ?? Fall(teams: teams.count)
+        Self.falls[teams.count] = fall
+        // Yours is the largest, and the others are in an order that isn't the standings.
+        self.teams = Array((teams.filter(\.mine) + teams.filter { !$0.mine }.sorted { $0.id.rawValue < $1.id.rawValue }).prefix(fall.count))
     }
 
     var body: some View {
         GeometryReader { room in
-            let scale = room.size.width / toss.size.width
+            let scale = room.size.width / Fall.width
             ZStack {
+                trophy(Fall.trophy * scale).position(x: room.size.width / 2, y: room.size.height - Fall.trophy * scale / 2)
                 ForEach(Array(teams.enumerated()), id: \.element.id) { index, team in
-                    Crest(team: team, size: toss.places[index].size * scale).modifier(falling(index + 1, scale, in: room.size))
+                    Crest(team: team, size: fall.place(index, at: 0).size * scale)
+                        .modifier(Falling(time: isDown ? fall.length : 0, index: index, fall: fall, scale: scale, room: room.size))
                 }
-                trophy(toss.middle.size * scale).modifier(falling(0, scale, in: room.size))
             }
-            .animation(reduceMotion ? nil : .linear(duration: Tumble.length), value: isDown)
+            // Even, because the fall has its own pace.
+            .animation(reduceMotion ? nil : .linear(duration: fall.length), value: isDown)
         }
-        .aspectRatio(toss.size.width / toss.size.height, contentMode: .fit)
-        .frame(maxWidth: toss.size.width)
-        .frame(maxWidth: .infinity)
-        // They come in at the card's own edge, with room to land in.
-        .padding([.top, .horizontal], Card.inset)
-        .padding(.bottom, 20)
+        .aspectRatio(Fall.width / Fall.height, contentMode: .fit)
+        // The card's whole width, so that they come in at its edge.
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: Card.radius, topTrailingRadius: Card.radius, style: .continuous))
         .padding([.top, .horizontal], -Card.inset)
-        .padding(.bottom, -20)
         .dynamicTypeSize(...DynamicTypeSize.large)
         // Once: coming back to the page doesn't drop them again.
         .onAppear { isDown = true }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-
-    private func falling(_ index: Int, _ scale: CGFloat, in room: CGSize) -> Falling {
-        Falling(time: isDown ? Tumble.length : 0, index: index, tumble: tumble, scale: scale, middle: CGPoint(x: room.width / 2, y: room.height / 2))
     }
 
     /// As the bracket's final is marked, in the shape of a team's picture.
@@ -182,9 +172,9 @@ private struct Everybody: View {
 private struct Falling: ViewModifier, Animatable {
     nonisolated var time: Double
     let index: Int
-    let tumble: Tumble
+    let fall: Fall
     let scale: CGFloat
-    let middle: CGPoint
+    let room: CGSize
 
     nonisolated var animatableData: Double {
         get { time }
@@ -192,54 +182,11 @@ private struct Falling: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let at = tumble.piece(index, at: time)
+        let at = fall.place(index, at: time)
         content
-            .rotationEffect(.degrees(at.turn))
-            .position(x: middle.x + at.x * scale, y: middle.y + at.y * scale)
+            .rotationEffect(.degrees(-at.turn))
+            .position(x: room.width / 2 + at.x * scale, y: room.height - at.y * scale)
     }
-}
-
-/// Where the pictures of a league lie around the trophy: each from the middle, with its size and how far it is turned. The first
-/// place is yours.
-private struct Toss {
-    let size: CGSize
-    let middle: Tumble.Piece
-    let places: [Tumble.Piece]
-
-    private init(_ width: CGFloat, _ height: CGFloat, middle: (CGFloat, CGFloat, CGFloat, CGFloat), _ places: [(CGFloat, CGFloat, CGFloat, CGFloat)]) {
-        size = CGSize(width: width, height: height)
-        self.middle = Tumble.Piece(x: middle.0, y: middle.1, size: middle.2, turn: middle.3)
-        self.places = places.map { Tumble.Piece(x: $0.0, y: $0.1, size: $0.2, turn: $0.3) }
-    }
-
-    /// By how many teams there are. An odd one out leaves the last place empty.
-    static let all = [
-        Toss(272, 155, middle: (25, 13, 74, 0), [
-            (103, -21, 62, -4), (-49, 40, 58, 5), (-106, 2, 52, 10), (93, 47, 56, 4), (-43, -23, 50, -4), (41, -52, 48, 4),
-        ]),
-        Toss(313, 180, middle: (3, 1, 72, 0), [
-            (-122, 1, 58, 12), (74, -32, 54, 4), (-64, 35, 48, -4), (73, 31, 52, -6), (16, -65, 46, -4), (130, -2, 50, 4),
-            (-61, -15, 42, -4), (21, 67, 44, -4),
-        ]),
-        Toss(290, 177, middle: (-1, 4, 70, 0), [
-            (62, -58, 54, 8), (118, 26, 50, 6), (-110, -25, 44, 8), (66, -1, 48, 9), (-62, -21, 42, 8), (-119, 24, 46, 8),
-            (-67, 29, 38, -10), (59, 52, 40, -4), (-14, 65, 44, 4), (115, -28, 36, -14),
-        ]),
-        Toss(264, 165, middle: (2, 4, 66, 0), [
-            (-64, 26, 52, 4), (-57, -28, 46, 4), (111, 27, 40, 4), (-4, -59, 44, -4), (63, -5, 38, -7), (-106, -39, 42, 4),
-            (-114, 44, 34, -4), (49, -49, 36, 4), (63, 41, 40, -13), (-112, 5, 32, -5), (5, 63, 36, -4), (109, -18, 38, 6),
-        ]),
-        Toss(297, 156, middle: (13, -2, 62, 0), [
-            (120, 16, 48, -13), (67, 37, 42, 4), (-126, 12, 38, -10), (-80, -9, 40, 5), (14, -56, 36, 4), (10, 57, 40, -4),
-            (58, -50, 32, 12), (-52, 36, 34, 4), (-37, -54, 38, -16), (-121, -30, 30, -4), (69, -8, 34, -4), (108, -29, 36, -13),
-            (-39, -4, 32, 4), (-78, -53, 30, -13),
-        ]),
-        Toss(299, 157, middle: (-6, 11, 60, 0), [
-            (-64, -36, 44, -7), (90, -19, 40, 11), (129, 13, 36, 10), (-13, -44, 38, 4), (32, -59, 34, -12), (-61, 48, 38, -6),
-            (87, 25, 30, -7), (-132, 13, 32, 5), (-110, -29, 36, -9), (-95, 13, 28, -8), (-59, 8, 32, -5), (-102, 51, 34, -6),
-            (48, 12, 30, -12), (46, -24, 30, -13), (6, 63, 28, -5), (47, 49, 32, -9),
-        ]),
-    ]
 }
 
 /// Your odds under the picks, and what they are worked out from: the results picked, which can all be cleared, and how much luck
