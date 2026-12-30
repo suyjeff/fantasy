@@ -8,6 +8,16 @@ public enum Icon: String, CaseIterable, Sendable {
 
   /// The five tabs have a filled drawing too, for the one that is open.
   public static let tabs: [Icon] = [.week, .team, .trades, .league, .search]
+  /// How far one that weighs more at one side is moved to look centered, as a share of its size: a cup has its bowl at the top, a whistle
+  /// at the left.
+  public var lean: (x: Double, y: Double) {
+    switch self {
+    case .league, .trophy: (0, 0.035)
+    case .week: (0.025, 0)
+    case .team: (0, 0.012)
+    default: (0, 0)
+    }
+  }
   public var name: String { rawValue }
   public var filled: String { Self.tabs.contains(self) ? "\(rawValue)-filled" : rawValue }
 }

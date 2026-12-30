@@ -17,7 +17,7 @@ public struct LoadingTile: View {
 
   public var body: some View {
     ZStack {
-      IconImage(shown, size: 30)
+      IconImage(shown, size: 30).centered()
         .frame(width: 60, height: 60)
         .id(shown)
         .transition(reduceMotion ? .opacity : .morph)

@@ -283,7 +283,7 @@ struct ChampionCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Crest(team: team, size: 92)
                         .overlay(alignment: .bottomTrailing) {
-                            IconImage(.trophy, size: 24)
+                            IconImage(.trophy, size: 24).centered()
                                 .foregroundStyle(Ink.gold)
                                 .frame(width: 42, height: 42)
                                 .background(Ink.onGold, in: .circle)
@@ -307,11 +307,13 @@ struct ChampionCard: View {
         Beside(spacing: Card.seam) {
             ForEach(Array(rounds.enumerated()), id: \.offset) { index, round in
                 let (first, last) = (index == 0, index == rounds.count - 1)
-                VStack(alignment: .leading, spacing: 2) {
+                let edge = Joined.edge(index, of: rounds.count, stacked: size.isAccessibilitySize)
+                VStack(alignment: edge, spacing: 2) {
                     Text(round.name).textRole(.detail)
                     HStack(spacing: 6) {
-                        if let opponent = round.opponent { Crest(team: opponent, size: 20) }
+                        if edge != .trailing, let opponent = round.opponent { Crest(team: opponent, size: 20) }
                         Text(round.result).textRole(.smallFigure)
+                        if edge == .trailing, let opponent = round.opponent { Crest(team: opponent, size: 20) }
                     }
                     .frame(minHeight: 22)
                 }
@@ -319,7 +321,7 @@ struct ChampionCard: View {
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: Alignment(horizontal: edge, vertical: .center))
                 .background(
                     .white.opacity(0.35),
                     in: UnevenRoundedRectangle(

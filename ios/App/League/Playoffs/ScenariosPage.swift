@@ -162,10 +162,10 @@ private struct Everybody: View {
 
     /// In the shape of a team's picture.
     private func trophy(_ size: CGFloat) -> some View {
-        IconImage(.trophy, size: size * 0.6)
+        IconImage(.trophy, size: size * 0.6).centered()
             .foregroundStyle(Ink.trophy)
             .frame(width: size, height: size)
-            .background(Ink.gold.opacity(0.26), in: .rect(cornerRadius: size * 0.3, style: .continuous))
+            .background(Ink.gold.opacity(0.26), in: CrestPicture.shape(size))
     }
 }
 

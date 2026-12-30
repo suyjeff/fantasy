@@ -131,7 +131,7 @@ private struct FinalCard: View {
         .onPage()
     }
 
-    private static let edge: CGFloat = 6
+    private static let edge: CGFloat = 9
 
     /// Both are one size. Outside the white the card shows, so that the one in front stands clear of the other.
     private func crest(_ team: TeamRef, leaning: Double, won: Bool) -> some View {
@@ -139,8 +139,9 @@ private struct FinalCard: View {
         return Crest(team: team, size: size)
             .background {
                 if won {
-                    RoundedRectangle(cornerRadius: size * 0.3 + edge + 4, style: .continuous).fill(Ink.gold).padding(-edge - 4)
-                    RoundedRectangle(cornerRadius: size * 0.3 + edge, style: .continuous).fill(.white).padding(-edge)
+                    // Drawn along the picture's own outline, so that it is as wide around the corners as along the sides.
+                    CrestPicture.shape(size).stroke(Ink.gold, lineWidth: (edge + 4) * 2)
+                    CrestPicture.shape(size).stroke(.white, lineWidth: edge * 2)
                 }
             }
             .rotationEffect(.degrees(leaning))

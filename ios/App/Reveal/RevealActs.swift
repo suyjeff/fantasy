@@ -51,7 +51,7 @@ struct Presenter: View {
                 if let team {
                     Crest(team: team.team, size: 48)
                         .overlay(alignment: .bottomTrailing) {
-                            if look == .first { IconImage(.league, size: 15).foregroundStyle(Ink.gold).frame(width: 26, height: 26).background(Ink.onGold, in: .circle).offset(x: 7, y: 7) }
+                            if look == .first { IconImage(.league, size: 15).centered().foregroundStyle(Ink.gold).frame(width: 26, height: 26).background(Ink.onGold, in: .circle).offset(x: 7, y: 7) }
                         }
                         .id(team.team.id)
                         .transition(.scale(scale: 0.8).combined(with: .opacity))

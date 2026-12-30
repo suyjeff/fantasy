@@ -156,7 +156,7 @@ private struct PairMiddle: View {
       case .versus: circle { Text("vs").lettering(isSmall ? 12 : 14) }
       case .swap: circle { IconImage(.swap, size: 18).rotationEffect(.degrees(isStacked ? 0 : 90)) }
       case .gold(let icon):
-        circle { IconImage(icon, size: 18).foregroundStyle(Ink.warn).frame(width: 32, height: 32).background(Ink.gold.opacity(0.2), in: .circle) }
+        circle { IconImage(icon, size: 18).centered().foregroundStyle(Ink.warn).frame(width: 32, height: 32).background(Ink.gold.opacity(0.2), in: .circle) }
       case .none: EmptyView()
       }
     }
@@ -366,7 +366,7 @@ public struct WonMark: View {
   public init() {}
 
   public var body: some View {
-    IconImage(.trophy, size: 15, relativeTo: .footnote)
+    IconImage(.trophy, size: 15, relativeTo: .footnote).centered()
       .foregroundStyle(Behind())
       .frame(width: side, height: side)
       .background(Ink.words, in: .circle)

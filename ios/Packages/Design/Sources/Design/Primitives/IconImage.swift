@@ -26,4 +26,10 @@ public struct IconImage: View {
   public var body: some View {
     Image(icon).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
   }
+
+  /// For an icon alone in the middle of a shape: one that is heavier at one side is moved until it looks centered.
+  public func centered() -> some View {
+    let (x, y) = icon.lean
+    return offset(x: size * x, y: size * y)
+  }
 }

@@ -227,28 +227,39 @@ private struct FinalPair: View {
 
     var body: some View {
         Pair(.small, mine: game.a.team?.mine == true ? .first : game.b.team?.mine == true ? .second : nil, mark: .gold(.trophy)) { place in
-            let side = place == .first ? game.a : game.b
-            if let team = side.team {
-                let (figure, won) = (BracketWords.figure(side, in: game), game.winner == team.id)
-                Opens(.team(team.id), said: Spoken.sentence([team.name, figure.map(Spoken.figure), won ? "champion" : nil]), press: .tile) {
-                    VStack(alignment: place == .second ? .trailing : .leading, spacing: 4) {
-                        Outward(spacing: 7) {
-                            Crest(team: team, size: 26)
-                            Text(team.name).textRole(.label).lineLimit(2).minimumScaleFactor(0.8)
-                        }
-                        if let figure { Text(figure).textRole(.large, quiet: game.state == .upcoming).foregroundStyle(game.state == .upcoming ? Ink.detail : .words).lineLimit(1) }
+            FinalHalf(side: place == .first ? game.a : game.b, game: game, before: before)
+        }
+    }
+}
+
+private struct FinalHalf: View {
+    let side: BracketSide
+    let game: BracketGame
+    let before: ArraySlice<BracketDraw.Round>
+    @Environment(\.trails) private var trails
+
+    var body: some View {
+        let edge: HorizontalAlignment = trails ? .trailing : .leading
+        if let team = side.team {
+            let (figure, won) = (BracketWords.figure(side, in: game), game.winner == team.id)
+            Opens(.team(team.id), said: Spoken.sentence([team.name, figure.map(Spoken.figure), won ? "champion" : nil]), press: .tile) {
+                VStack(alignment: edge, spacing: 4) {
+                    Outward(spacing: 7) {
+                        Crest(team: team, size: 26)
+                        Text(team.name).textRole(.label).lineLimit(2).minimumScaleFactor(0.8)
                     }
-                    .frame(maxWidth: .infinity, alignment: place == .second ? .trailing : .leading)
+                    if let figure { Text(figure).textRole(.large, quiet: game.state == .upcoming).foregroundStyle(game.state == .upcoming ? Ink.detail : .words).lineLimit(1) }
                 }
-            } else {
-                let reach = BracketWords.reach(side, before)
-                VStack(alignment: place == .second ? .trailing : .leading, spacing: 5) {
-                    if !reach.isEmpty { Feeders(teams: reach) }
-                    if reach.isEmpty { Text(BracketWords.open(side)).detailed() }
-                }
-                .frame(minHeight: 34)
-                .said(reach.isEmpty ? BracketWords.open(side) : "One of \(TradeWords.list(reach.map(\.name)))")
+                .frame(maxWidth: .infinity, alignment: trails ? .trailing : .leading)
             }
+        } else {
+            let reach = BracketWords.reach(side, before)
+            VStack(alignment: edge, spacing: 5) {
+                if !reach.isEmpty { Feeders(teams: reach) }
+                if reach.isEmpty { Text(BracketWords.open(side)).detailed() }
+            }
+            .frame(minHeight: 34)
+            .said(reach.isEmpty ? BracketWords.open(side) : "One of \(TradeWords.list(reach.map(\.name)))")
         }
     }
 }

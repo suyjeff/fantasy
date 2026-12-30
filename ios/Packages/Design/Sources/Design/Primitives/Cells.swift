@@ -7,8 +7,15 @@ extension View {
   }
 }
 
-/// The corners of one of several shapes joined into one: round where the whole ends, nearly square where two meet.
-enum Joined {
+/// One of several shapes joined into one: round where the whole ends, nearly square where two meet, and its words at the whole's
+/// own edges. The first starts at the left, the last ends at the right, and one between them is centered.
+public enum Joined {
+  public static func edge(_ index: Int, of count: Int, stacked: Bool = false) -> HorizontalAlignment {
+    stacked || index == 0 ? .leading : index == count - 1 ? .trailing : .center
+  }
+
+  public static func lines(_ edge: HorizontalAlignment) -> TextAlignment { edge == .trailing ? .trailing : edge == .center ? .center : .leading }
+
   static func shape(first: Bool, last: Bool, stacked: Bool = false, outer: CGFloat, inner: CGFloat) -> UnevenRoundedRectangle {
     let (start, end) = (first ? outer : inner, last ? outer : inner)
     return UnevenRoundedRectangle(
@@ -19,7 +26,7 @@ enum Joined {
 /// A few figures side by side, each over what it is. On a hero each has a box; on a card they stand on the card itself, which
 /// is box enough, unless they are ways a thing can go or parts of a whole, `nested`. There a gain, a loss and next to no change
 /// each have a colour and a mark.
-/// One over another at the accessibility sizes.
+/// The first and the last read from their own edges, as a `Pair`'s sides do. One over another at the accessibility sizes.
 public struct StatCells: View {
   private let items: [StatItem]
   private let nested: Bool
@@ -35,7 +42,8 @@ public struct StatCells: View {
     layout {
       ForEach(Array(items.enumerated()), id: \.offset) { index, item in
         let (ink, fill) = nested ? Self.colors(item.tone) : (.words, .box), colored = fill != .box
-        VStack(alignment: .leading, spacing: 2) {
+        let edge = Joined.edge(index, of: items.count, stacked: stacked)
+        VStack(alignment: edge, spacing: 2) {
           HStack(alignment: .firstTextBaseline, spacing: 4) {
             if colored {
               if item.tone == .warn { IconImage(.even, size: 15, relativeTo: .footnote) } else { Caret(up: item.tone == .pos) }
@@ -47,10 +55,10 @@ public struct StatCells: View {
           Text(item.label).textRole(.detail).foregroundStyle(colored ? ink : .detail).fixedSize(horizontal: false, vertical: true)
           if let note = item.note { written(note).fixedSize(horizontal: false, vertical: true) }
         }
-        .multilineTextAlignment(.leading)
+        .multilineTextAlignment(Joined.lines(edge))
         .padding(.horizontal, boxed ? 14 : 0)
         .padding(.vertical, boxed ? 12 : 0)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Alignment(horizontal: edge, vertical: .top))
         .foregroundStyle(ink)
         .modifier(Boxed(fill: boxed ? fill : nil, first: stacked || index == 0, last: stacked || index == items.count - 1))
         .accessibilityElement(children: .ignore)
@@ -132,12 +140,13 @@ public struct FigureTiles: View {
     layout {
       ForEach(Array(items.enumerated()), id: \.element) { index, item in
         let (ink, fill): (Ink, Ink) = item.tone == .pos ? (.gain, .gainFill) : item.tone == .neg ? (.loss, .lossFill) : (.words, .panel)
-        let side: HorizontalAlignment = stacked || index == 0 ? .leading : index == items.count - 1 ? .trailing : .center
+        let side = Joined.edge(index, of: items.count, stacked: stacked)
         let shape = Joined.shape(first: index == 0, last: index == items.count - 1, stacked: stacked, outer: 28, inner: 8)
         VStack(alignment: side, spacing: 0) {
           Text(item.value).textRole(.large).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText())
           Text(item.label).textRole(.label)
         }
+        .multilineTextAlignment(Joined.lines(side))
         .foregroundStyle(ink)
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: side, vertical: .center))
         .padding(.horizontal, 20)
