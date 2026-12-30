@@ -162,10 +162,10 @@ public enum BracketWords {
       return Won(name: name, result: by ?? "Won", opponent: lost.team)
     }
   }
-  /// "131.2–118.6", the champion's first.
-  public static func finalScore(_ draw: BracketDraw) -> String? {
+  /// What the two in the final scored.
+  public static func finalScore(_ draw: BracketDraw) -> FinalScore? {
     guard let champion = draw.champion?.id, let (won, lost) = draw.rounds.last?.games.first(where: { $0.path && $0.winner == champion }).flatMap(sides) else { return nil }
-    return won.points.isNone || lost.points.isNone ? nil : "\(won.points.text)–\(lost.points.text)"
+    return FinalScore(won.points, lost.points)
   }
   private static func sides(_ game: BracketGame) -> (won: BracketSide, lost: BracketSide)? {
     game.winner == nil ? nil : game.a.team?.id == game.winner ? (game.a, game.b) : (game.b, game.a)
@@ -194,12 +194,24 @@ public enum BracketWords {
   }
 }
 
+/// A title game's two scores: never one text, which reads as one number.
+public struct FinalScore: Equatable, Sendable {
+  public let won: String
+  public let lost: String
+
+  public init?(_ won: Figure, _ lost: Figure) {
+    guard !won.isNone, !lost.isNone else { return nil }
+    (self.won, self.lost) = (won.text, lost.text)
+  }
+
+  public var spoken: String { "\(won) to \(lost)" }
+}
+
 public enum ChampionWords {
-  /// "3rd seed, beat Mono Labels, 2 titles".
-  public static func detail(_ title: ChampionsSlice.Title) -> String {
-    let beat = title.runnerUp.map { "beat \($0.name)" }
-    let line = [title.champion.seed.map { "\(place($0)) seed" }, beat, title.won > 1 ? "\(title.won) titles" : nil].compactMap { $0 }.joined(separator: ", ")
-    return line.prefix(1).uppercased() + line.dropFirst()
+  /// "3rd seed, 2 titles", or nil when neither is known or worth saying.
+  public static func detail(_ title: ChampionsSlice.Title) -> String? {
+    let facts = [title.champion.seed.map { "\(place($0)) seed" }, title.won > 1 ? "\(title.won) titles" : nil].compactMap { $0 }
+    return facts.isEmpty ? nil : facts.joined(separator: ", ")
   }
   private static func place(_ rank: Int) -> String {
     let words = NumberFormatter()
@@ -208,11 +220,7 @@ public enum ChampionWords {
   }
   /// "Beat Mono Labels in the final".
   public static func beat(_ title: ChampionsSlice.Title) -> String? { title.runnerUp.map { "Beat \($0.name) in the final" } }
-  /// "131.2–118.6".
-  public static func score(_ title: ChampionsSlice.Title) -> String? {
-    guard let other = title.runnerUp, !title.champion.points.isNone, !other.points.isNone else { return nil }
-    return "\(title.champion.points.text)–\(other.points.text)"
-  }
+  public static func score(_ title: ChampionsSlice.Title) -> FinalScore? { title.runnerUp.flatMap { FinalScore(title.champion.points, $0.points) } }
   /// "2 lost finals".
   public static func lost(_ seed: ChampionsSlice.Seed) -> String? { seed.lost == 0 ? nil : "\(seed.lost) lost \(seed.lost == 1 ? "final" : "finals")" }
 }

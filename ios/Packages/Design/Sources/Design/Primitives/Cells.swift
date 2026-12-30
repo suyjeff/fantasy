@@ -16,7 +16,7 @@ public enum Joined {
 
   public static func lines(_ edge: HorizontalAlignment) -> TextAlignment { edge == .trailing ? .trailing : edge == .center ? .center : .leading }
 
-  static func shape(first: Bool, last: Bool, stacked: Bool = false, outer: CGFloat, inner: CGFloat) -> UnevenRoundedRectangle {
+  public static func shape(first: Bool, last: Bool, stacked: Bool = false, outer: CGFloat, inner: CGFloat) -> UnevenRoundedRectangle {
     let (start, end) = (first ? outer : inner, last ? outer : inner)
     return UnevenRoundedRectangle(
       topLeadingRadius: start, bottomLeadingRadius: stacked ? end : start, bottomTrailingRadius: end, topTrailingRadius: stacked ? start : end, style: .continuous)

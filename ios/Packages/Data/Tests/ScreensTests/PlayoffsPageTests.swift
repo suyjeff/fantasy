@@ -78,7 +78,7 @@ import Testing
     (draw.rounds, draw.champion) = ([round], round.byes[0])
     #expect(BracketWords.run(draw) == [.init(name: "Quarterfinal", result: "Bye")] && BracketWords.finalScore(draw) == nil)
     draw.champion = team
-    #expect(BracketWords.run(draw) == [.init(name: "Quarterfinal", result: "+12.4", opponent: game.a.team)] && BracketWords.finalScore(draw) == "102.5–90.1")
+    #expect(BracketWords.run(draw) == [.init(name: "Quarterfinal", result: "+12.4", opponent: game.a.team)] && BracketWords.finalScore(draw)?.spoken == "102.5 to 90.1")
     let recap = try JSONDecoder().decode(RoundRecapSlice.TitleOdds.self, from: Data("""
       {"team":\(String(decoding: JSONEncoder().encode(team), as: UTF8.self)),"now":{"n":0.41,"text":"41%"},"was":{"n":0.28,"text":"28%"}}
       """.utf8))
@@ -103,8 +103,8 @@ import Testing
       {"titles":[{"season":"2025","champion":{"name":"A","avatar":null,"seed":3,"points":{"n":131.2,"text":"131.2"},"team":null},"runnerUp":{"name":"B","avatar":null,"seed":1,"points":{"n":118.6,"text":"118.6"},"team":null},"won":2},
       {"season":"2024","champion":{"name":"A","avatar":null,"seed":null,"points":{"n":null,"text":"–"},"team":null},"runnerUp":null,"won":1}],"seeds":[{"seed":1,"won":1,"lost":2}]}
       """#.utf8))
-    #expect(ChampionWords.detail(slice.titles[0]) == "3rd seed, beat B, 2 titles" && ChampionWords.score(slice.titles[0]) == "131.2–118.6")
-    #expect(ChampionWords.detail(slice.titles[1]) == "" && ChampionWords.score(slice.titles[1]) == nil)
+    #expect(ChampionWords.detail(slice.titles[0]) == "3rd seed, 2 titles" && ChampionWords.score(slice.titles[0])?.spoken == "131.2 to 118.6")
+    #expect(ChampionWords.detail(slice.titles[1]) == nil && ChampionWords.score(slice.titles[1]) == nil)
     #expect(ChampionWords.lost(slice.seeds[0]) == "2 lost finals" && ChampionWords.beat(slice.titles[0]) == "Beat B in the final")
   }
   @Test("There is something to play with only while games are left") func plays() throws {

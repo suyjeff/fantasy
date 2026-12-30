@@ -176,8 +176,8 @@ private struct MomentLine: View {
             }
             .frame(minHeight: line)
             if let game = moment.game {
-                side(game.winner, game.scores.winner, won: true)
-                side(game.loser, game.scores.loser, won: false)
+                FinishedSide(crest: Crest(team: game.winner, size: 24), name: game.winner.name, score: game.scores.winner, won: true)
+                FinishedSide(crest: Crest(team: game.loser, size: 24), name: game.loser.name, score: game.scores.loser, won: false)
             } else {
                 HStack(alignment: .top, spacing: 10) {
                     Crest(team: moment.story.a, size: 24)
@@ -206,12 +206,20 @@ private struct MomentLine: View {
         default: .neutral
         }
     }
+}
 
-    private func side(_ team: TeamRef, _ score: String, won: Bool) -> some View {
+/// One team of a game that is over, on a line of its own under or over the other's.
+struct FinishedSide<Art: View>: View {
+    let crest: Art
+    let name: String
+    let score: String?
+    let won: Bool
+
+    var body: some View {
         HStack(spacing: 10) {
-            Crest(team: team, size: 24)
-            Text(team.name).textRole(won ? .title : .body).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-            Text(score).textRole(.figure, quiet: !won).fixedSize()
+            crest
+            Text(name).textRole(won ? .title : .body).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+            if let score { Text(score).textRole(.figure, quiet: !won).fixedSize() }
         }
         .foregroundStyle(won ? Ink.words : .detail)
         .frame(minHeight: 30)

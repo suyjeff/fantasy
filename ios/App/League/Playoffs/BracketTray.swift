@@ -54,9 +54,12 @@ private struct BracketPage: View {
             if let champion = draw.champion {
                 if title {
                     let run = BracketWords.run(draw), beaten = run.last?.opponent
+                    let final = beaten.flatMap { team in
+                        BracketWords.finalScore(draw).map { ChampionCard.Final(score: $0, loser: CrestPicture(team.picture, name: team.name, id: team.id.rawValue, size: 28)) }
+                    }
                     ChampionCard(
-                        team: champion, line: beaten.map { "Beat \($0.name) in the final" }, score: BracketWords.finalScore(draw),
-                        rounds: run.map { .init(name: $0.name, result: $0.result, opponent: $0.opponent) })
+                        team: champion, line: beaten.map { "Beat \($0.name) in the final" }, final: final,
+                        rounds: (final == nil ? run : run.dropLast()).map { .init(name: $0.name, result: $0.result, opponent: $0.opponent) })
                 } else {
                     Panel(draw.name) { TeamLine(team: champion, detail: "Winner") {} }
                 }

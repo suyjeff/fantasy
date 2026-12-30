@@ -260,24 +260,29 @@ struct ChampionCard: View {
         static func == (a: Round, b: Round) -> Bool { a.name == b.name && a.result == b.result }
         func hash(into hasher: inout Hasher) { hasher.combine(name) }
     }
+    /// The game that took it: what each scored, and whose picture stands beside the other score.
+    struct Final {
+        let score: FinalScore
+        let loser: CrestPicture
+    }
 
     let team: TeamRef
     var title = "Champion"
     /// "Beat Mono Labels in the final".
     var line: String?
-    var score: String?
+    var final: Final?
+    /// The rounds before the final.
     var rounds: [Round] = []
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        Opens(.team(team.id), said: Spoken.sentence([title, team.name, line, score.map(Spoken.figure)] + rounds.map { "\($0.name), \(Spoken.figure($0.result))" }), press: .tile) {
+        Opens(.team(team.id), said: Spoken.sentence([title, team.name, line, final?.score.spoken] + rounds.map { "\($0.name), \(Spoken.figure($0.result))" }), press: .tile) {
             VStack(alignment: .leading, spacing: 22) {
                 Beside(alignment: .top, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(title).textRole(.label)
                         Text(team.name).textRole(.hero).lineLimit(size.isAccessibilitySize ? nil : 3).minimumScaleFactor(0.7)
                         if let line { Text(line).textRole(.body) }
-                        if let score { Text(score).textRole(.figure).padding(.top, 4) }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -292,7 +297,12 @@ struct ChampionCard: View {
                         }
                         .padding(.trailing, 6)
                 }
-                if !rounds.isEmpty { run }
+                if !rounds.isEmpty || final != nil {
+                    VStack(spacing: Card.seam) {
+                        if !rounds.isEmpty { run }
+                        if let final { scores(final) }
+                    }
+                }
             }
             .multilineTextAlignment(.leading)
             .foregroundStyle(Ink.onGold)
@@ -303,31 +313,53 @@ struct ChampionCard: View {
         .onPage()
     }
 
+    /// Two sides, as in any game: whoever won first and in full, the other lighter.
+    private func scores(_ final: Final) -> some View {
+        Beside(spacing: Card.seam) {
+            let trails = !size.isAccessibilitySize
+            tile(0, of: 2) {
+                HStack(spacing: 10) {
+                    Crest(team: team, size: 28)
+                    Text(final.score.won).textRole(.figure)
+                }
+            }
+            tile(1, of: 2) {
+                HStack(spacing: 10) {
+                    if !trails { final.loser }
+                    Text(final.score.lost).textRole(.figure, quiet: true)
+                    if trails { final.loser }
+                }
+            }
+        }
+    }
+
     private var run: some View {
         Beside(spacing: Card.seam) {
             ForEach(Array(rounds.enumerated()), id: \.offset) { index, round in
-                let (first, last) = (index == 0, index == rounds.count - 1)
                 let edge = Joined.edge(index, of: rounds.count, stacked: size.isAccessibilitySize)
-                VStack(alignment: edge, spacing: 2) {
-                    Text(round.name).textRole(.detail)
-                    HStack(spacing: 6) {
-                        if edge != .trailing, let opponent = round.opponent { Crest(team: opponent, size: 20) }
-                        Text(round.result).textRole(.smallFigure)
-                        if edge == .trailing, let opponent = round.opponent { Crest(team: opponent, size: 20) }
+                tile(index, of: rounds.count) {
+                    VStack(alignment: edge, spacing: 2) {
+                        Text(round.name).textRole(.detail)
+                        HStack(spacing: 6) {
+                            if edge != .trailing, let opponent = round.opponent { Crest(team: opponent, size: 20) }
+                            Text(round.result).textRole(.smallFigure)
+                            if edge == .trailing, let opponent = round.opponent { Crest(team: opponent, size: 20) }
+                        }
+                        .frame(minHeight: 22)
                     }
-                    .frame(minHeight: 22)
                 }
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: Alignment(horizontal: edge, vertical: .center))
-                .background(
-                    .white.opacity(0.35),
-                    in: UnevenRoundedRectangle(
-                        topLeadingRadius: first ? 16 : 5, bottomLeadingRadius: first ? 16 : 5, bottomTrailingRadius: last ? 16 : 5, topTrailingRadius: last ? 16 : 5,
-                        style: .continuous))
             }
         }
+    }
+
+    private func tile(_ index: Int, of count: Int, @ViewBuilder content: () -> some View) -> some View {
+        let stacked = size.isAccessibilitySize
+        return content()
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: Alignment(horizontal: Joined.edge(index, of: count, stacked: stacked), vertical: .center))
+            .background(.white.opacity(0.35), in: Joined.shape(first: index == 0, last: index == count - 1, stacked: stacked, outer: 16, inner: 5))
     }
 }
