@@ -319,14 +319,14 @@ struct ChampionCard: View {
             let trails = !size.isAccessibilitySize
             tile(0, of: 2) {
                 HStack(spacing: 10) {
-                    Crest(team: team, size: 28)
-                    Text(final.score.won).textRole(.figure)
+                    Crest(team: team, size: 32)
+                    Text(final.score.won).textRole(.large)
                 }
             }
             tile(1, of: 2) {
                 HStack(spacing: 10) {
                     if !trails { final.loser }
-                    Text(final.score.lost).textRole(.figure, quiet: true)
+                    Text(final.score.lost).textRole(.large, quiet: true)
                     if trails { final.loser }
                 }
             }
@@ -360,6 +360,6 @@ struct ChampionCard: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: Alignment(horizontal: Joined.edge(index, of: count, stacked: stacked), vertical: .center))
-            .background(.white.opacity(0.35), in: Joined.shape(first: index == 0, last: index == count - 1, stacked: stacked, outer: 16, inner: 5))
+            .background { Joined.shape(first: index == 0, last: index == count - 1, stacked: stacked, outer: 16, inner: 5).fill(.white.opacity(0.35)) }
     }
 }

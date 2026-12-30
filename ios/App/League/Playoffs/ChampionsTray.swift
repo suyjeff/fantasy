@@ -56,7 +56,7 @@ private struct ChampionsPage: View {
 
     private func final(_ title: ChampionsSlice.Title) -> ChampionCard.Final? {
         guard let loser = title.runnerUp, let score = ChampionWords.score(title) else { return nil }
-        return .init(score: score, loser: crest(loser, size: 28))
+        return .init(score: score, loser: crest(loser, size: 32))
     }
 
     /// The year, then its final as a game: whoever won over whoever they beat, each with their score.
