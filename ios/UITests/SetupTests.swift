@@ -119,6 +119,28 @@ final class SetupTests: XCTestCase {
         }
     }
 
+    @MainActor func testIcon() throws {
+        continueAfterFailure = true
+        let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for (icon, appearance) in [("Green", "light"), ("Purple", "dark")] {
+            let app = try open("wk13", "-appearance", appearance)
+            settings(app)
+            let choice = app.buttons["icon \(icon)"].firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 10), "There is no \(icon) icon")
+            choice.tap()
+            // iOS says so itself.
+            let said = phone.alerts.buttons.firstMatch
+            XCTAssertTrue(said.waitForExistence(timeout: 20), "The icon didn't change")
+            keep(phone.screenshot(), as: "icon-said-\(appearance)")
+            said.tap()
+            XCTAssertTrue(choice.wait(for: \.isSelected, toEqual: true, timeout: 10), "\(icon) isn't marked")
+            keep(app.screenshot(), as: "settings-icon-\(appearance)")
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 2)
+            keep(phone.screenshot(), as: "icon-\(icon.lowercased())")
+        }
+    }
+
     @MainActor func testEraseEverything() throws {
         continueAfterFailure = true
         let app = launch("-clean")

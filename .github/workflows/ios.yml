@@ -72,6 +72,7 @@ jobs:
           ls $APP/PlugIns/Widgets.appex/Info.plist
           # Apple refuses an upload that lacks these.
           [ -n "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw $APP/Info.plist)" ]
+          plutil -extract CFBundleIcons.CFBundleAlternateIcons.AppIconGreen json -o - $APP/Info.plist
           plutil -lint $APP/PrivacyInfo.xcprivacy $APP/PlugIns/Widgets.appex/PrivacyInfo.xcprivacy
           [ "$(plutil -extract ITSAppUsesNonExemptEncryption raw $APP/Info.plist)" = false ]
 
