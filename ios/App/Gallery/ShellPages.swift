@@ -49,6 +49,11 @@ struct RowsPage: View {
             Cutoff("Top 6 make the playoffs")
             ListRow(Longest.team, place: 12, detail: "Bartholomew Featherstone") { CrestPicture(nil, name: Longest.team, id: "2") } figures: { RowFigures("31%", under: "6-5") }
         }
+        Panel("Runs of Games") {
+            ForEach([4, 3, 2, 1, 0], id: \.self) { wins in
+                ListRow("\(wins)-\(4 - wins)") { GamesBadge(wins: wins, losses: 4 - wins) } detail: {} figures: {}
+            }
+        }
         Panel("Figures") {
             FigureRow("Projected", "104.2", unit: "pts")
             FigureRow("Your gain", "+3.2", unit: "pts/wk", tone: .pos)

@@ -11,14 +11,13 @@ import Testing
 
   @Test("A side picked twice is left to chance again, and the other side takes it over") func toggles() {
     var arg = WhatIfArg()
-    #expect(WhatIfWords.untouched(arg) && WhatIfWords.count(arg) == "No results picked")
+    #expect(WhatIfWords.count(arg) == "No results picked")
     arg = WhatIfWords.toggled(arg, "13:4:8", winner: "4")
     #expect(WhatIfWords.picked(arg, "13:4:8") == "4" && WhatIfWords.count(arg) == "1 result picked")
     arg = WhatIfWords.toggled(arg, "13:4:8", winner: "8")
     #expect(arg.picks == [Pick("13:4:8", winner: "8")])
     arg = WhatIfWords.toggled(arg, "13:4:8", winner: "8")
-    #expect(WhatIfWords.untouched(arg))
-    #expect(WhatIfWords.count(WhatIfArg(luck: .chaos)) == "No results picked, chaos luck")
+    #expect(WhatIfWords.count(arg) == "No results picked")
   }
   @Test("Winning out is every game of yours, over what was picked") func out() throws {
     let slice = try read("wk13", "whatIf", WhatIfSlice.self)
@@ -32,11 +31,13 @@ import Testing
     #expect(WhatIfWords.rows(plain, .playoffs).allSatisfy { $0.change == nil })
     let mine = try #require(WhatIfWords.rows(picked, .playoffs).first { $0.line.team.mine })
     #expect((mine.change ?? 0) > 0)
-    // Every game is there once, among the ones that matter most or in its week.
-    let weeks = WhatIfWords.weeks(plain)
-    #expect(Set((WhatIfWords.top(plain) + weeks.flatMap(\.games)).map(\.key)).count == plain.games.count)
-    #expect(WhatIfWords.top(plain).count + weeks.flatMap(\.games).count == plain.games.count)
-    #expect(weeks.map(\.title) == ["Other Week 13 Games", "Other Week 14 Games"])
+    // Every game is there once, among yours or in its week.
+    let yours = WhatIfWords.mine(plain), weeks = WhatIfWords.others(plain)
+    let all = yours + weeks.flatMap(\.games)
+    #expect(all.count == plain.games.count && Set(all.map(\.key)) == Set(plain.games.map(\.key)))
+    #expect(yours.map(\.key) == ["13:4:8", "14:3:4"] && weeks.map(\.week) == [13, 14])
+    let arg = WhatIfArg(picks: [Pick("13:4:8", winner: "4"), Pick("13:6:10", winner: "6")])
+    #expect(weeks.map { WhatIfWords.picked(arg, in: $0) } == ["1 result picked", nil])
     #expect(WhatIfWords.change(12) == "+12" && WhatIfWords.change(-3) == "−3")
   }
   @Test("Each way in says what it takes") func paths() throws {
@@ -45,7 +46,7 @@ import Testing
     #expect(PathWords.how(slice.rows[1]) == "Beat Mono Labels, lose to Dot Grid")
     #expect(PathWords.how(slice.rows[2]) == "Lose to Dot Grid and Mono Labels")
     #expect(PathWords.need(slice.rows[2]) == "If Flat Fills beats Terse Copy in week 13: 47%")
-    #expect(PathWords.clinch(slice) == "2 wins get you in, whatever else happens")
+    #expect(PathWords.clinch(slice) == "Clinch with 2 wins")
     #expect(PathWords.opponent(slice.rounds[0]) == "Most likely opponent Terse Copy, 38%")
   }
   @Test("A bracket's sides are teams, or where they come from") func bracket() throws {
@@ -77,7 +78,7 @@ import Testing
     (draw.rounds, draw.champion) = ([round], round.byes[0])
     #expect(BracketWords.run(draw) == [.init(name: "Quarterfinal", result: "Bye")] && BracketWords.finalScore(draw) == nil)
     draw.champion = team
-    #expect(BracketWords.run(draw) == [.init(name: "Quarterfinal", result: "+12.4", opponent: game.a.team)] && BracketWords.finalScore(draw) == "102.5–90.1")
+    #expect(BracketWords.run(draw) == [.init(name: "Quarterfinal", result: "+12.4", opponent: game.a.team)] && BracketWords.finalScore(draw)?.spoken == "102.5 to 90.1")
     let recap = try JSONDecoder().decode(RoundRecapSlice.TitleOdds.self, from: Data("""
       {"team":\(String(decoding: JSONEncoder().encode(team), as: UTF8.self)),"now":{"n":0.41,"text":"41%"},"was":{"n":0.28,"text":"28%"}}
       """.utf8))
@@ -102,8 +103,8 @@ import Testing
       {"titles":[{"season":"2025","champion":{"name":"A","avatar":null,"seed":3,"points":{"n":131.2,"text":"131.2"},"team":null},"runnerUp":{"name":"B","avatar":null,"seed":1,"points":{"n":118.6,"text":"118.6"},"team":null},"won":2},
       {"season":"2024","champion":{"name":"A","avatar":null,"seed":null,"points":{"n":null,"text":"–"},"team":null},"runnerUp":null,"won":1}],"seeds":[{"seed":1,"won":1,"lost":2}]}
       """#.utf8))
-    #expect(ChampionWords.detail(slice.titles[0]) == "3rd seed, beat B, 2 titles" && ChampionWords.score(slice.titles[0]) == "131.2–118.6")
-    #expect(ChampionWords.detail(slice.titles[1]) == "" && ChampionWords.score(slice.titles[1]) == nil)
+    #expect(ChampionWords.detail(slice.titles[0]) == "3rd seed, 2 titles" && ChampionWords.score(slice.titles[0])?.spoken == "131.2 to 118.6")
+    #expect(ChampionWords.detail(slice.titles[1]) == nil && ChampionWords.score(slice.titles[1]) == nil)
     #expect(ChampionWords.lost(slice.seeds[0]) == "2 lost finals" && ChampionWords.beat(slice.titles[0]) == "Beat B in the final")
   }
   @Test("There is something to play with only while games are left") func plays() throws {

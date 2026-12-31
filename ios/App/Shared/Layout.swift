@@ -25,16 +25,18 @@ struct Beside<Content: View>: View {
 struct Lines<Item, Line: View>: View {
     let items: [Item]
     let divided: Bool
+    let spacing: CGFloat
     @ViewBuilder let line: (Item) -> Line
 
-    init(_ items: [Item], divided: Bool = false, @ViewBuilder line: @escaping (Item) -> Line) {
+    init(_ items: [Item], divided: Bool = false, spacing: CGFloat = 0, @ViewBuilder line: @escaping (Item) -> Line) {
         self.items = items
         self.divided = divided
+        self.spacing = spacing
         self.line = line
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: spacing) {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
                 if divided, index > 0 { SoftLine() }
                 line(item)

@@ -61,7 +61,10 @@ final class LeagueTests: XCTestCase {
         continueAfterFailure = true
         let app = try league("wk13", page: "Standings")
         app.buttons["open scenarios"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Biggest Games for You"].waitForExistence(timeout: 60), "No game matters")
+        // The teams on their way down, and then where they lie.
+        for frame in 1...4 { keep(XCUIScreen.main.screenshot(), as: "league-scenarios-falling-\(frame)") }
+        XCTAssertTrue(weighed(app).waitForExistence(timeout: 60), "No game has odds")
+        Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "league-scenarios-light")
         let side = app.buttons["pick 13:4:8 4"].firstMatch
         reach(side, app)
@@ -75,7 +78,15 @@ final class LeagueTests: XCTestCase {
         keep(app.screenshot(), as: "league-scenarios-picked-light")
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "league-scenarios-light")
 
-        app.buttons["Reset"].firstMatch.tap()
+        // The others, a week at a time, and everyone's odds under them.
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        keep(app.screenshot(), as: "league-scenarios-others-light")
+        try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "league-scenarios-others-light")
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        keep(app.screenshot(), as: "league-scenarios-teams-light")
+        app.buttons["Clear Picks"].firstMatch.tap()
         let reset = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'No results picked'"), object: bar)
         XCTAssertEqual(XCTWaiter().wait(for: [reset], timeout: 30), .completed, "\(bar.label) still has a pick")
         app.navigationBars["Playoff Scenarios"].buttons.firstMatch.tap()

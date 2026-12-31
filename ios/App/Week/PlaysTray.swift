@@ -56,7 +56,7 @@ struct PlaysPanel: View {
         Group {
             if let slice, !slice.plays.isEmpty {
                 Panel(PlayWords.title) {
-                    Button { app.trail.open(.plays) } label: { Pill("See All", opens: true) }
+                    Button { app.trail.open(.plays) } label: { Pill("See All", arrow: .forward) }
                         .buttonStyle(.plain)
                         .accessibilityLabel("See All \(slice.plays.count)")
                         .accessibilityIdentifier("open plays")

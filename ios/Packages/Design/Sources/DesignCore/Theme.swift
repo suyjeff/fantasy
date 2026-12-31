@@ -146,7 +146,7 @@ struct Palette: Sendable {
     let hero = filled(seeds.hero[look], onHero), rival = filled(seeds.rival?[look] ?? page.over(panel, 0.6), onRival)
 
     var out: [Ink: RGB] = [
-      .page: page, .panel: panel, .box: page.over(panel, 0.6), .words: words, .accent: written(seed).moved(toward: end) { $0.contrast(with: accentFill) >= least }, .accentFill: accentFill,
+      .page: page, .panel: panel, .box: page.over(panel, 0.6), .words: words, .accent: written(seed).moved(toward: end) { $0.contrast(with: accentFill) >= least },
       .detail: page.over(words, look.isDark ? 0.3 : 0.34).moved(toward: end) { reads($0) && $0.contrast(with: accentFill) >= least },
       .faint: page.over(words, 0.5).moved(toward: end, until: reads),
       .drawn: look.isHigh ? words : seed.over(words, 0.12).over(page, 0.19),
@@ -154,7 +154,7 @@ struct Palette: Sendable {
       .rival: rival.fill, .onRival: onRival, .rivalDetail: rival.detail, .rivalBox: rival.box,
       .insight: seed.over(end, 0.5).moved(toward: end) { $0.contrast(with: insightFill) >= 7.05 }, .insightFill: insightFill,
       .caution: RGB(look.isDark ? look.isHigh ? 0xFFEBC4 : 0xFFE2A3 : look.isHigh ? 0x2E1D00 : 0x3D2700), .cautionFill: RGB(look.isDark ? 0x4A3510 : 0xFFD35C),
-      .gold: RGB(0xFFC73A), .onGold: RGB(0x3A2500),
+      .gold: RGB(0xFFC73A), .onGold: RGB(0x3A2500), .trophy: RGB(look.isDark ? 0xFFC73A : look.isHigh ? 0x7E5200 : 0xB87E00),
     ]
     for (ink, fill, light, dark) in [(Ink.gain, Ink.gainFill, RGB(0x2ECE75), RGB(0x2ECE75)), (.loss, .lossFill, RGB(0xF2747A), RGB(0xF69D9D))] {
       let behind = (look.isDark ? dark.over(panel, 0.32) : light.over(.white, 0.45)).moved(toward: back) { end.contrast(with: $0) >= 9 }

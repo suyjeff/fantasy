@@ -17,7 +17,6 @@ public enum WhatIfWords {
     return WhatIfArg(picks: others + mine.map { Pick($0.key, winner: $0.a.mine == winning ? $0.a.id : $0.b.id) }, luck: arg.luck)
   }
   public static func picked(_ arg: WhatIfArg, _ game: MatchupID) -> TeamID? { arg.picks?.first { $0.key == game }?.winner }
-  public static func untouched(_ arg: WhatIfArg) -> Bool { (arg.picks ?? []).isEmpty && (arg.luck ?? .normal) == .normal }
 
   public static func luck(_ luck: Luck) -> String {
     switch luck {
@@ -33,11 +32,10 @@ public enum WhatIfWords {
     case .chaos: "50% more luck than usual"
     }
   }
-  /// "2 results picked", "1 result picked, chaos luck".
+  /// "2 results picked".
   public static func count(_ arg: WhatIfArg) -> String {
     let picks = arg.picks?.count ?? 0
-    let results = picks == 0 ? "No results picked" : "\(picks) \(picks == 1 ? "result" : "results") picked"
-    return [results, arg.luck.flatMap { $0 == .normal ? nil : "\(luck($0).lowercased()) luck" }].compactMap { $0 }.joined(separator: ", ")
+    return picks == 0 ? "No results picked" : "\(picks) \(picks == 1 ? "result" : "results") picked"
   }
 
   public struct Row: Equatable, Sendable {
@@ -56,23 +54,20 @@ public enum WhatIfWords {
   }
   public static func change(_ points: Int) -> String { points > 0 ? "+\(points)" : "−\(-points)" }
 
-  /// "Week 14, your game". Under a title that says the week, whose it is alone.
-  public static func when(_ game: WhatIfGame, titled: Bool) -> String? {
-    titled ? game.mine ? "Your game" : nil : "Week \(game.week)\(game.mine ? ", your game" : "")"
-  }
-  /// The games that move your odds most, first to last.
-  public static func top(_ slice: WhatIfSlice) -> [WhatIfGame] { slice.top.compactMap { key in slice.games.first { $0.key == key } } }
+  /// Yours, first to last.
+  public static func mine(_ slice: WhatIfSlice) -> [WhatIfGame] { slice.games.filter(\.mine).sorted { $0.week < $1.week } }
   public struct Week: Equatable, Sendable {
-    /// "Week 13 Games", or "Other Week 13 Games" where some of them are among the key ones.
-    public var title: String
+    public var week: Int
     public var games: [WhatIfGame]
   }
-  /// The rest, by week. No game is on the page twice.
-  public static func weeks(_ slice: WhatIfSlice) -> [Week] {
-    Dictionary(grouping: slice.games, by: \.week).sorted { $0.key < $1.key }.compactMap { week, games in
-      let rest = games.filter { !slice.top.contains($0.key) }
-      return rest.isEmpty ? nil : Week(title: "\(rest.count < games.count ? "Other " : "")Week \(week) Games", games: rest)
-    }
+  /// Everyone else's, by week.
+  public static func others(_ slice: WhatIfSlice) -> [Week] {
+    Dictionary(grouping: slice.games.filter { !$0.mine }, by: \.week).sorted { $0.key < $1.key }.map { Week(week: $0, games: $1) }
+  }
+  /// "2 results picked" in a week, or nothing with none.
+  public static func picked(_ arg: WhatIfArg, in week: Week) -> String? {
+    let picks = (arg.picks ?? []).filter { pick in week.games.contains { $0.key == pick.key } }
+    return picks.isEmpty ? nil : count(WhatIfArg(picks: picks))
   }
 }
 
@@ -90,10 +85,10 @@ public enum PathWords {
   public static func need(_ row: PathsSlice.Record) -> String? {
     row.need.map { "If \($0.winner.name) beats \($0.loser.name) in week \($0.week): \($0.odds.text)" }
   }
-  /// "2 wins get you in, whatever else happens".
+  /// "Clinch with 2 wins", which is said of a team's own wins, whatever anybody else does.
   public static func clinch(_ slice: PathsSlice) -> String? {
     guard let wins = slice.clinchWins, wins > 0 else { return nil }
-    return "\(wins) \(wins == 1 ? "win" : "wins") \(wins == 1 ? "gets" : "get") \(slice.team.mine ? "you" : "them") in, whatever else happens"
+    return "\(slice.team.mine ? "Clinch" : "Clinches") with \(wins) \(wins == 1 ? "win" : "wins")"
   }
   /// "Most likely opponent Terse Copy, 38%".
   public static func opponent(_ round: PathsSlice.Round) -> String? {
@@ -167,10 +162,10 @@ public enum BracketWords {
       return Won(name: name, result: by ?? "Won", opponent: lost.team)
     }
   }
-  /// "131.2–118.6", the champion's first.
-  public static func finalScore(_ draw: BracketDraw) -> String? {
+  /// What the two in the final scored.
+  public static func finalScore(_ draw: BracketDraw) -> FinalScore? {
     guard let champion = draw.champion?.id, let (won, lost) = draw.rounds.last?.games.first(where: { $0.path && $0.winner == champion }).flatMap(sides) else { return nil }
-    return won.points.isNone || lost.points.isNone ? nil : "\(won.points.text)–\(lost.points.text)"
+    return FinalScore(won.points, lost.points)
   }
   private static func sides(_ game: BracketGame) -> (won: BracketSide, lost: BracketSide)? {
     game.winner == nil ? nil : game.a.team?.id == game.winner ? (game.a, game.b) : (game.b, game.a)
@@ -199,12 +194,24 @@ public enum BracketWords {
   }
 }
 
+/// A title game's two scores: never one text, which reads as one number.
+public struct FinalScore: Equatable, Sendable {
+  public let won: String
+  public let lost: String
+
+  public init?(_ won: Figure, _ lost: Figure) {
+    guard !won.isNone, !lost.isNone else { return nil }
+    (self.won, self.lost) = (won.text, lost.text)
+  }
+
+  public var spoken: String { "\(won) to \(lost)" }
+}
+
 public enum ChampionWords {
-  /// "3rd seed, beat Mono Labels, 2 titles".
-  public static func detail(_ title: ChampionsSlice.Title) -> String {
-    let beat = title.runnerUp.map { "beat \($0.name)" }
-    let line = [title.champion.seed.map { "\(place($0)) seed" }, beat, title.won > 1 ? "\(title.won) titles" : nil].compactMap { $0 }.joined(separator: ", ")
-    return line.prefix(1).uppercased() + line.dropFirst()
+  /// "3rd seed, 2 titles", or nil when neither is known or worth saying.
+  public static func detail(_ title: ChampionsSlice.Title) -> String? {
+    let facts = [title.champion.seed.map { "\(place($0)) seed" }, title.won > 1 ? "\(title.won) titles" : nil].compactMap { $0 }
+    return facts.isEmpty ? nil : facts.joined(separator: ", ")
   }
   private static func place(_ rank: Int) -> String {
     let words = NumberFormatter()
@@ -213,11 +220,7 @@ public enum ChampionWords {
   }
   /// "Beat Mono Labels in the final".
   public static func beat(_ title: ChampionsSlice.Title) -> String? { title.runnerUp.map { "Beat \($0.name) in the final" } }
-  /// "131.2–118.6".
-  public static func score(_ title: ChampionsSlice.Title) -> String? {
-    guard let other = title.runnerUp, !title.champion.points.isNone, !other.points.isNone else { return nil }
-    return "\(title.champion.points.text)–\(other.points.text)"
-  }
+  public static func score(_ title: ChampionsSlice.Title) -> FinalScore? { title.runnerUp.flatMap { FinalScore(title.champion.points, $0.points) } }
   /// "2 lost finals".
   public static func lost(_ seed: ChampionsSlice.Seed) -> String? { seed.lost == 0 ? nil : "\(seed.lost) lost \(seed.lost == 1 ? "final" : "finals")" }
 }

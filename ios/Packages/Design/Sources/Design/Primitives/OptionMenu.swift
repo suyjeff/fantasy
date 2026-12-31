@@ -140,7 +140,7 @@ public struct MenuWords: View {
       Text(title).textRole(role).morphs(title).multilineTextAlignment(.trailing)
       IconImage(.down, size: role == .label ? 14 : 17, relativeTo: .footnote)
     }
-    .foregroundStyle(Ink.accent)
+    .foregroundStyle(Ink.words)
     .padding(.vertical, InLine.reach)
     .padding(.leading, InLine.reach)
     .contentShape(Rectangle())

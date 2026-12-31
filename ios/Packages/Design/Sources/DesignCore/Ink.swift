@@ -15,10 +15,8 @@ public enum Ink: Int, CaseIterable, Sendable {
   case faint
   /// The line of a drawing: a deeper shade of the page. No words or controls in it.
   case drawn
-  /// What can be tapped, and what is yours. In no theme is it near green, red or amber, which already mean something.
+  /// What is chosen, and what is yours: never a button or a link. In no theme is it near green, red or amber, which already mean something.
   case accent
-  /// Behind a button on a card.
-  case accentFill
   /// Your side, your row, and the one main button.
   case hero
   case onHero
@@ -38,4 +36,6 @@ public enum Ink: Int, CaseIterable, Sendable {
   case up, down, warn
   /// Whoever won it all.
   case gold, onGold
+  /// A trophy on a wash of gold.
+  case trophy
 }

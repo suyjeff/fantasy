@@ -14,7 +14,7 @@ final class SetupTests: XCTestCase {
         try opens(again, "Fixture League")
     }
 
-    @MainActor func testTwoLeagues() throws {
+    @MainActor func testSeveralLeagues() throws {
         continueAfterFailure = true
         let app = launch("-clean", "-appearance", "dark")
         find("manager5", in: app)
@@ -25,11 +25,11 @@ final class SetupTests: XCTestCase {
         keep(app.screenshot(), as: "setup-leagues-dark")
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "setup-leagues-dark")
         let (now, other) = first.frame.minY < second.frame.minY ? ("Fixture League", "Fixture League 2") : ("Fixture League 2", "Fixture League")
-        // Both have a check until one is taken off it.
+        // They all have a check until one is taken off it.
         let add = app.buttons["add leagues"].firstMatch
-        XCTAssertEqual(add.label, "Add 2 Leagues")
+        XCTAssertEqual(add.label, "Add 3 Leagues")
         first.tap()
-        XCTAssertEqual(add.label, "Add League")
+        XCTAssertEqual(add.label, "Add 2 Leagues")
         first.tap()
         add.tap()
         // Once what was picked has faded.

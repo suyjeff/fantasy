@@ -90,8 +90,8 @@ private struct SeasonPage: View {
     }
 }
 
-/// The game for the title, on gold: the two who played it leaning into each other, whoever won larger, in front and with the cup,
-/// and under them how it went.
+/// The game for the title, on gold: the two who played it leaning into each other, whoever won edged in white as a sticker is,
+/// and under them how it went, with the cup beside the score that took it.
 private struct FinalCard: View {
     let final: SeasonWords.Game
     @Environment(\.dynamicTypeSize) private var size
@@ -100,27 +100,21 @@ private struct FinalCard: View {
         let stacked = size.isAccessibilitySize
         VStack(spacing: 16) {
             Text("Championship").textRole(.title).accessibilityAddTraits(.isHeader)
-            HStack(spacing: -10) {
-                crest(final.winner, 124, leaning: -9)
-                    .overlay(alignment: .topLeading) {
-                        IconImage(.trophy, size: 24).foregroundStyle(Ink.gold)
-                            .frame(width: 42, height: 42)
-                            .background(Ink.onGold, in: .circle)
-                            .background { Circle().fill(Ink.gold).padding(-4) }
-                            .offset(x: -14, y: -10)
-                    }
-                    .zIndex(1)
-                crest(final.loser, 88, leaning: 9)
+            HStack(spacing: 2) {
+                crest(final.winner, leaning: -9, won: true).zIndex(1)
+                crest(final.loser, leaning: 9, won: false)
             }
-            .overlay(alignment: .leading) {
+            .overlay {
                 // Where the two meet.
                 Text("vs").lettering(14).foregroundStyle(Ink.gold)
                     .frame(width: 38, height: 38)
                     .background(Ink.onGold, in: .circle)
                     .background { Circle().fill(Ink.gold).padding(-4) }
-                    .offset(x: 124 - 5 - 19, y: 22)
+                    .offset(x: 2, y: 26)
             }
-            .padding(.vertical, 8)
+            // The white is on one side only, and the two are in the middle with it.
+            .offset(x: Self.edge / 2)
+            .padding(.vertical, 8 + Self.edge)
             .dynamicTypeSize(.large)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(final.winner.name) beat \(final.loser.name)")
@@ -137,10 +131,19 @@ private struct FinalCard: View {
         .onPage()
     }
 
-    /// Edged in the card's colour, so that the one in front stands clear of the other.
-    private func crest(_ team: TeamRef, _ size: CGFloat, leaning: Double) -> some View {
-        Crest(team: team, size: size)
-            .background { RoundedRectangle(cornerRadius: size * 0.3 + 4, style: .continuous).fill(Ink.gold).padding(-4) }
+    private static let edge: CGFloat = 9
+
+    /// Both are one size. Outside the white the card shows, so that the one in front stands clear of the other.
+    private func crest(_ team: TeamRef, leaning: Double, won: Bool) -> some View {
+        let size: CGFloat = 108, edge = Self.edge
+        return Crest(team: team, size: size)
+            .background {
+                if won {
+                    // Drawn along the picture's own outline, so that it is as wide around the corners as along the sides.
+                    CrestPicture.shape(size).stroke(Ink.gold, lineWidth: (edge + 4) * 2)
+                    CrestPicture.shape(size).stroke(.white, lineWidth: edge * 2)
+                }
+            }
             .rotationEffect(.degrees(leaning))
     }
 
@@ -148,7 +151,10 @@ private struct FinalCard: View {
         Opens(.team(team.id), said: Spoken.sentence([team.name, won ? "champion" : "runner-up", "\(Spoken.figure(score)) points"]), press: .tile) {
             VStack(alignment: trails ? .trailing : .leading, spacing: 2) {
                 Text(team.name).textRole(won ? .title : .body).nameLines(team.name, size.isAccessibilitySize ? 4 : 2).minimumScaleFactor(0.8)
-                Text(score).textRole(won ? .hero : .large, quiet: !won).lineLimit(1).minimumScaleFactor(0.7)
+                HStack(spacing: 8) {
+                    Text(score).textRole(.hero, quiet: !won).lineLimit(1).minimumScaleFactor(0.7)
+                    if won { IconImage(.trophy, size: 26) }
+                }
             }
             .multilineTextAlignment(trails ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: trails ? .topTrailing : .topLeading)
@@ -170,8 +176,8 @@ private struct MomentLine: View {
             }
             .frame(minHeight: line)
             if let game = moment.game {
-                side(game.winner, game.scores.winner, won: true)
-                side(game.loser, game.scores.loser, won: false)
+                FinishedSide(crest: Crest(team: game.winner, size: 24), name: game.winner.name, score: game.scores.winner, won: true)
+                FinishedSide(crest: Crest(team: game.loser, size: 24), name: game.loser.name, score: game.scores.loser, won: false)
             } else {
                 HStack(alignment: .top, spacing: 10) {
                     Crest(team: moment.story.a, size: 24)
@@ -183,7 +189,7 @@ private struct MomentLine: View {
         .padding(.leading, 26)
         .background(alignment: .topLeading) {
             VStack(spacing: 6) {
-                Circle().fill(Ink.accent).frame(width: 10, height: 10)
+                Circle().fill(Ink.words).frame(width: 10, height: 10)
                 if !last { Capsule().fill(Ink.words.opacity(0.14)).frame(width: 2) }
             }
             .frame(width: 10)
@@ -195,18 +201,25 @@ private struct MomentLine: View {
 
     private var tone: Tone {
         switch moment.story.kind {
-        case .upset: .accent
         case .streak: .pos
         case .slump: .neg
         default: .neutral
         }
     }
+}
 
-    private func side(_ team: TeamRef, _ score: String, won: Bool) -> some View {
+/// One team of a game that is over, on a line of its own under or over the other's.
+struct FinishedSide<Art: View>: View {
+    let crest: Art
+    let name: String
+    let score: String?
+    let won: Bool
+
+    var body: some View {
         HStack(spacing: 10) {
-            Crest(team: team, size: 24)
-            Text(team.name).textRole(won ? .title : .body).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-            Text(score).textRole(.figure, quiet: !won).fixedSize()
+            crest
+            Text(name).textRole(won ? .title : .body).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+            if let score { Text(score).textRole(.figure, quiet: !won).fixedSize() }
         }
         .foregroundStyle(won ? Ink.words : .detail)
         .frame(minHeight: 30)

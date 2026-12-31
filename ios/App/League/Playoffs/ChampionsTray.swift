@@ -27,7 +27,7 @@ private struct ChampionsPage: View {
         let rest = Array(slice.titles.dropFirst(latest == nil ? 0 : 1))
         if !rest.isEmpty {
             Panel(latest == nil ? nil : "Earlier Champions") {
-                Lines(rest) { title in
+                Lines(rest, spacing: 14) { title in
                     if let team = title.champion.team {
                         Opens(.team(team.id), said: spoken(title)) { line(title) }
                     } else {
@@ -51,19 +51,34 @@ private struct ChampionsPage: View {
     private func card(_ title: ChampionsSlice.Title) -> ChampionCard? {
         guard var team = title.champion.team else { return nil }
         team.name = title.champion.name
-        return ChampionCard(team: team, title: "\(title.season) Champion", line: ChampionWords.beat(title), score: ChampionWords.score(title))
+        return ChampionCard(team: team, title: "\(title.season) Champion", line: ChampionWords.beat(title), final: final(title))
     }
 
+    private func final(_ title: ChampionsSlice.Title) -> ChampionCard.Final? {
+        guard let loser = title.runnerUp, let score = ChampionWords.score(title) else { return nil }
+        return .init(score: score, loser: crest(loser, size: 32))
+    }
+
+    /// The year, then its final as a game: whoever won over whoever they beat, each with their score.
     private func line(_ title: ChampionsSlice.Title) -> some View {
-        ListRow(title.champion.name, detail: ChampionWords.detail(title), mine: title.champion.team?.mine == true) {
-            CrestPicture(
-                (title.champion.team?.avatar ?? title.champion.avatar).flatMap { URL(string: $0) }, name: title.champion.name, id: title.champion.team?.id.rawValue ?? title.champion.name)
-        } figures: {
-            RowFigures(title.season, under: ChampionWords.score(title))
+        let score = ChampionWords.score(title)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Text(title.season).textRole(.label)
+                Spacer(minLength: 0)
+                if let detail = ChampionWords.detail(title) { Text(detail).detailed() }
+            }
+            FinishedSide(crest: crest(title.champion, size: 24), name: title.champion.name, score: score?.won, won: true)
+            if let loser = title.runnerUp { FinishedSide(crest: crest(loser, size: 24), name: loser.name, score: score?.lost, won: false) }
         }
+        .padding(.bottom, 8)
+    }
+
+    private func crest(_ side: ChampionsSlice.Finalist, size: CGFloat) -> CrestPicture {
+        CrestPicture((side.team?.avatar ?? side.avatar).flatMap { URL(string: $0) }, name: side.name, id: side.team?.id.rawValue ?? side.name, size: size)
     }
 
     private func spoken(_ title: ChampionsSlice.Title) -> String {
-        Spoken.sentence([title.season, title.champion.name, ChampionWords.detail(title), ChampionWords.score(title)?.replacingOccurrences(of: "–", with: " to ")])
+        Spoken.sentence([title.season, title.champion.name, ChampionWords.detail(title), ChampionWords.beat(title), ChampionWords.score(title)?.spoken])
     }
 }

@@ -52,7 +52,7 @@ struct WeekScreen: View {
                     .gesture(DragGesture(minimumDistance: 0).onEnded { _ in choosing = false })
                     .accessibilityHidden(true)
                 WeekMenu("Week", WeekWords.stops(week).reversed().map(\.drawn), selection: $past, finger: finger, room: space.size.height - top - 12) { choosing = false }
-                    .padding(.leading, Card.margin)
+                    .padding(.horizontal, Card.margin)
                     .padding(.top, top)
             }
         }

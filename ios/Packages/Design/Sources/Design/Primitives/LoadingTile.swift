@@ -17,7 +17,7 @@ public struct LoadingTile: View {
 
   public var body: some View {
     ZStack {
-      IconImage(shown, size: 30)
+      IconImage(shown, size: 30).centered()
         .frame(width: 60, height: 60)
         .id(shown)
         .transition(reduceMotion ? .opacity : .morph)
@@ -33,10 +33,10 @@ public struct LoadingTile: View {
     .accessibilityHidden(said == nil)
     .task(id: icon) {
       guard icon != shown else { return }
-      let wait = 0.18 - Date.now.timeIntervalSince(since)
+      let wait = 1 - Date.now.timeIntervalSince(since)
       if wait > 0 { guard (try? await Task.sleep(for: .seconds(wait))) != nil else { return } }
       since = .now
-      withAnimation(reduceMotion ? .fade : .move) { shown = icon }
+      withAnimation(reduceMotion ? .fade : .swap) { shown = icon }
     }
   }
 }

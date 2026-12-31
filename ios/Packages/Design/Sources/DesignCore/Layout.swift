@@ -25,6 +25,34 @@ public enum MeterMath {
   }
 }
 
+/// Some games' results as a ring and an icon: wins from the top, then losses.
+public enum GamesMath {
+  public struct Arc: Equatable, Sendable {
+    /// Shares of the way round, with the space to the next one off both ends.
+    public let from: Double
+    public let to: Double
+    public let won: Bool
+  }
+
+  /// A part for each game, or past eight one for the wins and one for the losses. `gap` is a share of the way round.
+  public static func arcs(wins: Int, losses: Int, gap: Double) -> [Arc] {
+    let games = wins + losses
+    guard games > 0 else { return [] }
+    if wins == games && (games == 1 || games > 8) || losses == games && (games == 1 || games > 8) { return [Arc(from: 0, to: 1, won: wins > 0)] }
+    let parts = games > 8 ? [(wins, true), (losses, false)] : (0..<games).map { (1, $0 < wins) }
+    var done = 0
+    return parts.map { count, won in
+      defer { done += count }
+      return Arc(from: Double(done) / Double(games) + gap / 2, to: Double(done + count) / Double(games) - gap / 2, won: won)
+    }
+  }
+
+  /// Hot when all are won and cold when none are, and between them which way it leans.
+  public static func icon(wins: Int, losses: Int) -> Icon {
+    losses == 0 ? .hot : wins == 0 ? .cold : wins == losses ? .balance : wins > losses ? .rise : .slump
+  }
+}
+
 /// Which of a table's figures fit. A phone shows a name and two: the first column, which is what the table is about, and
 /// one more that a menu swaps. With room for all of them it shows all, and at the accessibility sizes one.
 public enum ColumnChoice {

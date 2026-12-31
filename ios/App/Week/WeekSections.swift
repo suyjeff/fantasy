@@ -16,7 +16,7 @@ struct WeekSectionView: View {
         case .reveal:
             if let reveal = WeekWords.reveal(week.reveal, week.phase) { RevealBanner(reveal: reveal) }
         case .last:
-            if let last = week.last { LastPanel(last: last) }
+            if let last = week.last { LastPanel(last: last, me: app.me) }
         case .matchup:
             if let row = week.matchup {
                 Opens(.matchup(row.a.team.id, row.b.team.id), said: Spoken.sentence([MatchupHeader.spoken(row), WeekWords.decided(week.decidedBy, over: row.over)]), press: .tile) {
@@ -34,7 +34,7 @@ struct WeekSectionView: View {
         case .moves:
             Panel("Suggested Moves") { Lines(WeekWords.moves(week.moves).toDo, divided: true) { MoveRow(move: $0) } }
         case .news:
-            Panel("News", badge: .init(.news, .accent), side: { EmptyView() }) { Lines(WeekWords.moves(week.moves).news, divided: true) { MoveRow(move: $0) } }
+            Panel("News", badge: .init(.news, .neutral), side: { EmptyView() }) { Lines(WeekWords.moves(week.moves).news, divided: true) { MoveRow(move: $0) } }
         case .injuries:
             Panel("Injuries") {
                 if week.injuries.contains(where: { !$0.play.isNone }) { Text("chance to play").accessibilityHidden(true) }
@@ -91,23 +91,28 @@ struct RevealTime: View {
     var body: some View { Signpost(title, detail: "Out \(drops)", icon: .clock).signCard().said(Spoken.sentence([title, "out \(drops)"])).onPage() }
 }
 
+/// How your last game went: the two of you and your scores, with the cup beside whoever won.
 private struct LastPanel: View {
     let last: LastResult
+    let me: TeamRef?
 
     var body: some View {
-        Panel("Week \(last.week) Result") {
-            if let opponent = last.opponent {
-                Lines([opponent]) { opponent in
-                    Opens(.team(opponent.id), said: Spoken.sentence([result, score, "against \(opponent.name)"])) {
-                        ListRow(opponent.name, detail: result) { Crest(team: opponent) } figures: { RowFigures(score, tone: tone) }
-                    }
+        if let me, let opponent = last.opponent {
+            Opens(.team(opponent.id), said: Spoken.sentence(["Week \(last.week)", result, score, "against \(opponent.name)"]), press: .tile) {
+                Panel("Week \(last.week) Result") {
+                    if let result { Text(result).textRole(.label).toned(tone) }
+                } content: {
+                    PastPair(side(me, last.mine, won: last.result == .win), side(opponent, last.theirs, won: last.result == .loss))
                 }
-            } else {
-                FigureRow(result ?? "Final", score, tone: tone)
             }
+        } else {
+            Panel("Week \(last.week) Result") { FigureRow(result ?? "Final", score, tone: tone) }
         }
     }
 
+    private func side(_ team: TeamRef, _ score: Slices.Figure, won: Bool) -> ScoreSide {
+        ScoreSide(id: team.id.rawValue, name: team.name, picture: team.picture, mine: team.mine, score: score.text, kind: .final, won: won)
+    }
     private var score: String { "\(last.mine.text)–\(last.theirs.text)" }
     private var tone: Tone { last.result == .win ? .pos : last.result == .loss ? .neg : .neutral }
     private var result: String? { last.result.map { $0 == .win ? "You won" : $0 == .loss ? "You lost" : "You tied" } }
@@ -225,12 +230,21 @@ struct StakesPanel: View {
     var body: some View {
         if let odds = WeekWords.stakes(stakes) {
             Panel(title) {
-                Text(odds.now).textRole(.large).foregroundStyle(Ink.words).accessibilityLabel(Spoken.figure(odds.now))
+                Text(odds.now).textRole(.title).foregroundStyle(Ink.words).accessibilityLabel(Spoken.figure(odds.now))
             } content: {
-                let ways = [odds.win.map { StatItem(mine ? "If you win" : "If they win", $0, tone: .pos) }, odds.loss.map { StatItem(mine ? "If you lose" : "If they lose", $0, tone: .neg) }]
+                let ways = [odds.win.map { way(mine ? "If you win" : "If they win", $0) }, odds.loss.map { way(mine ? "If you lose" : "If they lose", $0) }]
                 if ways.contains(where: { $0 != nil }) { StatCells(ways.compactMap { $0 }, nested: true) }
             }
         }
+    }
+
+    private func way(_ label: String, _ way: WeekWords.Way) -> StatItem {
+        let (tone, said): (Tone, String) = switch way.change {
+        case .up: (.pos, "up")
+        case .down: (.neg, "down")
+        case .little: (.warn, "about the same")
+        }
+        return StatItem(label, way.odds, tone: tone, said: Spoken.sentence([label, Spoken.figure(way.odds), said]))
     }
 }
 

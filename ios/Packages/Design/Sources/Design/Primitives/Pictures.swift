@@ -19,10 +19,15 @@ public struct CrestPicture: View {
     self.size = size
   }
 
+  static func radius(_ size: CGFloat) -> CGFloat { size * 0.28 }
+
+  /// A team picture's outline, for what goes around one or stands among them.
+  public static func shape(_ size: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: radius(size), style: .continuous) }
+
   public var body: some View {
     let color = CrestColor.of(id, dark: scheme == .dark)
     Picture(
-      url: url, initials: Initials.of(name), size: size, radius: size * 0.28, fill: ground.isFilled ? on(.heroBox) : color.fill.color, words: ground.isFilled ? on(.words) : color.words.color
+      url: url, initials: Initials.of(name), size: size, radius: Self.radius(size), fill: ground.isFilled ? on(.heroBox) : color.fill.color, words: ground.isFilled ? on(.words) : color.words.color
     )
     .grows()
   }

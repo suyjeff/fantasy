@@ -47,7 +47,7 @@ import Testing
 
   @Test("Words on a fill", arguments: themes)
   func fills(_ theme: Theme) {
-    let pairs: [(Ink, Ink)] = [(.onHero, .hero), (.heroDetail, .hero), (.onHero, .heroBox), (.heroDetail, .heroBox), (.onRival, .rival), (.rivalDetail, .rival), (.onRival, .rivalBox), (.rivalDetail, .rivalBox), (.insight, .insightFill), (.gain, .gainFill), (.loss, .lossFill), (.caution, .cautionFill), (.onGold, .gold), (.accent, .accentFill), (.words, .accentFill)]
+    let pairs: [(Ink, Ink)] = [(.onHero, .hero), (.heroDetail, .hero), (.onHero, .heroBox), (.heroDetail, .heroBox), (.onRival, .rival), (.rivalDetail, .rival), (.onRival, .rivalBox), (.rivalDetail, .rivalBox), (.insight, .insightFill), (.gain, .gainFill), (.loss, .lossFill), (.caution, .cautionFill), (.onGold, .gold), (.words, .box), (.detail, .box)]
     for look in Look.allCases {
       for (words, fill) in pairs {
         let ratio = theme.color(words, in: look).contrast(with: theme.color(fill, in: look))
@@ -57,11 +57,11 @@ import Testing
   }
 
   /// A result to pick has your odds on it, 24 points and semibold.
-  @Test("A large gain or loss on a button", arguments: themes)
+  @Test("A large gain or loss on a box", arguments: themes)
   func largeOnButtons(_ theme: Theme) {
     for look in Look.allCases {
       for ink in [Ink.up, .down] {
-        let ratio = theme.color(ink, in: look).contrast(with: theme.color(.accentFill, in: look))
+        let ratio = theme.color(ink, in: look).contrast(with: theme.color(.box, in: look))
         #expect(ratio >= (look.isHigh ? 4.5 : 3), "\(ink) in \(look) is \(ratio):1")
       }
     }

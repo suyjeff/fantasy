@@ -63,7 +63,7 @@ public struct ListRow<Picture: View, Detail: View, Figures: View>: View {
               Text(note).fixedSize(horizontal: false, vertical: true)
             }
             .textRole(.detail)
-            .foregroundStyle(Ink.insight)
+            .foregroundStyle(Ink.words)
             .padding(.top, 3)
           }
         }
@@ -133,6 +133,7 @@ public struct FigureRow: View {
   private let value: String
   private let unit: String?
   private let tone: Tone
+  @Environment(\.dynamicTypeSize) private var size
 
   public init(_ label: String, _ value: String, unit: String? = nil, tone: Tone = .neutral) {
     self.label = label
@@ -142,15 +143,36 @@ public struct FigureRow: View {
   }
 
   public var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 12) {
-      Text(label).textRole(.body).fixedSize(horizontal: false, vertical: true)
-      Spacer(minLength: 0)
-      WithUnit(value, unit, tone: tone)
+    Group {
+      if size.isAccessibilitySize {
+        // One over the other where they don't fit, so that no word is broken in two.
+        ViewThatFits(in: .horizontal) {
+          across.lineLimit(1)
+          VStack(alignment: .leading, spacing: 2) { words }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+      } else {
+        across
+      }
     }
     .frame(minHeight: 44)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Spoken.sentence([label, [Spoken.figure(value), unit].compactMap { $0 }.joined(separator: " ")]))
   }
+
+  private var across: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      name
+      Spacer(minLength: 0)
+      WithUnit(value, unit, tone: tone)
+    }
+  }
+
+  @ViewBuilder private var words: some View {
+    name
+    WithUnit(value, unit, tone: tone)
+  }
+
+  private var name: some View { Text(label).textRole(.body).fixedSize(horizontal: false, vertical: true) }
 }
 
 /// A figure and its unit on one line.

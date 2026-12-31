@@ -28,7 +28,7 @@ public struct Footnote: View {
               .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
           }
         if isLong {
-          Text(verbatim: open ? "Less" : "More").textRole(.detail).foregroundStyle(Ink.accent)
+          Text(verbatim: open ? "Less" : "More").textRole(.label).foregroundStyle(Ink.words)
         }
       }
       .contentShape(Rectangle())

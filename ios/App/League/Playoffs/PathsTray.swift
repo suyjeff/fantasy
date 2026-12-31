@@ -52,11 +52,18 @@ private struct PathsPage: View {
 
     /// One number of wins: the games it takes, and what it comes to.
     private func record(_ row: PathsSlice.Record) -> some View {
-        Panel(PathWords.title(row)) {
-            Text(row.playoffs.text).textRole(.figure).foregroundStyle(Ink.words).accessibilityLabel("\(Spoken.figure(row.playoffs.text)) to make the playoffs")
-        } content: {
-            VStack(alignment: .leading, spacing: 12) {
-                if !PathWords.how(row).isEmpty { Text(PathWords.how(row)).textRole(.body).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true) }
+        Panel {
+            VStack(alignment: .leading, spacing: 16) {
+                Beside(spacing: 12) {
+                    GamesBadge(wins: row.wins, losses: row.losses)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(PathWords.title(row)).textRole(.title).accessibilityAddTraits(.isHeader)
+                        if !PathWords.how(row).isEmpty { Text(PathWords.how(row)).detailed() }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(row.playoffs.text).textRole(.figure).lineLimit(1).fixedSize().accessibilityLabel("\(Spoken.figure(row.playoffs.text)) to make the playoffs")
+                }
                 StatCells([row.seed.map { StatItem("Most likely seed", Figures.place($0)) }, StatItem("Chance of this", row.chance.text)].compactMap { $0 })
                 if let need = PathWords.need(row) { Reasons([Reason(need)]).boxed() }
                 if !row.picks.isEmpty {
@@ -64,10 +71,12 @@ private struct PathsPage: View {
                         app.whatIf = WhatIfArg(picks: row.picks)
                         app.trail.open(.part(.standings))
                     } label: {
-                        Pill("See in Playoff Scenarios", tone: .accent).frame(minHeight: 44).contentShape(Rectangle())
+                        HStack(spacing: 4) {
+                            Text("See in Playoff Scenarios")
+                            IconImage(.forward, size: 13, relativeTo: .footnote)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .padding(.vertical, -8)
+                    .smallAction()
                     .accessibilityLabel("See \(PathWords.title(row).lowercased()) in playoff scenarios")
                 }
             }

@@ -7,9 +7,16 @@ extension View {
   }
 }
 
-/// The corners of one of several shapes joined into one: round where the whole ends, nearly square where two meet.
-enum Joined {
-  static func shape(first: Bool, last: Bool, stacked: Bool = false, outer: CGFloat, inner: CGFloat) -> UnevenRoundedRectangle {
+/// One of several shapes joined into one: round where the whole ends, nearly square where two meet, and its words at the whole's
+/// own edges. The first starts at the left, the last ends at the right, and one between them is centered.
+public enum Joined {
+  public static func edge(_ index: Int, of count: Int, stacked: Bool = false) -> HorizontalAlignment {
+    stacked || index == 0 ? .leading : index == count - 1 ? .trailing : .center
+  }
+
+  public static func lines(_ edge: HorizontalAlignment) -> TextAlignment { edge == .trailing ? .trailing : edge == .center ? .center : .leading }
+
+  public static func shape(first: Bool, last: Bool, stacked: Bool = false, outer: CGFloat, inner: CGFloat) -> UnevenRoundedRectangle {
     let (start, end) = (first ? outer : inner, last ? outer : inner)
     return UnevenRoundedRectangle(
       topLeadingRadius: start, bottomLeadingRadius: stacked ? end : start, bottomTrailingRadius: end, topTrailingRadius: stacked ? start : end, style: .continuous)
@@ -17,8 +24,9 @@ enum Joined {
 }
 
 /// A few figures side by side, each over what it is. On a hero each has a box; on a card they stand on the card itself, which
-/// is box enough, unless they are ways a thing can go or parts of a whole, `nested`. There a gain and a loss have their arrows.
-/// One over another at the accessibility sizes.
+/// is box enough, unless they are ways a thing can go or parts of a whole, `nested`. There a gain, a loss and next to no change
+/// each have a colour and a mark.
+/// The first and the last read from their own edges, as a `Pair`'s sides do. One over another at the accessibility sizes.
 public struct StatCells: View {
   private let items: [StatItem]
   private let nested: Bool
@@ -33,21 +41,26 @@ public struct StatCells: View {
     let layout = stacked ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
     layout {
       ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-        VStack(alignment: .leading, spacing: 2) {
+        let (ink, fill) = nested ? Self.colors(item.tone) : (.words, .box), colored = fill != .box
+        let edge = Joined.edge(index, of: items.count, stacked: stacked)
+        VStack(alignment: edge, spacing: 2) {
           HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if nested, item.tone == .pos || item.tone == .neg { Caret(up: item.tone == .pos).toned(item.tone) }
-            Text(item.value).textRole(.large).toned(item.tone).contentTransition(.numericText()).minimumScaleFactor(0.7)
+            if colored {
+              if item.tone == .warn { IconImage(.even, size: 15, relativeTo: .footnote) } else { Caret(up: item.tone == .pos) }
+            }
+            Text(item.value).textRole(.large).toned(colored ? .neutral : item.tone, neutral: ink).contentTransition(.numericText()).minimumScaleFactor(0.7)
             if let unit = item.unit { Text(unit).textRole(.detail).foregroundStyle(Ink.detail) }
           }
           .lineLimit(1)
-          Text(item.label).textRole(.detail).foregroundStyle(Ink.detail).fixedSize(horizontal: false, vertical: true)
+          Text(item.label).textRole(.detail).foregroundStyle(colored ? ink : .detail).fixedSize(horizontal: false, vertical: true)
           if let note = item.note { written(note).fixedSize(horizontal: false, vertical: true) }
         }
-        .multilineTextAlignment(.leading)
+        .multilineTextAlignment(Joined.lines(edge))
         .padding(.horizontal, boxed ? 14 : 0)
         .padding(.vertical, boxed ? 12 : 0)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .modifier(Boxed(isOn: boxed, first: stacked || index == 0, last: stacked || index == items.count - 1))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Alignment(horizontal: edge, vertical: .top))
+        .foregroundStyle(ink)
+        .modifier(Boxed(fill: boxed ? fill : nil, first: stacked || index == 0, last: stacked || index == items.count - 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.spoken)
         .accessibilityAddTraits(.isStaticText)
@@ -58,11 +71,30 @@ public struct StatCells: View {
   }
 
   private struct Boxed: ViewModifier {
-    let isOn: Bool
+    let fill: Ink?
     let first: Bool
     let last: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
 
-    func body(content: Content) -> some View { if isOn { content.cell(first: first, last: last, radius: 20) } else { content } }
+    func body(content: Content) -> some View {
+      if let fill, fill != .box {
+        let shape = Joined.shape(first: first, last: last, outer: 20, inner: 5)
+        content.background(fill, in: shape).overlay { if contrast == .increased { shape.strokeBorder(lineWidth: 1) } }
+      } else if fill != nil {
+        content.cell(first: first, last: last, radius: 20)
+      } else {
+        content
+      }
+    }
+  }
+
+  private static func colors(_ tone: Tone) -> (Ink, Ink) {
+    switch tone {
+    case .pos: (.gain, .gainFill)
+    case .neg: (.loss, .lossFill)
+    case .warn: (.caution, .cautionFill)
+    case .neutral, .accent: (.words, .box)
+    }
   }
 
   @ViewBuilder private func written(_ note: StatItem.Note) -> some View {
@@ -107,13 +139,14 @@ public struct FigureTiles: View {
     let layout = stacked ? AnyLayout(VStackLayout(spacing: Card.seam)) : AnyLayout(HStackLayout(spacing: Card.seam))
     layout {
       ForEach(Array(items.enumerated()), id: \.element) { index, item in
-        let (ink, fill): (Ink, Ink) = item.tone == .pos ? (.gain, .gainFill) : item.tone == .neg ? (.loss, .lossFill) : (.insight, .insightFill)
-        let side: HorizontalAlignment = stacked || index == 0 ? .leading : index == items.count - 1 ? .trailing : .center
+        let (ink, fill): (Ink, Ink) = item.tone == .pos ? (.gain, .gainFill) : item.tone == .neg ? (.loss, .lossFill) : (.words, .panel)
+        let side = Joined.edge(index, of: items.count, stacked: stacked)
         let shape = Joined.shape(first: index == 0, last: index == items.count - 1, stacked: stacked, outer: 28, inner: 8)
         VStack(alignment: side, spacing: 0) {
           Text(item.value).textRole(.large).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText())
           Text(item.label).textRole(.label)
         }
+        .multilineTextAlignment(Joined.lines(side))
         .foregroundStyle(ink)
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: side, vertical: .center))
         .padding(.horizontal, 20)
@@ -210,7 +243,7 @@ public struct Cutoff: View {
         Text(text).textRole(.label).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
       }
     }
-    .foregroundStyle(Ink.accent)
+    .foregroundStyle(Ink.detail)
     .frame(minHeight: 32)
     .accessibilityElement(children: .combine)
   }

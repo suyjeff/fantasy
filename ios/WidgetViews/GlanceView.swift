@@ -146,7 +146,7 @@ struct GlanceView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         case .small, .medium:
             VStack(spacing: 10) {
-                IconImage(.week, size: 26).foregroundStyle(Ink.accent).frame(width: 52, height: 52).background(Ink.accentFill, in: .circle)
+                IconImage(.week, size: 26).foregroundStyle(Ink.words).frame(width: 52, height: 52).background(Ink.words.opacity(0.08), in: .circle)
                 Text(none).textRole(.label).foregroundStyle(Ink.detail).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

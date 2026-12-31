@@ -9,7 +9,7 @@ import Slices
 /// The app as it is on a network that is a recording, for a test to set it up from nothing: everything is real but what
 /// Sleeper and ESPN answer, and the time, which stands at week 13 of the golden league.
 ///
-/// `manager5` has two leagues, `manager1` one and `newcomer` none; nobody else is on Sleeper. ESPN has one public league,
+/// `manager5` has three leagues, `manager1` one and `newcomer` none; nobody else is on Sleeper. ESPN has one public league,
 /// 1234567, and 7654321, which is private.
 public enum Recorded {
   public static var now: Date { Timestamp(milliseconds: Recordings.all.leagues["wk13"]!.at).date }
@@ -26,8 +26,8 @@ public enum Recorded {
     return League(engine: Recordings.engine(in: host), saved: SavedSlices(folder.appending(path: "slices")), looksAhead: true, now: { now })
   }
 
-  // The golden league, another just like it, and a manager in the first alone.
-  private static let (first, second, single) = ("100000000000009901", "100000000000009927", "100000000000000003")
+  // The golden league, two more just like it by other names, and a manager in the first alone.
+  private static let (first, second, third, single) = ("100000000000009901", "100000000000009927", "100000000000009955", "100000000000000003")
 
   public static func reply(_ url: URL) -> FetchReply {
     let address = url.absoluteString
@@ -40,15 +40,22 @@ public enum Recorded {
       let reply = Recordings.reply("wk13", FetchRequest(url: URL(string: address)!))
       return reply.status == 200 ? String(decoding: reply.body, as: UTF8.self) : nil
     }
+    /// What was said of the golden league, said of one just like it.
+    func copy(_ address: String, _ league: String) -> String? {
+      guard let body = recorded(address.replacingOccurrences(of: league, with: first))?.replacingOccurrences(of: first, with: league) else { return nil }
+      return address.hasSuffix(league) ? body.replacingOccurrences(of: #""name":"Fixture League""#, with: #""name":"\#(league == second ? "Fixture League 2" : "Office League")""#) : body
+    }
     let path = url.path()
     switch path {
     case "/v1/user/manager1": return sent(#"{"user_id":"\#(single)","username":"manager1","display_name":"Manager 1","avatar":null}"#)
     case "/v1/user/newcomer": return sent(#"{"user_id":"1","username":"newcomer","display_name":"Newcomer","avatar":null}"#)
     case "/v1/user/\(single)/leagues/nfl/2026": return sent("[\(recorded("https://api.sleeper.app/v1/league/\(first)") ?? "")]")
-    case _ where path.contains(second):
-      guard var body = recorded(address.replacingOccurrences(of: second, with: first)) else { return sent("[]") }
-      body = body.replacingOccurrences(of: first, with: second)
-      return sent(path.hasSuffix(second) ? body.replacingOccurrences(of: #""name":"Fixture League""#, with: #""name":"Fixture League 2""#) : body)
+    case _ where path.hasSuffix("/leagues/nfl/2026"):
+      // Two are in the recording, and the third is after them.
+      guard let body = recorded(address), let end = body.lastIndex(of: "]"), let last = copy("https://api.sleeper.app/v1/league/\(third)", third) else { return sent("[]") }
+      return sent("\(body[..<end]),\(last)]")
+    case _ where path.contains(second): return sent(copy(address, second) ?? "[]")
+    case _ where path.contains(third): return sent(copy(address, third) ?? "[]")
     default:
       if let body = recorded(address) { return sent(body) }
       // Weeks the recording lacks, without which a league isn't saved, and seasons somebody sat out.
