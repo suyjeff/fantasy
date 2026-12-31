@@ -68,7 +68,11 @@ jobs:
           xcodebuild build-for-testing -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -20 ||
             { grep -h 'error:' build.log | sort -u; exit 1; }
-          ls build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex/Info.plist
+          APP=build/Build/Products/Debug-iphonesimulator/CeeEmCee.app
+          ls $APP/PlugIns/Widgets.appex/Info.plist
+          # Apple refuses an upload that lacks these.
+          plutil -lint $APP/PrivacyInfo.xcprivacy $APP/PlugIns/Widgets.appex/PrivacyInfo.xcprivacy
+          [ "$(plutil -extract ITSAppUsesNonExemptEncryption raw $APP/Info.plist)" = false ]
 
       # All of the tests take over an hour. While something is being fixed, a line in the last commit's message runs only those it
       # names: "Mac-Tests: WeekTests LeagueTests/testSeason", with the word Packages for the packages' own. A pull request marked ready runs all of them, whatever it says.

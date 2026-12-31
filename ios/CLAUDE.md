@@ -139,6 +139,7 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 
 - The repo and its Actions logs are public. Only the anonymized league (`scripts/audits/fixture`) goes in fixtures, tests and pictures. No keys, no paid fonts.
 - No third-party packages.
+- `App/PrivacyInfo.xcprivacy` and the widgets' own name each API that Apple wants a reason for (`UserDefaults`, a file's dates, the time since the phone started). Before you use another from [its list](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api), or send anything of a person's to a server of ours, add it there: App Store Connect refuses an upload that leaves one out.
 - iOS 27 is the minimum. Look up any API from the last two years in Apple's reference before using it, and check the iOS version it says.
 - A status has to be of use to somebody setting a lineup, short, and in the color of what it means. It never says how something was worked out. Odds are never "100%". Words the website shares (`src/engine`, `src/data`) change there, for both.
 - The model lives in TypeScript. If a number looks wrong on the phone, fix it in `src/engine`, never in Swift.
