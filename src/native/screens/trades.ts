@@ -19,7 +19,7 @@ import { ideaKey, WHY_LABEL } from '@/yours/grades'
 import { gradesSummary, tradeCards } from '@/yours/tradeRead'
 import { tradeAppUrl } from '../../../workers/grades/src/links'
 import { capital, dollars, fig, maybePlayer, maybeTeam, NONE, nameOf, oddsRead, playerRef, rosterId, said, signals, signed, teamRef } from '../refs'
-import { acceptReader, once, pricer, yourGain, type Session } from '../session'
+import { acceptReader, once, playoffsOf, pricer, yourGain, type Session } from '../session'
 import type { CompareSlice, DealArg, DealPlayer, DealRosterSlice, DealSideRow, DealSlice, GradeWhy, LeverageRow, OpenTradeSlice, ReasonLine, ShareTradeSlice, TargetsSlice, TradeArg, TradeCard, TradeIdeasSlice } from '../types'
 import { reasonsOn } from './team'
 
@@ -44,6 +44,9 @@ const dealPlayer = (s: Session, id: string, from: number, to: number): DealPlaye
 /** The best of them first, so that a trade reads the same wherever it is. */
 const inOrder = (s: Session, ids: string[]) => [...ids].sort((a, b) => (s.analysis.horizon.perWeek[b] ?? 0) - (s.analysis.horizon.perWeek[a] ?? 0) || a.localeCompare(b))
 
+/** In how many of the weeks left: with one left, whether it is better says it all. */
+const betterIn = (n: number, weeks: number) => (weeks > 1 ? `better in ${n} of ${weeks} weeks` : '')
+
 // ---------- Suggested ----------
 
 const card = (s: Session, idea: TradeIdea, read: AcceptRead): TradeCard => {
@@ -61,7 +64,7 @@ const card = (s: Session, idea: TradeIdea, read: AcceptRead): TradeCard => {
     faab: read.faab && s.models.faab && s.data.tradeFaab ? dollars(read.faab) : null,
     gain: signed(idea.myGain),
     theirGain: signed(idea.theirGain),
-    better: `better in ${idea.weeksBetter} of ${idea.weeks} weeks`,
+    better: betterIn(idea.weeksBetter, idea.weeks),
     odds: oddsRead(read.index),
     graded: read.graded ?? null,
     ruledOut: !!read.ruledOut,
@@ -145,9 +148,10 @@ const dealArg = (d: Deal): DealArg => ({
 })
 export const tradeDeal = (s: Session, a: TradeArg): Deal => dealFromIdea(s.me!, rosterId(s, a.partner), a.give, a.get)
 
-/** Both rosters after it, where a forecast can say what it does to the playoffs: two teams, one of them yours. */
+/** Both rosters after it, where a forecast can say what it does to the playoffs: two teams, one of them yours. Not once the
+ *  bracket is set: the seasons it plays don't know who has been knocked out. */
 export const sidesOf = (s: Session, d: Deal) => {
-  if (!s.models.forecast || s.me == null || d.teams.length !== 2 || !d.teams.includes(s.me) || !d.moves.length) return null
+  if (!s.models.forecast || playoffsOf(s).set || s.me == null || d.teams.length !== 2 || !d.teams.includes(s.me) || !d.moves.length) return null
   const from = (mine: boolean) => d.moves.filter((m) => (m.from === s.me) === mine).map((m) => m.player)
   return tradeSides(s.analysis, d.teams.find((t) => t !== s.me)!, from(true), from(false))
 }
@@ -226,7 +230,7 @@ const priced = (s: Session, d: Deal): DealSlice => {
       faab: x.faab,
       net: signed(x.net.mid),
       lineup: signed(x.lineup),
-      better: `better in ${x.weeksBetter} of ${x.perWeek.length} weeks`,
+      better: betterIn(x.weeksBetter, x.perWeek.length),
       value: signed(expertGain(accept, me, x.rosterId)),
       cuts: x.cuts.map((id) => playerRef(s, id)),
       problems: x.problems,

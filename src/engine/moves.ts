@@ -152,6 +152,8 @@ export const findMoves = (data: LeagueData, analysis: Analysis, rosterId: number
     const fa = bestFreeAgent(data.players, analysis.rosteredBy, slots[i].eligible, weekPts, used)
     const faPts = fa ? (weekPts[fa] ?? 0) : 0
     const pickup = fa && faPts > benchPts + 1.5 ? fa : null
+    // The one who would cover for him starts as it is: nothing to do.
+    if (!start && !pickup && set.includes(bench ?? null) && bench) return
     // Not in your lineup yet: "start him" and "if he sits, start the other" are one move, not two that seem to disagree.
     if (start && !pickup) {
       start.play = note.play

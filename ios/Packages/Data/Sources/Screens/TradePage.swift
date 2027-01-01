@@ -35,8 +35,8 @@ public enum TradeWords {
     case .balanced: "Most Even"
     }
   }
-  /// "It was week 13. You can trade again next season."
-  public static func closed(_ deadline: Int?) -> String { (deadline.map { "It was week \($0). " } ?? "") + "You can trade again next season." }
+  /// "The deadline was week 13. You can trade again next season."
+  public static func closed(_ deadline: Int?) -> String { (deadline.map { "The deadline was week \($0). " } ?? "") + "You can trade again next season." }
 
   /// "Smith", "Smith and Pitts", "Smith, Pitts and Diggs".
   public static func names(_ players: [PlayerRef]) -> String {
