@@ -68,10 +68,16 @@ jobs:
           xcodebuild build-for-testing -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -20 ||
             { grep -h 'error:' build.log | sort -u; exit 1; }
-          ls build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex/Info.plist
+          APP=build/Build/Products/Debug-iphonesimulator/CeeEmCee.app
+          ls $APP/PlugIns/Widgets.appex/Info.plist
+          # Apple refuses an upload that lacks these.
+          [ -n "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw $APP/Info.plist)" ]
+          plutil -extract CFBundleIcons.CFBundleAlternateIcons.AppIconGreen json -o - $APP/Info.plist
+          plutil -lint $APP/PrivacyInfo.xcprivacy $APP/PlugIns/Widgets.appex/PrivacyInfo.xcprivacy
+          [ "$(plutil -extract ITSAppUsesNonExemptEncryption raw $APP/Info.plist)" = false ]
 
       # All of the tests take over an hour. While something is being fixed, a line in the last commit's message runs only those it
-      # names: "Mac-Tests: WeekTests LeagueTests/testSeason", with the word Packages for the packages' own. A pull request marked ready runs all of them, whatever it says.
+      # names: "Mac-Tests: WeekTests LeagueTests/testSeason", with the word Packages for the packages' own and Phone for the builds for a real one. A pull request marked ready runs all of them, whatever it says.
       - name: Choose the tests
         id: choose
         if: github.event.action != 'ready_for_review'
@@ -102,7 +108,7 @@ jobs:
               2) TESTS=$(each only "$SECOND") ;;
               3) TESTS=$(each skip "$FIRST $SECOND") ;;
             esac
-            [ -z "$ONLY" ] || TESTS=$(each only "$(printf %s "$ONLY" | sed 's/Packages//')")
+            [ -z "$ONLY" ] || TESTS=$(each only "$(printf %s "$ONLY" | sed -E 's/Packages|Phone//g')")
             # Interrupted, it still writes the pictures it has; stopped by the step's own limit, it leaves none.
             (sleep 2400; pkill -INT xcodebuild) > /dev/null 2>&1 &
             LIMIT=$!
@@ -129,16 +135,20 @@ jobs:
           done
           exit $FAILED
 
-      # What the speed test runs as on a phone (task 2.4): a release build with the test leagues in it. Only worth the time once
-      # the rest passes.
-      - name: Build the Timings configuration
-        if: success() && steps.choose.outputs.only == ''
-        timeout-minutes: 12
+      # What ios/scripts/phone.sh puts on a phone, a release build with the test leagues and the speed test in it (task 2.4), and
+      # what everybody else gets. Only worth the time once the rest passes.
+      - name: Build it for a phone
+        if: success() && (steps.choose.outputs.only == '' || contains(steps.choose.outputs.only, 'Phone'))
+        timeout-minutes: 30
         run: |
           set -o pipefail
-          xcodebuild build -project ios/CeeEmCee.xcodeproj -scheme Timings -destination "id=$SIMULATOR" \
-            -derivedDataPath build-timings CODE_SIGNING_ALLOWED=NO 2>&1 | tee timings.log | tail -20
-          ls build-timings/Build/Products/Timings-iphonesimulator/CeeEmCee.app/leagues.json.deflate
+          for KIND in Timings Release; do
+            xcodebuild build -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -configuration $KIND -destination generic/platform=iOS \
+              -derivedDataPath build-phone CODE_SIGNING_ALLOWED=NO 2>&1 | tee -a timings.log | tail -20
+          done
+          ls build-phone/Build/Products/Timings-iphoneos/CeeEmCee.app/leagues.json.deflate
+          # The test leagues are never in what people get.
+          [ ! -e build-phone/Build/Products/Release-iphoneos/CeeEmCee.app/leagues.json.deflate ]
 
       - name: Collect what the tests saw
         if: always()

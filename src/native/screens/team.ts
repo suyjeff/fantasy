@@ -50,11 +50,17 @@ export const fact = (f: ScoutFact): Fact => ({
 
 /** The lineup as set and the best one still open to you: whoever has kicked off stays where he is, in it or out of it. */
 const openLineup = (s: Session, open: (id: string) => boolean): ReturnType<typeof checkLineup> => {
+  const check = bestOpen(s, open)
+  // A change that adds nothing once it is rounded is no change to make.
+  return check && check.best - check.current < 0.05 ? { current: check.current, best: check.current, plan: { swaps: [], unplaced: [], stuck: [], count: 0 }, changes: 0 } : check
+}
+const bestOpen = (s: Session, open: (id: string) => boolean): ReturnType<typeof checkLineup> => {
   const { data, analysis: { slots } } = s
   const me = mine(s)
   const check = checkLineup(data, s.analysis)
   if (!me || !check || me.players.every(open)) return check
   const proj = data.projections ?? {}
+  const { byId } = weekOf(s).slate
   const set = slots.map((_, i) => me.roster.starters?.[i]).map((id) => (id && id !== '0' ? id : null))
   const stays = (id: string | null): id is string => id != null && !open(id)
   const player = (id: string): LineupPlayer => ({ id, fpos: data.players[id]?.fpos ?? [], pts: proj[id] ?? 0 })
@@ -62,7 +68,10 @@ const openLineup = (s: Session, open: (id: string) => boolean): ReturnType<typeo
   const best = optimalLineup(free.map((i) => slots[i]), me.players.filter((id) => data.players[id] && open(id)).map(player))
   const seats = set.map((id, i) => (stays(id) ? player(id) : best.assignments[free.indexOf(i)]))
   const plan = pairSwaps(slots, set, seats)
-  return { ...check, best: best.total + set.filter(stays).reduce((a, id) => a + (proj[id] ?? 0), 0), plan, changes: plan.count }
+  // What he has scored counts, and on Week the same, not what he was projected for.
+  const played = set.filter(stays).reduce((a, id) => a + (byId[id]?.expect ?? proj[id] ?? 0), 0)
+  const current = played + set.reduce((a, id) => a + (id && open(id) ? (proj[id] ?? 0) : 0), 0)
+  return { current, best: best.total + played, plan, changes: plan.count }
 }
 
 export const lineup = (s: Session): LineupSlice | null => {
@@ -113,7 +122,7 @@ export const lineup = (s: Session): LineupSlice | null => {
     bench: benchIds(me)
       .map((id) => ({ player: playerRef(s, id), score: scoreOf(id), proj: projection(s, id, week), game: gameText(s, data.players[id]?.team, week) }))
       .sort((a, b) => (b.score.value.n ?? 0) - (a.score.value.n ?? 0) || a.player.name.localeCompare(b.player.name)),
-    closest: close && { start: playerRef(s, close.start), bench: playerRef(s, close.bench), gap: fig(close.gap) },
+    closest: close && close.gap >= 0.05 ? { start: playerRef(s, close.start), bench: playerRef(s, close.bench), gap: fig(close.gap) } : null,
     rank: kpis?.rank ?? null,
     teams: analysis.teams.length,
     lineup: fig(kpis?.mine),

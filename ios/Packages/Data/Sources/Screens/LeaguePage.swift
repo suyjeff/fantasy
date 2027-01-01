@@ -49,7 +49,7 @@ public enum LeagueWords {
   /// How a team stands in the playoffs, in full: "Missed playoffs" for "Missed".
   public static func status(_ status: String) -> String {
     if status.hasPrefix("Out, ") { return "Out in \(["semis": "semifinals", "quarters": "quarterfinals", "final": "the final"][String(status.dropFirst(5))] ?? String(status.dropFirst(5)))" }
-    return ["Missed": "Missed playoffs", "Quarters": "Quarterfinals", "Semis": "Semifinals"][status] ?? status
+    return ["Missed": "Missed playoffs", "Quarters": "Quarterfinals", "Semis": "Semifinals", "Final": "Title game"][status] ?? status
   }
   /// Whether that is as good as it gets or the end of it; nil while there is something to play for.
   public static func isGood(_ status: String) -> Bool? {

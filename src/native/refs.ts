@@ -25,6 +25,8 @@ const below = (text: string) => (text === '100%' ? '>99%' : text)
 /** A chance: 0% only when it is settled. */
 export const chance = (n: N, settled?: 'in' | 'out' | null): Figure => (known(n) ? { n, text: below(odds(n, settled)) } : NONE)
 export const simChance = (t: SimTeam | null | undefined, key: 'playoffs' | 'bye' | 'final' | 'title'): Figure => (t ? { n: t[key], text: below(simOdds(t, key)) } : NONE)
+/** Words as a card's title has them: "Toilet Bowl". */
+export const titled = (text: string) => text.replace(/(^| )[a-z]/g, (c) => c.toUpperCase())
 export const dollars = (n: N): Figure => (known(n) ? { n, text: `$${n}` } : NONE)
 export const count = (n: N): Figure => fig(n, 0)
 /** A number in words of the caller's own. */

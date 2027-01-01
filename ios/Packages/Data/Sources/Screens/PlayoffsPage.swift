@@ -186,10 +186,10 @@ public enum BracketWords {
     guard let (won, lost) = sides(game) else { return "\(side(game.a)) against \(side(game.b))" }
     return "\(side(won)) beat \(side(lost))"
   }
-  /// How a team's title odds moved over the round, in points, when they did.
+  /// How a team's title odds moved over the round, in points, when they did: between the two as they are shown.
   public static func change(_ odds: RoundRecapSlice.TitleOdds) -> Int? {
     guard let now = odds.now.n, let was = odds.was?.n else { return nil }
-    let change = Int(((now - was) * 100).rounded())
+    let change = Int((now * 100).rounded()) - Int((was * 100).rounded())
     return change == 0 ? nil : change
   }
 }

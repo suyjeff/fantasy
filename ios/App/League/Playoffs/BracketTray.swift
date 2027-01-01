@@ -144,6 +144,7 @@ private struct BracketTree: View {
                             .frame(maxWidth: .infinity)
                         }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, size.isAccessibilitySize ? 12 : 0)
                 }
             }
@@ -165,7 +166,8 @@ private struct BracketCard: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // As tall as the one beside it, so that the lines under both touch them.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .ground(.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }

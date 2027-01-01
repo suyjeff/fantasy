@@ -4,14 +4,14 @@ import Slices
 import SwiftUI
 
 /// A matchup at a glance: both scores and the odds, or who won. On Week all of it is one button; in the tray
-/// each side opens its team.
+/// each side opens its team, under a title that has the round.
 struct MatchupHeader: View {
     let row: MatchupRow
     var opensTeams = false
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        let pair = ScorePair(ScoreSide(row.a, in: row), ScoreSide(row.b, in: row), round: row.round)
+        let pair = ScorePair(ScoreSide(row.a, in: row), ScoreSide(row.b, in: row), round: opensTeams ? nil : row.round)
         if opensTeams {
             pair.accessibilityHidden(true)
                 .overlay {

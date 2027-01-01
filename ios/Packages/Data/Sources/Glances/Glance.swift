@@ -55,7 +55,9 @@ public struct Glance: Codable, Equatable, Sendable {
   // ---------- Where it is kept ----------
 
   /// The folder the app and its widgets share. Without the entitlement there is none, and the widgets have nothing to show.
-  public static let group = "group.com.sujeff.ceeemcee"
+  public static let group = group(of: Bundle.main.bundleIdentifier ?? "")
+  /// The app's own identifier after "group.", which the project builds from the same setting (`APP_ID`).
+  package static func group(of bundle: String) -> String { "group." + (bundle.hasSuffix(".widgets") ? String(bundle.dropLast(8)) : bundle) }
   private static let file = "glance.json"
 
   public static func read(in folder: URL) -> Glance? {

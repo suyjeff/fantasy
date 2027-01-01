@@ -57,4 +57,9 @@ import Testing
     Glance.clear(in: folder)
     #expect(Glance.read(in: folder) == nil)
   }
+
+  @Test("The app and its widgets name one folder") func group() {
+    #expect(Glance.group(of: "com.sujeff.ceeemcee") == "group.com.sujeff.ceeemcee")
+    #expect(Glance.group(of: "com.sujeff.ceeemcee.home.widgets") == "group.com.sujeff.ceeemcee.home")
+  }
 }

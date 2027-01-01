@@ -19,6 +19,7 @@ struct SettingsTray: View {
     var body: some View {
         TrayPage(SettingsWords.title, shows: .settings) {
             Panel("Theme") { Text(app.theme.name) } content: { ThemePicker() }
+            IconPicker()
             leagues
             if let asked = league.asked { history(asked) }
             notifications

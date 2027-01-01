@@ -21,7 +21,7 @@ import Testing
     }
   }
   @Test("How a team did in the playoffs is said in full, and as good or bad only once it is over") func status() {
-    #expect(["Out, semis", "Out, final", "Missed", "Semis", "Champion"].map(LeagueWords.status) == ["Out in semifinals", "Out in the final", "Missed playoffs", "Semifinals", "Champion"])
+    #expect(["Out, semis", "Out, final", "Missed", "Semis", "Final", "Champion"].map(LeagueWords.status) == ["Out in semifinals", "Out in the final", "Missed playoffs", "Semifinals", "Title game", "Champion"])
     #expect(["Clinched", "Champion", "Eliminated", "Out, semis", "Semis"].map(LeagueWords.isGood) == [true, true, false, false, nil])
   }
   @Test("A streamer's reason leaves out how easy his matchup is, which the line over it says") func streamer() throws {

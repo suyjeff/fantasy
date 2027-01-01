@@ -15,7 +15,7 @@ Check that `result.txt` names the commit you pushed. Look at every picture your 
 
 A run is one job on one Mac, about two hours, and a new push cancels the one before it. The pictures come at its end. So push finished steps, and work on something else meanwhile.
 
-- While you fix something, name the tests it touches on a line of the last commit's message, and the run takes only those: `Mac-Tests: WeekTests LeagueTests/testSeason`, and the word `Packages` for the packages' own. `versions.txt` in the results says when a run was one of these. Marking the pull request ready runs all of them, which a merge needs.
+- While you fix something, name the tests it touches on a line of the last commit's message, and the run takes only those: `Mac-Tests: WeekTests LeagueTests/testSeason`, the word `Packages` for the packages' own, and `Phone` for the builds for a real one. `versions.txt` in the results says when a run was one of these. The tests named share one 40-minute limit, which League, Week, Team and Trades together go over: the one cut off is reported as failed, with no error in the log. Marking the pull request ready runs all of them, which a merge needs.
 - A UI test publishes a picture by keeping an attachment (`keep` in `UITests/Pictures.swift`). Keep one for every screen and state you change, light and dark. Launch with `-appearance dark` for dark and `-contrast high` for Increase Contrast: the test tool's own switches do nothing on GitHub's simulator, or don't exist.
 - Compile and test plain Swift packages here first, with Swift for Linux. Only code that imports SwiftUI, JavaScriptCore or another Apple framework has to wait for the Mac.
 - `App/`, `Widgets/`, `WidgetViews/` (in both the app and its widgets) and `UITests/` are synchronized folders: a new file joins the build without touching `project.pbxproj`.
@@ -100,6 +100,10 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 - Two sides that face mirror each other: `Pair` hands the second `trails`, and `Outward` starts a row at the outer edge. Every card on a page has the same inset (`Card.inset`), `Banner` too.
 - Cards and space set things apart, and a card holds no boxes of its own: `StatCells` are boxed only on a hero, or `nested`: the ways a thing can go, green, red, or yellow where next to nothing changes. An arrow down opens a menu there, and one to the right a page or a sheet (`Pill(arrow:)`). Whatever is split into sides or joined boxes reads from its own outer edges: the first is left-aligned, the last right-aligned, one between them centered, and at the accessibility sizes, where they stack, all are left-aligned (`Pair`'s `trails`, `Joined.edge`). Fill such a box with `.background { shape.fill(…) }`: a see-through color given as `.background(_, in:)` with uneven corners squares off the team pictures on it. Where rows need more, there is a `SoftLine`, and a `WavyLine` between games. No dots between words. A label that says the obvious is left out. A rate is "pts/wk" to the eye and "points a week" to VoiceOver (`Spoken.sentence` swaps it). Labels say what the thing is. A projection is lighter, with no word for it. What is compared is furthest right.
 
+## On a real iPhone
+
+`ios/scripts/phone.sh` on Jeff's Mac builds the app as the Timings configuration and puts it on the iPhone that is plugged in. A free Apple Account is enough: its copy opens for 7 days. Where Apple's profile has no App Group in it, the script builds without one, and only the widgets stay empty. It has an identifier of its own, from the project's `APP_ID`, which the widgets, the tests and the App Group follow. `Mac-Tests: LaunchTests Phone` checks that both phone builds compile.
+
 ## The speed test
 
 `-timings` opens it (`App/Timings`), and so does the Timings scheme, which is the one to run on a phone: it is built as a release is, where a Debug build's kernel is many times slower. In the app it is Speed Test, in Settings. It runs each job 20 times (`-runs N` for another number) on the week 1 and superflex leagues, against the budgets in task 2.4, and shares a file.
@@ -139,6 +143,7 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 
 - The repo and its Actions logs are public. Only the anonymized league (`scripts/audits/fixture`) goes in fixtures, tests and pictures. No keys, no paid fonts.
 - No third-party packages.
+- `App/PrivacyInfo.xcprivacy` and the widgets' own name each API that Apple wants a reason for (`UserDefaults`, a file's dates, the time since the phone started). Before you use another from [its list](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api), or send anything of a person's to a server of ours, add it there: App Store Connect refuses an upload that leaves one out.
 - iOS 27 is the minimum. Look up any API from the last two years in Apple's reference before using it, and check the iOS version it says.
 - A status has to be of use to somebody setting a lineup, short, and in the color of what it means. It never says how something was worked out. Odds are never "100%". Words the website shares (`src/engine`, `src/data`) change there, for both.
 - The model lives in TypeScript. If a number looks wrong on the phone, fix it in `src/engine`, never in Swift.

@@ -60,4 +60,13 @@ describe('this week’s lineup moves', () => {
     const analysis = { slots: startingSlots(['TE']), teamById: { 1: team }, rosteredBy: { te1: 1, te2: 1 } } as unknown as Analysis
     expect(findMoves(data, analysis, 1)).toMatchObject([{ kind: 'start', inId: 'te1', outId: 'te2', gain: 8, play: 0.5, backup: 'te2' }])
   })
+
+  it('has no cover to call for where the one who covers starts already', () => {
+    const pool = Object.fromEntries(['wr1', 'wr2'].map((id) => [id, { name: id, pos: 'WR', fpos: ['WR'] }]))
+    const team = { rosterId: 1, players: ['wr1', 'wr2'], roster: { starters: ['wr2'] } }
+    // A tenth of a point apart: too little to call for the change itself.
+    const data = { players: pool, horizon: [{ week: 17, pts: { wr1: 11.1, wr2: 11 } }], context: { wr1: { notes: [{ kind: 'status', status: 'Questionable', week: 17, play: 0.5 }] } } } as unknown as LeagueData
+    const analysis = { slots: startingSlots(['WR']), teamById: { 1: team }, rosteredBy: { wr1: 1, wr2: 1 } } as unknown as Analysis
+    expect(findMoves(data, analysis, 1)).toEqual([])
+  })
 })

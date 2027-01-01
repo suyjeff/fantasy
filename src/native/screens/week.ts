@@ -21,7 +21,7 @@ import { ago, fmt, pct, recordText } from '@/shared/lib/format'
 import { injuryLabel, injuryWords, isOut } from '@/shared/lib/labels'
 import { isTeamUnit } from '@/shared/lib/pronoun'
 import { readStored } from '@/shared/lib/storage'
-import { capital, chance, dayText, fig, gameText, holdFor, maybePlayer, maybeTeam, nameOf, NONE, playerRef, projection, rosterId, said, sayPlayer, signed, share, surnameOf, teamRef } from '../refs'
+import { capital, chance, dayText, fig, gameText, holdFor, maybePlayer, maybeTeam, nameOf, NONE, playerRef, projection, rosterId, said, sayPlayer, signed, share, surnameOf, teamRef, titled } from '../refs'
 import { once, playoffsOf, weekOf, type Session } from '../session'
 import type { SleeperMatchup } from '@/data/types'
 import type { ChampionHead, Figure, GameRow, GameSlice, InjuryLine, LastResult, MatchupRow, MatchupSlice, MoveLine, NextGame, PastResult, PastWeekSlice, PlayoffHead, PlayingNow, RevealCard, Score, ScoreKind, SideScore, SlotSide, Stake, WeakSpot, WeekPhase, WeekSlice, WidgetSlice } from '../types'
@@ -60,13 +60,15 @@ const side = (s: Session, m: MatchupRead, x: SlateSide, kind: PtsKind, p: number
   playing: c.live,
   left: c.left,
 })
+/** A round over one of its games, where "Final" would say that it is over. */
+const roundText = (round: string | null | undefined) => (round === 'Final' ? 'Title Game' : (round ?? null))
 const matchupRow = (s: Session, m: MatchupRead): MatchupRow => ({
   a: side(s, m, m.a, m.kindA, m.p, m.countA),
   b: side(s, m, m.b, m.kindB, not(m.p), m.countB),
   started: m.started,
   over: isOver(m),
   close: m.close,
-  round: playoffRoundOf(s.data, m.a.rosterId, m.b.rosterId, m.week),
+  round: roundText(playoffRoundOf(s.data, m.a.rosterId, m.b.rosterId, m.week)),
 })
 
 /** Your matchup this week, you first; null on a bye, out of season, or in a league you only look at. */
@@ -80,8 +82,9 @@ const stakeOf = (s: Session, t: number): Stake | null => {
   const po = playoffsOf(s)
   if (po.set) {
     const g = gameStakes(po, t, nameOf(s))
-    // A game that can end your season has all three figures: where you stand, with a win, and with a loss.
-    if (g?.kind === 'title') return { label: 'Title odds', now: chance(po.status(t)?.title), win: said(g.gap, g.value), loss: chance(0, 'out') }
+    // A game that can end your season has all three figures: where you stand, with a win, and with a loss. In the title
+    // game they are only its win odds again.
+    if (g?.kind === 'title') return g.gap > 0.9995 ? null : { label: 'Title odds', now: chance(po.status(t)?.title), win: said(g.gap, g.value), loss: chance(0, 'out') }
     return g && { win: said(null, g.value), loss: NONE, now: NONE, label: g.label }
   }
   const st = weekOf(s).slate.managers[t]?.stakes
@@ -293,7 +296,8 @@ export const playoffHead = (s: Session): PlayoffHead | null => {
   const po = playoffsOf(s)
   const h = po.set ? playoffHome(po, s.me, nameOf(s)) : null
   const game = s.me != null && h?.opp != null && weekOf(s).on ? readOf(s, s.me, h.opp) : null
-  return h && { heading: h.heading, win: game && !isOver(game) ? said(game.p, winText(game, game.p)) : NONE, sub: h.sub, round: h.round?.name ?? null, opponent: maybeTeam(s, h.opp), title: chance(h.title, h.title === 0 ? 'out' : null), where: h.where }
+  const sub = h?.sub === 'Final' ? `${titled(h.heading)} Final` : h?.sub
+  return h && { heading: titled(roundText(h.heading)!), win: game && !isOver(game) ? said(game.p, winText(game, game.p)) : NONE, sub: sub!, round: roundText(h.round?.name), opponent: maybeTeam(s, h.opp), title: chance(h.title, h.title === 0 ? 'out' : null), where: h.where }
 }
 export const placesOf = (s: Session): ChampionHead['places'] => finalPlaces(playoffsOf(s)).flatMap(({ t, f }) => (f ? [{ place: f, team: teamRef(s, t) }] : []))
 const championHead = (s: Session): ChampionHead | null => {

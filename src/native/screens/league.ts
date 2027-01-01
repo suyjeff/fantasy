@@ -19,7 +19,7 @@ import { nextGameOf } from '@/engine/sheets'
 import { fmt, ordinal, recordText } from '@/shared/lib/format'
 import { readStored } from '@/shared/lib/storage'
 import { appUrl } from '../../../workers/grades/src/links'
-import { chance, count, dollars, fig, hold, holdFor, maybeTeam, NONE, playerRef, reasonParts, rosterId, said, share, signed, simChance, teamRef } from '../refs'
+import { chance, count, dollars, fig, hold, holdFor, maybeTeam, NONE, playerRef, reasonParts, rosterId, said, share, signed, simChance, teamRef, titled } from '../refs'
 import { aheadWeek, holdOf, once, playoffsOf, weekOf, type Session } from '../session'
 import type { BracketDraw, BracketGame, BracketSide, BracketSlice, Figure, MethodSlice, PathsSlice, PlayedSeasonSlice, PowerSlice, RaceLine, RaceSlice, RevealSlice, RevealTeam, RoundRecapSlice, StandingsSlice, TeamSlice, WhatIfSlice } from '../types'
 import { fact, perWeek, posRankOf, scoutOf } from './team'
@@ -274,7 +274,7 @@ export const bracket = (s: Session): BracketSlice => {
     projected: !po.set,
     round: po.round,
     winners: draw(s, po.winners, po.odds, 'Championship'),
-    losers: draw(s, po.losers, po.bowl, bowlName(po.losers)),
+    losers: draw(s, po.losers, po.bowl, titled(bowlName(po.losers))),
     places: po.set ? placesOf(s) : [],
   }
 }
@@ -417,6 +417,8 @@ export const team = (s: Session, a: { id: string }): TeamSlice => {
     efficiency: x?.games ? share(x.efficiency) : NONE,
     lineup: fig(analysis.needs[id]?.lineup),
     ...oddsOf(s, id),
+    // Once the bracket is set nobody's are open, and the status says which way they went.
+    ...(playoffsOf(s).set && { playoffs: NONE }),
     ...(held && { playoffs: NONE, title: NONE }),
     faab: dollars(models.faab?.remaining[id]),
     moves: behavior?.moves ?? 0,

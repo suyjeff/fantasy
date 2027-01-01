@@ -81,10 +81,13 @@ import Testing
     #expect(BracketWords.run(draw) == [.init(name: "Quarterfinal", result: "Bye")] && BracketWords.finalScore(draw) == nil)
     draw.champion = team
     #expect(BracketWords.run(draw) == [.init(name: "Quarterfinal", result: "+12.4", opponent: game.a.team)] && BracketWords.finalScore(draw)?.spoken == "102.5 to 90.1")
-    let recap = try JSONDecoder().decode(RoundRecapSlice.TitleOdds.self, from: Data("""
-      {"team":\(String(decoding: JSONEncoder().encode(team), as: UTF8.self)),"now":{"n":0.41,"text":"41%"},"was":{"n":0.28,"text":"28%"}}
-      """.utf8))
-    #expect(BracketWords.change(recap) == 13)
+    let who = String(decoding: try JSONEncoder().encode(team), as: UTF8.self)
+    func recap(_ now: Double, _ was: Double) throws -> RoundRecapSlice.TitleOdds {
+      try JSONDecoder().decode(RoundRecapSlice.TitleOdds.self, from: Data("{\"team\":\(who),\"now\":{\"n\":\(now),\"text\":\"\"},\"was\":{\"n\":\(was),\"text\":\"\"}}".utf8))
+    }
+    #expect(try BracketWords.change(recap(0.41, 0.28)) == 13)
+    // 26% and 59% are shown, and 33 is between them.
+    #expect(try BracketWords.change(recap(0.594, 0.256)) == 33)
   }
   @Test("Seasons played are counted as they go by") func tally() throws {
     let slice = try #require(try JSONDecoder().decode(PlayedSeasonSlice?.self, from: Golden.cases("wk13", "playSeason")[0].out.data()))
