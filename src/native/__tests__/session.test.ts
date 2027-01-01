@@ -9,10 +9,11 @@ import { setKernel } from '@/engine/kernelHost'
 import { testKernel } from '@/__tests__/testKernel'
 import engine from '..'
 import { newMemo } from '@/engine/liveSlate'
+import { winText } from '@/engine/matchupRead'
 import { session, setLive } from '../session'
 import { loadAdjustments, readFactor, saveAdjustments } from '@/yours/reads'
 import { fmt } from '@/shared/lib/format'
-import type { JobSlice, LineupSlice, PlayerSlice, PollSlice, PowerSlice, RaceSlice, RefreshSlice, RevealSlice, RosterSlice, SettingsSlice, StandingsSlice, TeamSlice, TradeIdeasSlice, WeekSlice, WhatIfSlice } from '../types'
+import type { JobSlice, LineupSlice, MatchupSlice, PlayerSlice, PollSlice, PowerSlice, RaceSlice, RefreshSlice, RevealSlice, RosterSlice, SettingsSlice, StandingsSlice, TeamSlice, TradeIdeasSlice, WeekSlice, WhatIfSlice } from '../types'
 import type { TradeIdea } from '@/engine/trades'
 import { memoryHost } from './everyScreen'
 import { ask, everyScreenNow, openLeague, run } from './openLeague'
@@ -76,10 +77,10 @@ describe('before the reveal drops', () => {
     expect(await all(true)).toEqual(plain)
   }, 60_000)
 
-  // As the web's Power page does ("held until the reveal"); its Playoffs page, Dashboard and matchups show them all week.
+  // As the web's Power page does ("held until the reveal"). The app's race is drawn in its standings, so it holds them too; Week and matchups show them all week.
   it('says nothing of the new playoff odds where the ranking would be', async () => {
     await early()
-    const all = () => [ask('power'), ask('standings'), ...session().analysis.teams.map((t) => ask('team', { id: String(t.rosterId) }))]
+    const all = () => [ask('power'), ask('standings'), ask('race'), ...session().analysis.teams.map((t) => ask('team', { id: String(t.rosterId) }))]
     expect(ask<StandingsSlice>('standings').rows.map((r) => r.playoffs)).toEqual(Array(12).fill({ n: null, text: '–' }))
     expect(ask<TeamSlice>('team', { id: '1' })).toMatchObject({ playoffs: { n: null }, title: { n: null } })
     const plain = all()
@@ -87,7 +88,7 @@ describe('before the reveal drops', () => {
     for (const x of Object.values(sim)) Object.assign(x, { playoffs: 0.123, title: 0.045, bye: 0.067, final: 0.089, clinch: null })
     session().memo.clear()
     expect(all()).toEqual(plain)
-    expect(ask<RaceSlice>('race').rows[0].playoffs.n).toBe(0.123)
+    expect(ask<RaceSlice>('race').rows.map((r) => [r.playoffs.n, r.title.n, r.clinch])).toEqual(Array(12).fill([null, null, null]))
   }, 30_000)
 
   it('has it all a minute after', async () => {
@@ -275,6 +276,58 @@ describe('the week as it is played', () => {
     expect(ask('week')).toEqual(live)
   }, 30_000)
 
+  it('stands still while only the scoreboard answers, and moves again with the points', async () => {
+    const data = await openLeague('live13')
+    const first = await liveReplies(data)
+    const mine = () => ask<WeekSlice>('week').matchup!
+    const was = mine()
+    const at = first.at + 15 * 60_000
+    // A quarter of an hour on by the clock, and nothing else came.
+    const board = JSON.parse(JSON.stringify(first.board, (k, v: unknown) => (k === 'status' && (v as { type: { state: string } }).type.state === 'in' ? { ...(v as object), period: 4, displayClock: '1:00' } : v))) as unknown
+    vi.setSystemTime(at)
+    engine.live(JSON.stringify({ ...first, at, board, stats: null, matchups: null }))
+    expect(mine().a.expect).toEqual(was.a.expect)
+    expect(mine().a.win).toEqual(was.a.win)
+    engine.live(JSON.stringify({ ...first, at, board }))
+    expect(mine().a.expect).not.toEqual(was.a.expect)
+  }, 30_000)
+
+  it('lists who is starting now, not who was when the league was read', async () => {
+    const data = await openLeague('live13')
+    const first = await liveReplies(data)
+    const s = session()
+    const rows = first.matchups as { roster_id: number; starters: string[]; players: string[]; players_points: Record<string, number> }[]
+    const mine = rows.find((m) => m.roster_id === s.me)!
+    const wr = mine.starters.findIndex((id) => data.players[id]?.pos === 'WR')
+    const inn = mine.players.find((id) => !mine.starters.includes(id) && data.players[id]?.pos === 'WR')!
+    mine.starters[wr] = inn
+    engine.live(JSON.stringify(first))
+    const m = ask<WeekSlice>('week').matchup!
+    const page = ask<MatchupSlice>('matchup', { a: m.a.team.id, b: m.b.team.id })
+    expect(page.pairs.map((p) => p.a?.player?.id)).toContain(inn)
+  }, 30_000)
+
+  it('never calls a matchup settled with somebody still to play', async () => {
+    await openLeague('live13')
+    const { week } = session().data.state
+    for (const m of [...ask<WeekSlice>('week').others, ask<WeekSlice>('week').matchup!]) expect([m.a.win.text, m.b.win.text]).not.toContain('100%')
+    expect(week).toBe(13)
+    expect(winText({ started: true, kindA: 'live', kindB: 'banked' }, 1)).toBe('>99%')
+    expect(winText({ started: true, kindA: 'live', kindB: 'banked' }, 0)).toBe('<1%')
+    expect(winText({ started: true, kindA: 'final', kindB: 'final' }, 1)).toBe('100%')
+  }, 30_000)
+
+  it('ends on the last week you played, in the playoffs too', async () => {
+    await openLeague('playoffs15')
+    const w = ask<WeekSlice>('week')
+    expect(w.last?.week).toBe(w.past.filter((p) => p.opponent).at(-1)!.week)
+    const s = session()
+    s.data.state.week = 18
+    s.data.matchupsByWeek = { ...s.data.matchupsByWeek, 17: s.data.matchupsByWeek[14] }
+    s.memo.clear()
+    expect(ask<WeekSlice>('week').last?.week).toBe(17)
+  }, 30_000)
+
   it('changes nothing in the lineup that has kicked off', async () => {
     const replies = await liveReplies(await openLeague('wk13'))
     vi.setSystemTime(replies.at)
@@ -353,7 +406,7 @@ describe('the week as it is played', () => {
   it('has nothing to do when nothing has changed', async () => {
     await openLeague('wk13')
     const was = engine.ask('week')
-    expect(JSON.parse(await engine.refresh())).toEqual({ change: 'none', unread: null })
+    expect(JSON.parse(await engine.refresh())).toMatchObject({ change: 'none', unread: null })
     expect(engine.ask('week')).toBe(was)
   }, 30_000)
 })
@@ -469,28 +522,52 @@ describe('loads and refreshes that overlap', () => {
     expect(await refresh()).toBe('model')
   }, 30_000)
 
+  it('reads the league again for someone who asks, however lately it was, and is as old as what it holds', async () => {
+    const now = async () => JSON.parse(await engine.refreshNow()) as RefreshSlice
+    await load()
+    engine.build()
+    const mine = () => session().data.rosters.find((r) => r.roster_id === session().me)!.players!.length
+    const had = mine()
+    const gone = session().data.rosters.find((r) => r.roster_id === session().me)!.players!.at(-1)!
+    edits.push([new RegExp(`/league/${from.leagueId}/rosters$`), swap(`"${gone}",`, '')], [new RegExp(`/league/${from.leagueId}/rosters$`), swap(`,"${gone}"`, '')])
+    later(3 / 60)
+    // Not due by the clock, and it says how old that leaves it.
+    expect(JSON.parse(await engine.refresh())).toEqual({ change: 'none', unread: null, at })
+    expect(await now()).toEqual({ change: 'model', unread: null, at: at + 180_000 })
+    engine.build()
+    expect(mine()).toBe(had - 1)
+    // Asked again at once, what was just read stands.
+    let rosters = 0
+    edits = [[/\/rosters$/, (body) => (rosters++, body)]]
+    expect(await now()).toMatchObject({ change: 'none', at: at + 180_000 })
+    expect(rosters).toBe(0)
+    later(4 / 60)
+    await now()
+    expect(rosters).toBe(1)
+  }, 30_000)
+
   it('says how old what it could not read again is', async () => {
     const whole = async () => JSON.parse(await engine.refresh()) as RefreshSlice
     await load()
     engine.build()
     later(1)
-    expect(await whole()).toEqual({ change: 'none', unread: null })
+    expect(await whole()).toMatchObject({ change: 'none', unread: null })
     later(2)
     edits.push([/matchups\/13$/, () => null])
     // Read last an hour ago, not when the league was opened.
-    expect(await whole()).toEqual({ change: 'none', unread: at + 3600_000 })
+    expect(await whole()).toMatchObject({ change: 'none', unread: at + 3600_000 })
     // With a change beside it.
     edits.push([/trending\/add/, () => '[]'])
     later(3)
-    expect(await whole()).toEqual({ change: 'figures', unread: at + 3600_000 })
+    expect(await whole()).toMatchObject({ change: 'figures', unread: at + 3600_000 })
     // A change the model reads waits for its build, and what was not read stays so meanwhile.
     edits.shift()
     edits.push([/\/drafts$/, () => null], [new RegExp(`/league/${from.leagueId}/users$`), swap('"display_name":"', '"display_name":"X')])
     later(7)
-    for (let i = 0; i < 2; i++) expect(await whole()).toEqual({ change: 'model', unread: at })
+    for (let i = 0; i < 2; i++) expect(await whole()).toMatchObject({ change: 'model', unread: at })
     engine.build()
     edits = []
-    expect(await whole()).toEqual({ change: 'none', unread: null })
+    expect(await whole()).toMatchObject({ change: 'none', unread: null })
   }, 30_000)
 
   it('says what has never been read is missing since the league was opened', async () => {

@@ -1,8 +1,12 @@
 import Design
+import Engine
 import LeagueModel
 import Screens
 import Slices
 import SwiftUI
+
+/// Makes a change to the trade as it is when its turn comes, which can be later than what the button that asked was drawn from.
+private typealias Edit = @MainActor (@escaping (DealArg) -> EditDealArg) -> Void
 
 /// A trade put together by hand: a card for each team and whom it sends, with what it comes to always in view. Closing it
 /// puts it over the tab bar; only Discard throws it away, and that can be taken back.
@@ -13,6 +17,10 @@ struct Builder: View {
     @State private var teams: [TeamRef] = []
     @State private var trouble: String?
     @State private var isSharing = false
+    /// The last change asked for, which the next one waits for.
+    @State private var editing: Task<Void, Never>?
+    /// Goes up once the trade's effect on the playoffs is in, to ask again.
+    @State private var played = 0
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -21,10 +29,21 @@ struct Builder: View {
         NavigationStack(path: $path) {
             Group {
                 if let deal = app.deal {
-                    Asked(league, about: .tab(.trades), again: DraftKey(deal)) {
+                    Asked(league, about: .tab(.trades), again: DraftKey(deal), after: played) {
                         try await league.ask(.deal, PriceArg(deal))
                     } content: { slice in
                         page(slice).safeAreaBar(edge: .bottom, spacing: 0) { Verdict(slice: slice) }
+                    }
+                    .task(id: [AnyHashable(league.round), AnyHashable(DraftKey(deal))]) {
+                        guard !deal.terms.isEmpty else { return }
+                        do {
+                            // Not for each of several quick taps.
+                            try await Task.sleep(for: .milliseconds(300))
+                            for try await _ in try await league.run(.leverage(DealsArg([deal]))) { played += 1 }
+                        } catch {
+                            // The trade stands without it.
+                            AppLog.problem("A trade's playoff odds weren't worked out", error)
+                        }
                     }
                 } else {
                     EmptyState("No Trade Started", icon: .trades, detail: "Close this and tap Build a Trade.")
@@ -63,7 +82,7 @@ struct Builder: View {
                 if slice.deal.teams.count == 1 {
                     Panel("Trade With") {
                         Lines(free) { team in
-                            Button { edit(.add(team.id, in: slice.deal)) } label: {
+                            Button { edit { .add(team.id, in: $0) } } label: {
                                 ListRow(team.name, detail: team.owner) { Crest(team: team) } figures: {}.contentShape(Rectangle())
                             }
                             .buttonStyle(.row)
@@ -79,7 +98,7 @@ struct Builder: View {
                     }
                     if slice.deal.teams.count < 4, !free.isEmpty {
                         PageHead {
-                            Menu { ForEach(free, id: \.id) { team in Button(team.name) { edit(.add(team.id, in: slice.deal)) } } } label: { MenuChip("Add a Team") }
+                            Menu { ForEach(free, id: \.id) { team in Button(team.name) { edit { .add(team.id, in: $0) } } } } label: { MenuChip("Add a Team") }
                         }
                     }
                     if let mine = slice.sides.first(where: { $0.team.mine }) {
@@ -100,11 +119,17 @@ struct Builder: View {
         }
     }
 
-    /// The rules of what goes where are the engine's.
-    private func edit(_ change: EditDealArg) {
-        Task {
+    /// The rules of what goes where are the engine's. One at a time, each on what the last one made.
+    private func edit(_ change: @escaping (DealArg) -> EditDealArg) {
+        let before = editing
+        editing = Task {
+            await before?.value
+            guard let deal = app.deal else { return }
             do {
-                app.edit(try await league.ask(.editDeal, change).deal)
+                let new = try await league.ask(.editDeal, change(deal)).deal
+                // Discarded meanwhile, or another was opened.
+                guard app.deal == deal else { return }
+                app.edit(new)
                 trouble = nil
             } catch is CancellationError {
             } catch {
@@ -120,7 +145,7 @@ private struct SidePanel: View {
     let team: TeamRef
     let slice: DealSlice
     let teams: [TeamRef]
-    let edit: @MainActor (EditDealArg) -> Void
+    let edit: Edit
     let pick: () -> Void
 
     var body: some View {
@@ -147,7 +172,7 @@ private struct SidePanel: View {
             Text(team.mine ? "You Send" : "\(team.name) Sends").textRole(.title).lineLimit(2).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             if !team.mine {
-                Button { edit(.drop(team.id, in: slice.deal)) } label: { Cross() }
+                Button { edit { .drop(team.id, in: $0) } } label: { Cross() }
                     .buttonStyle(.tile)
                     .accessibilityLabel("Remove \(team.name)")
                     .padding(-9)
@@ -170,7 +195,7 @@ private struct SidePanel: View {
     private func destination(_ sent: DealPlayer) -> some View {
         Menu {
             ForEach(slice.deal.teams.filter { $0 != team.id }, id: \.self) { id in
-                Button(name(id)) { edit(.send(sent.player.id, to: id, in: slice.deal)) }
+                Button(name(id)) { edit { .send(sent.player.id, to: id, in: $0) } }
             }
         } label: {
             MenuWords("To \(name(sent.to))")
@@ -255,7 +280,7 @@ private struct Verdict: View {
 private struct DealRosterPage: View {
     let team: TeamID
     let league: League
-    let edit: @MainActor (EditDealArg) -> Void
+    let edit: Edit
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -279,7 +304,7 @@ private struct DealRosterPage: View {
 
     private func row(of row: DealRosterSlice.Row, in deal: DealArg, mine: Bool) -> some View {
         let toYou = mine || row.toYou.isNone ? nil : row.toYou.text
-        return Button { edit(.toggle(row.player.id, in: deal)) } label: {
+        return Button { edit { .toggle(row.player.id, in: $0) } } label: {
             HStack(spacing: 12) {
                 CheckMark(isOn: row.inDeal)
                 ListRow(row.player.full, detail: Spoken.sentence([row.player.pos, toYou.map { "\($0) for you" }])) { Face(player: row.player) } figures: {
@@ -296,8 +321,13 @@ private struct DealRosterPage: View {
     }
 
     private func money(_ deal: DealArg, most: Int) -> some View {
-        let paid = deal.faab.first { $0.from == team }?.dollars ?? 0
-        return MoneyField(paid: paid, most: max(most, paid)) { edit(.pay($0, from: team, in: deal)) }
+        func paid(_ deal: DealArg) -> Int { deal.faab.first { $0.from == team }?.dollars ?? 0 }
+        let most = max(most, paid(deal))
+        return MoneyField(paid: paid(deal), most: most) { dollars in
+            edit { .pay(dollars, from: team, in: $0) }
+        } step: { more in
+            edit { .pay(min(most, max(0, paid($0) + more)), from: team, in: $0) }
+        }
     }
 }
 
@@ -306,6 +336,8 @@ private struct MoneyField: View {
     let paid: Int
     let most: Int
     let pay: (Int) -> Void
+    /// So many more, or fewer.
+    let step: (Int) -> Void
     /// What is being typed, until it is done.
     @State private var typed: String?
     @FocusState private var isTyping: Bool
@@ -328,8 +360,8 @@ private struct MoneyField: View {
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { isTyping = true }
-            step(.less, "Send a dollar less", by: -1)
-            step(.add, "Send a dollar more", by: 1)
+            stepper(.less, "Send a dollar less", by: -1)
+            stepper(.add, "Send a dollar more", by: 1)
         }
         .padding(.trailing, 4)
         .ground(.box, in: shape)
@@ -347,11 +379,11 @@ private struct MoneyField: View {
     }
 
     /// From what is typed, when something is.
-    private func step(_ icon: Icon, _ said: String, by dollars: Int) -> some View {
+    private func stepper(_ icon: Icon, _ said: String, by dollars: Int) -> some View {
         let now = typed.map { min(most, Int($0) ?? 0) } ?? paid
         let isOver = !(0...most).contains(now + dollars)
         return Button {
-            if typed != nil { typed = "\(now + dollars)" } else { pay(now + dollars) }
+            if typed != nil { typed = "\(now + dollars)" } else { step(dollars) }
         } label: {
             IconImage(icon, size: 20).foregroundStyle(Ink.words.opacity(isOver ? 0.3 : 1)).frame(width: 44, height: 48).contentShape(Rectangle())
         }

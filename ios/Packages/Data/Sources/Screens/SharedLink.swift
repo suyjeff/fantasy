@@ -45,7 +45,15 @@ public struct SharedLink: Equatable, Sendable {
   }
   /// `saved` are the leagues in the app, which can be of another manager or on ESPN.
   public func way(from asked: LoadArg, _ settings: SettingsSlice, saved: SavedLeagues) -> Way {
-    guard let league, league != settings.leagueId else { return .here }
+    guard let league else { return .here }
+    if league == settings.leagueId {
+      guard let season, season != settings.season else { return .here }
+      // An ESPN league has one number in every season.
+      guard settings.seasons.contains(season) else { return .nowhere }
+      var then = asked
+      (then.leagueId, then.season) = (asked.leagueId, season == settings.seasons.first ? nil : season)
+      return then.place == asked.place ? .nowhere : .open(then)
+    }
     // Never the one that is open: it has turned out to be another.
     if let other = saved.all.first(where: { $0.goes(by: league) && $0.arg.place != asked.place }) { return .open(other.arg) }
     return SettingsWords.leagues(asked, settings).first { $0.id == league.rawValue }.map { .open($0.opens) } ?? .nowhere

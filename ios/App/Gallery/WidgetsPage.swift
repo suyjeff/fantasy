@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The widgets at the sizes iOS gives them on this phone, over what a widget has behind it.
 struct WidgetsPage: View {
-    // Two hours apart on one day, whatever the time zone.
+    // On one day, whatever the time zone.
     private let at = Calendar.current.date(bySettingHour: 13, minute: 42, second: 0, of: Date(timeIntervalSince1970: 1_796_500_000)) ?? .now
     private var glance: Glance { .sample(at: at) }
     private var long: Glance {
@@ -29,6 +29,11 @@ struct WidgetsPage: View {
             home(glance, .medium)
             home(long, .medium)
             HStack(spacing: 12) {
+                home(glance, .small, after: 7200)
+                view(glance, .rectangle, after: 7200).frame(width: 170, height: 76)
+            }
+            home(glance, .medium, after: 7200)
+            HStack(spacing: 12) {
                 home(over, .small)
                 home(Glance(title: "2026 Season", mine: nil, theirs: nil, at: at), .small)
             }
@@ -43,9 +48,11 @@ struct WidgetsPage: View {
         }
     }
 
-    private func view(_ glance: Glance, _ shape: GlanceView.Shape) -> some View { GlanceView(glance: glance, shape: shape, now: at.addingTimeInterval(7200)) }
-    private func home(_ glance: Glance, _ shape: GlanceView.Shape) -> some View {
-        view(glance, shape)
+    private func view(_ glance: Glance, _ shape: GlanceView.Shape, after seconds: Double = 60) -> some View {
+        GlanceView(glance: glance, shape: shape, now: at.addingTimeInterval(seconds))
+    }
+    private func home(_ glance: Glance, _ shape: GlanceView.Shape, after seconds: Double = 60) -> some View {
+        view(glance, shape, after: seconds)
             .padding(16)
             .frame(maxWidth: shape == .small ? 170 : .infinity)
             .frame(height: 170)

@@ -30,8 +30,10 @@ const sideKind = (c: SideCount, started: boolean): PtsKind =>
 
 export type SlotRow = { slot: string; a: string | null; b: string | null; sa: ReturnType<typeof scoreOf> | null; sb: ReturnType<typeof scoreOf> | null; edge: number }
 
-/** A side's win chance. Once the games have begun it can be settled for real, so it is a plain share; before, it is a forecast and never reads as a certainty. */
-export const winText = (m: { started: boolean }, p: number | null) => (m.started ? pct(p) : odds(p))
+/** Whether every starter's game is over on both sides. */
+export const isOver = (m: { started: boolean; kindA?: PtsKind; kindB?: PtsKind }) => m.started && m.kindA === 'final' && m.kindB === 'final'
+/** A side's win chance: a plain share once the games are over, and never a certainty before, however far ahead it is. */
+export const winText = (m: Parameters<typeof isOver>[0], p: number | null) => (isOver(m) ? pct(p) : odds(p))
 
 /** A matchup read for display: both sides, their score kinds, slot by slot, and the players still to decide it. */
 export type MatchupRead = {

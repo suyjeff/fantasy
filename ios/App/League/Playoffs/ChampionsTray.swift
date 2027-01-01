@@ -7,13 +7,23 @@ import SwiftUI
 /// Every champion the league has had: the latest on gold, the rest under it, and how each seed has done in the title game.
 struct ChampionsTray: View {
     let league: League
+    /// Asked for again, for the seasons that didn't load.
+    @State private var tries = 0
 
     var body: some View {
-        Asked(league, about: .champions) {
+        Asked(league, about: .champions, after: tries) {
             let slice = try await league.champions()
-            return slice.titles.isEmpty ? nil : slice
+            return slice.titles.isEmpty && slice.missed == nil ? nil : slice
         } content: { (slice: ChampionsSlice) in
-            TrayPage("Past Champions", shows: .champions) { ChampionsPage(slice: slice) }
+            TrayPage("Past Champions", shows: .champions) {
+                ChampionsPage(slice: slice)
+                if let missed = slice.missed {
+                    Panel {
+                        Reasons([Reason(missed, .warn)])
+                        Button("Try Again") { tries += 1 }.contentAction(wide: true).padding(.top, 14)
+                    }
+                }
+            }
         }
     }
 }

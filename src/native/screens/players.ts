@@ -128,7 +128,7 @@ export const player = (s: Session, a: { id: string }): PlayerSlice | null => {
   const other = status.kind === 'team'
   const readWeek = data.horizon[0]?.week ?? null
   const read = s.reads[id]
-  const base = readWeek == null ? null : (data.projectionsByWeek[readWeek]?.[id] ?? data.horizon.find((h) => h.week === readWeek)?.pts[id] ?? 0)
+  const base = readWeek == null ? null : (data.projectionsByWeek[readWeek]?.[id] ?? data.horizon.find((h) => h.week === readWeek)?.pts[id] ?? null)
   const starting = status.kind === 'mine' && (analysis.teamById[status.rosterId].roster.starters ?? []).includes(id)
   const action = call === 'claim' ? 'claim' : other && s.me != null ? 'trade' : status.kind === 'mine' && w.on && start && !starting ? 'start' : call
   return {
@@ -170,7 +170,7 @@ export const player = (s: Session, a: { id: string }): PlayerSlice | null => {
           }),
         }
       : null,
-    yours: readWeek == null ? null : { stops: STOPS.map((x) => ({ pct: x, label: x ? signedPct(x) : '0' })), pct: read?.pct ?? 0, scope: read?.scope ?? 'week', week: readWeek, proj: fig((base ?? 0) * readFactor(s.reads, id, readWeek)) },
+    yours: readWeek == null ? null : { stops: STOPS.map((x) => ({ pct: x, label: x ? signedPct(x) : '0' })), pct: read?.pct ?? 0, scope: read?.scope ?? 'week', week: readWeek, proj: base == null ? NONE : fig(base * readFactor(s.reads, id, readWeek)) },
     action,
     actionLabel: action === 'trade' ? tradeForLabel(p.pos) : action === 'claim' ? (status.kind === 'waivers' ? 'Claim' : 'Add') : action === 'start' ? 'Start or sit' : null,
     news: (s.news[id] ?? []).slice(0, 3).map(newsLine),

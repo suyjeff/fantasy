@@ -34,9 +34,9 @@ final class Servers: Sendable {
   let engine = StandIn()
   let clock = HandClock()
   let servers = Servers()
-  func watch(_ landed: @escaping @MainActor (PollSlice) -> Void = { _ in }) -> (LiveWeek, Task<Void, Never>) {
+  func watch(_ landed: @escaping @MainActor (_ scores: Bool) -> Void = { _ in }, stuck: @escaping @MainActor () -> Void = {}) -> (LiveWeek, Task<Void, Never>) {
     let live = LiveWeek(engine: engine, get: servers.get, clock: clock, now: { [clock] in clock.date })
-    return (live, Task { await live.run { landed($0) } })
+    return (live, Task { await live.run(landed: { landed($0) }, stuck: stuck) })
   }
   func on(_ poll: Bool = true, wake: Double? = nil, from: LiveFrom? = Servers.from) -> PollSlice {
     PollSlice(poll: poll, wake: wake.map { Timestamp(clock.start.addingTimeInterval($0)) }, settled: false, from: from)
@@ -79,6 +79,21 @@ final class Servers: Sendable {
     let round = try #require(await engine.rounds.first)
     #expect(round.board == nil && round.schedule == nil && round.stats == nil && round.matchups == Data("[1]".utf8))
     #expect(landed == 1)
+  }
+
+  @Test("The board alone brings no scores, and it says so once when none have come for three rounds") func stuck() async throws {
+    servers.say("board", "{}")
+    await engine.say(on())
+    var (scores, stuck): ([Bool], Int) = ([], 0)
+    let (_, task) = watch({ scores.append($0) }, stuck: { stuck += 1 })
+    defer { task.cancel() }
+    for round in 1...4 {
+      #expect(await soon { scores.count == round && clock.waits.count == 1 })
+      #expect(stuck == (round < 3 ? 0 : 1))
+      if round == 4 { servers.say("stats", "{}") }
+      clock.advance(by: .seconds(60))
+    }
+    #expect(await soon { scores == [false, false, false, false, true] })
   }
 
   @Test("With no network there is nothing to say, and it tries again in a minute though no game is on") func offline() async throws {
@@ -163,15 +178,30 @@ final class Servers: Sendable {
       saved.finish()
       #expect(league.last(.standings)?.at == clock.start)
 
+      // With only the board they are as old as they were, and after a few rounds it says so. Points clear it.
+      let then = clock.date
+      servers.say("stats", "", status: 500)
+      for _ in 0..<3 {
+        #expect(league.scoresTrouble == nil)
+        let round = league.round
+        clock.advance(by: .seconds(60))
+        #expect(await soon { league.round > round && clock.waits.contains(.seconds(60)) })
+      }
+      #expect(league.scored == then && league.scoresTrouble != nil && league.trouble == nil)
+      servers.say("stats", "{}")
+      clock.advance(by: .seconds(60))
+      #expect(await soon { league.scoresTrouble == nil && league.scored == clock.date })
+
       league.inFront = false
       #expect(await soon { clock.waits.isEmpty })
+      let asked = servers.asked.count
       let refreshes = await engine.calls.filter { $0 == "refresh" }.count
       for _ in 0..<60 { clock.advance(by: .seconds(60)) }
       try await Task.sleep(for: .milliseconds(50))
-      #expect(servers.asked.count == 8)
+      #expect(servers.asked.count == asked)
       #expect(await engine.calls.filter { $0 == "refresh" }.count == refreshes)
       league.inFront = true
-      #expect(await soon { servers.asked.count == 12 })
+      #expect(await soon { servers.asked.count == asked + 4 })
     }
   }
 }

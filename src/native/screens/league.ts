@@ -117,7 +117,9 @@ export const standings = (s: Session): StandingsSlice => {
 
 // ---------- The race ----------
 
-const raceLine = (s: Session, id: number, sim: Record<number, SimTeam>): RaceLine => {
+/** A team's odds and where it could finish; none of it while the reveal is `held`, as in the standings beside it. */
+const raceLine = (s: Session, id: number, sim: Record<number, SimTeam>, held = false): RaceLine => {
+  if (held) return { team: teamRef(s, id), record: record(s, id), clinch: null, wins: NONE, playoffs: NONE, bye: NONE, final: NONE, title: NONE, seeds: [], topSeed: null, status: null }
   const x = sim[id]
   const po = playoffsOf(s)
   const set = po.set ? oddsOf(s, id) : null
@@ -141,9 +143,11 @@ export const race = (s: Session): RaceSlice => {
   const po = playoffsOf(s)
   const f = s.models.forecast
   const sim = f?.sim ?? {}
-  const order = po.set ? po.order : raceOrder(teamIds(s), sim)
-  const leads = !po.set && f ? raceLeads(order, sim) : null
-  const rows = po.winners ? oddsRows(po) : []
+  // Once the bracket is set the odds are of its games, which the ranking says nothing of.
+  const held = !po.set && !!holdOf(s)
+  const order = po.set ? po.order : held ? standingsOrder(s.analysis, s.models).map((t) => t.rosterId) : raceOrder(teamIds(s), sim)
+  const leads = !po.set && f && !held ? raceLeads(order, sim) : null
+  const rows = po.winners && !held ? oddsRows(po) : []
   return {
     phase: po.phase,
     set: po.set,
@@ -152,8 +156,8 @@ export const race = (s: Session): RaceSlice => {
     favorite: maybeTeam(s, po.set ? po.winners?.champion == null ? titleRows(po)[0]?.t : null : leads?.fav),
     bubble: maybeTeam(s, leads?.bubble),
     head: playoffHead(s),
-    rows: order.map((id) => raceLine(s, id, sim)),
-    rounds: oddsCols(po, f).map((c) => ({ key: c.key, label: c.label, odds: rows.map((t) => { const g = c.get(t); return { team: String(t), p: g.text ? said(g.p, g.text) : chance(g.p, g.settled) } }) })),
+    rows: order.map((id) => raceLine(s, id, sim, held)),
+    rounds: held ? [] : oddsCols(po, f).map((c) => ({ key: c.key, label: c.label, odds: rows.map((t) => { const g = c.get(t); return { team: String(t), p: g.text ? said(g.p, g.text) : chance(g.p, g.settled) } }) })),
     bowl: po.set && po.losers ? { name: bowlName(po.losers), rows: bowlRace(po, po.losers).rows.map((r) => ({ team: teamRef(s, r.t), p: chance(r.p, po.losers!.champion != null ? (r.p ? 'in' : 'out') : null) })) } : null,
   }
 }

@@ -51,7 +51,11 @@ public final class FileStore: KeyStore {
       guard state.withLock({ $0.waiting[key]?.id == id }) else { return }
       // A full disk leaves what was there: an index from before still names what the other files hold, and any other name
       // stands for its contents.
-      if let text { try? folder.write(key, body: Data(text.utf8)) } else { folder.remove(key) }
+      if let text {
+        do { try folder.write(key, body: Data(text.utf8)) } catch { AppLog.problem("The engine's file wasn't kept", error) }
+      } else {
+        folder.remove(key)
+      }
       state.withLock { if $0.waiting[key]?.id == id { $0.waiting[key] = nil } }
     }
   }

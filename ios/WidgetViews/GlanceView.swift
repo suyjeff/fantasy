@@ -20,7 +20,7 @@ struct GlanceView: View {
                 case .medium: medium(glance, mine, theirs)
                 case .rectangle: rectangle(glance, mine, theirs)
                 case .circle: circle(mine)
-                case .line: Text(["\(mine.score)–\(theirs.score)", odds(mine)].compactMap { $0 }.joined(separator: ", "))
+                case .line: Text(["\(mine.score)–\(theirs.score)", age(glance) ?? odds(mine)].compactMap { $0 }.joined(separator: ", "))
                 }
             } else {
                 nothing
@@ -41,7 +41,7 @@ struct GlanceView: View {
             big(theirs, quiet: true).padding(.top, 8)
             Spacer(minLength: 6)
             if let share = mine.share, mine.win != nil { OddsBar(share, mine: .first, teams: (id(mine), id(theirs))) }
-            Text(odds(mine) ?? mine.left ?? glance.title).textRole(.label).fixedSize().padding(.top, 6)
+            Text(age(glance) ?? odds(mine) ?? mine.left ?? glance.title).textRole(.label).fixedSize().padding(.top, 6)
         }
         .foregroundStyle(Ink.words)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -65,7 +65,7 @@ struct GlanceView: View {
     /// The two of them facing, with their names.
     private func medium(_ glance: Glance, _ mine: Glance.Side, _ theirs: Glance.Side) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(glance.title).textRole(.label).lineLimit(1)
+            Text([glance.title, age(glance)].compactMap { $0 }.joined(separator: ", ")).textRole(.label).lineLimit(1)
             Spacer(minLength: 4)
             HStack(alignment: .top, spacing: 16) {
                 column(mine, .leading)
@@ -96,7 +96,7 @@ struct GlanceView: View {
             }
             .padding(.vertical, 2)
             HStack(spacing: 5) {
-                if side.kind == .live { LiveDot() }
+                if kind(side) == .live { LiveDot() }
                 if let left = side.left { Text(left).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1) }
             }
         }
@@ -109,7 +109,7 @@ struct GlanceView: View {
         VStack(alignment: .leading, spacing: 1) {
             line(mine)
             line(theirs)
-            if let odds = odds(mine) ?? mine.left { Text(odds).textRole(.label).lineLimit(1) }
+            if let odds = age(glance) ?? odds(mine) ?? mine.left { Text(odds).textRole(.label).lineLimit(1) }
         }
         .foregroundStyle(Ink.words)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -154,7 +154,12 @@ struct GlanceView: View {
     }
     private var none: String { glance == nil ? "Open the app to pick a league" : "No game this week" }
 
-    private func kind(_ side: Glance.Side) -> Design.ScoreKind { Design.ScoreKind(rawValue: side.kind.rawValue) ?? .final }
+    /// "As of 3:42 PM", once it is old enough to mislead. It takes the odds' place, which have moved too.
+    private func age(_ glance: Glance) -> String? { glance.isOld(now) ? "as of \(glance.age(now))" : nil }
+    /// An old score isn't live, whatever it was then.
+    private func kind(_ side: Glance.Side) -> Design.ScoreKind {
+        side.kind == .live && glance?.isOld(now) == true ? .banked : Design.ScoreKind(rawValue: side.kind.rawValue) ?? .final
+    }
     private func id(_ side: Glance.Side) -> String { side.id ?? side.name }
     private func odds(_ side: Glance.Side) -> String? { side.win.map { "\($0) to win" } }
 

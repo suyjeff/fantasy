@@ -60,9 +60,9 @@ public actor JSEngine {
   public func build() throws { try opened().call("build") }
 
   /// Reads what is due again: nothing moved, some figures did (ask your screens again), or the model has to be built again; and
-  /// what couldn't be read.
-  public func refresh() async throws -> RefreshSlice {
-    try Self.read(await later("refresh"))
+  /// what couldn't be read. `pulled` is for when somebody asked: the rosters, scores and moves are read however fresh they are.
+  public func refresh(pulled: Bool = false) async throws -> RefreshSlice {
+    try Self.read(await later(pulled ? "refreshNow" : "refresh"))
   }
 
   /// Keeps the league and its build in the host's files, for the next `load` to open on. For a quiet moment.

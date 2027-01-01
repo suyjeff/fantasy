@@ -1,3 +1,4 @@
+import Engine
 import Foundation
 import Slices
 
@@ -44,14 +45,27 @@ public struct Remembered: @unchecked Sendable {
   private static let key = "opened"
   public init(_ defaults: UserDefaults) { self.defaults = defaults }
 
+  /// Nil when nothing was kept. What is there but doesn't read is put aside first, under "<key>.unread": whatever is kept next
+  /// would write over it, and nobody can type it in again.
+  private func read<Value: Decodable>(_ key: String) -> Value? {
+    guard let data = defaults.data(forKey: key) else { return nil }
+    do {
+      return try JSONDecoder().decode(Value.self, from: data)
+    } catch {
+      AppLog.problem("Something you entered didn't read", error)
+      defaults.set(data, forKey: key + ".unread")
+      return nil
+    }
+  }
+
   public var league: LoadArg? {
-    get { defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(LoadArg.self, from: $0) } }
+    get { read(Self.key) }
     nonmutating set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.key) }
   }
   /// The leagues in the app. One from before there could be several is the only one.
   public var leagues: SavedLeagues {
     get {
-      if let kept = defaults.data(forKey: "leagues").flatMap({ try? JSONDecoder().decode(SavedLeagues.self, from: $0) }) { return kept }
+      if let kept: SavedLeagues = read("leagues") { return kept }
       var first = SavedLeagues()
       if let league { first.open(league) }
       return first
@@ -60,7 +74,7 @@ public struct Remembered: @unchecked Sendable {
   }
   /// A trade being built, which outlives the app being closed.
   public var draft: Draft? {
-    get { defaults.data(forKey: "draft").flatMap { try? JSONDecoder().decode(Draft.self, from: $0) } }
+    get { read("draft") }
     nonmutating set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "draft") }
   }
   /// Whether the phone says when the Power Rank drops.
@@ -80,7 +94,7 @@ public struct Remembered: @unchecked Sendable {
   }
   /// The trades set side by side, in every league.
   public var compared: [Draft] {
-    get { defaults.data(forKey: "compared").flatMap { try? JSONDecoder().decode([Draft].self, from: $0) } ?? [] }
+    get { read("compared") ?? [] }
     nonmutating set { defaults.set(newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue), forKey: "compared") }
   }
 }

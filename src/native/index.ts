@@ -11,10 +11,11 @@ import { POLL_MS, READ_GAP, weekOn } from '@/engine/liveWeek'
 import { revealSeenKey } from '@/engine/recap'
 import { teamDisplayName } from '@/engine/analysis'
 import { espnTeamChoices, findEspnLeague, nflSeasons } from '@/data/espn'
-import { readTitles, titlesBySeed, titlesWon, type Finalist, type Title } from '@/data/champions'
+import { missedText, readTitles, titlesBySeed, titlesWon, type Finalist, type Title } from '@/data/champions'
 import { setHost } from '@/data/host'
 import { loadLeagueData, readAhead, type LoadOptions, type OnProgress } from '@/data/loadLeague'
 import { scoreboardUrl } from '@/data/nfl'
+import { SaidError } from '@/data/said'
 import { liveUrls } from '@/data/sleeper'
 import { removeStored, writeStored } from '@/shared/lib/storage'
 import { ideaKey, saveGrades, type GradeRecord } from '@/yours/grades'
@@ -124,7 +125,7 @@ const open = async (arg: string, onProgress?: OnProgress) => {
 const findEspn = async (id: string) => {
   const seasons = await nflSeasons()
   const { league, season, fallback } = await findEspnLeague(id, null, seasons)
-  if (!league.teams.length) throw new Error(`ESPN league ${id} has no teams yet.`)
+  if (!league.teams.length) throw new SaidError(`ESPN league ${id} has no teams yet.`)
   const out: EspnFound = { id: league.id, league: league.name, season, renews: fallback ? seasons.current : null, teams: espnTeamChoices(league).map((t) => ({ ...t, id: String(t.id) })) }
   return json(out)
 }
@@ -133,12 +134,14 @@ const findEspn = async (id: string) => {
 const champions = async () => {
   const s = session()
   const titles: Title[] = []
-  for await (const t of readTitles(s.data.league, (owner) => s.analysis.teams.find((x) => x.userId === owner)?.rosterId ?? null)) titles.push(t)
+  const missed: string[] = []
+  for await (const t of readTitles(s.data.league, (owner) => s.analysis.teams.find((x) => x.userId === owner)?.rosterId ?? null, (what) => missed.push(what))) titles.push(t)
   const won = titlesWon(titles)
   const side = (f: Finalist) => ({ name: f.name, avatar: f.avatar, seed: f.seed, points: fig(f.points), team: maybeTeam(s, f.now) })
   const out: ChampionsSlice = {
     titles: titles.map((t) => ({ season: t.season, champion: side(t.champion), runnerUp: t.runnerUp && side(t.runnerUp), won: won.get(t.champion.owner) ?? 1 })),
     seeds: titlesBySeed(titles).map(([seed, x]) => ({ seed, ...x })),
+    missed: missedText(missed),
   }
   return json(out)
 }
@@ -234,6 +237,8 @@ const engine = {
   build,
   /** Reads what is due again: "none", "figures" (ask your screens again) or "model" (build again). */
   refresh: async () => json((await refresh()) satisfies RefreshSlice),
+  /** The same for someone who asked: the league's own is read now, however lately it was. */
+  refreshNow: async () => json((await refresh(true)) satisfies RefreshSlice),
   /** Keeps the league and its build for the next launch; for a quiet moment. */
   save: () => save(),
   /** The same while the app is in use: what would hold everyone up is left for `save`. Answers "later" when something was. */

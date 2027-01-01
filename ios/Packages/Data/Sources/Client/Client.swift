@@ -154,7 +154,7 @@ public actor Client {
   @concurrent private nonisolated func write(_ name: String, _ mark: Mark, _ body: Data) async {
     guard let head = try? JSONEncoder().encode(mark) else { return }
     // Failed, the one before stays, with its own mark to check it by.
-    try? folder?.write(name, head: head, body: body)
+    do { try folder?.write(name, head: head, body: body) } catch { AppLog.problem("A reply wasn't kept", error) }
   }
   @concurrent private nonisolated func digest(_ body: Data) async -> String { sha1(body) }
   @concurrent private nonisolated func touch(_ name: String) async { folder?.touch(name) }

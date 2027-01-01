@@ -3,6 +3,7 @@
 
 import { seedsFrom } from '@/engine/bracket'
 import { divisionsOf } from '@/engine/forecast'
+import { listAnd } from '@/shared/lib/format'
 import { fantasyPlayoffRounds } from './loadLeague'
 import { getBracket, getLeague, getLeagueUsers, getMatchups, getRosters } from './sleeper'
 import type { SleeperLeague, SleeperRoster, SleeperUser } from './types'
@@ -30,8 +31,12 @@ const titleOf = async (league: SleeperLeague, nowOf: (owner: string | null) => n
   const final = bracket.find((g) => g.p === 1 && g.w != null)
   if (!final) return null
   const weeks = fantasyPlayoffRounds(league).at(-1) ?? []
-  const ms = await Promise.all(weeks.map((w) => getMatchups(league.league_id, w, true).catch(() => [])))
-  const pts = (t: number | null) => (t == null || !ms.length ? null : ms.reduce((a, wk) => a + (wk.find((m) => m.roster_id === t)?.points ?? 0), 0))
+  const ms = await Promise.all(weeks.map((w) => getMatchups(league.league_id, w, true).catch(() => null)))
+  // Over every week of the final, or not at all: a week that couldn't be read is no nought.
+  const pts = (t: number | null) => {
+    const weekly = ms.map((wk) => wk?.find((m) => m.roster_id === t)?.points)
+    return weekly.length && weekly.every((x) => x != null) ? weekly.reduce<number>((a, x) => a + x!, 0) : null
+  }
   const r = (t: number | null) => rosters.find((x) => x.roster_id === t)
   // Seeds from that season's final standings, division winners first where the league has divisions.
   const order = rosters.every((x) => x.settings?.wins != null)
@@ -48,16 +53,24 @@ const titleOf = async (league: SleeperLeague, nowOf: (owner: string | null) => n
   }
 }
 
-/** This season's title, once it is decided, and each season's before it, newest first: given as each one is read. */
-export async function* readTitles(from: SleeperLeague, nowOf: (owner: string | null) => number | null): AsyncGenerator<Title> {
+/**
+ * This season's title, once it is decided, and each season's before it, newest first: given as each one is read. `missed` is
+ * told of each that couldn't be: "2025", or "seasons before 2025" where the way back to them is lost too.
+ */
+export async function* readTitles(from: SleeperLeague, nowOf: (owner: string | null) => number | null, missed: (what: string) => void = () => {}): AsyncGenerator<Title> {
+  // ESPN has no bracket or earlier season to read here.
+  if (from.league_id.startsWith('espn:')) return
   let league: SleeperLeague | null = from
   for (let i = 0; league && i < MAX_SEASONS; i++) {
-    const t = await titleOf(league, nowOf).catch(() => null)
+    const { season }: SleeperLeague = league
+    const t = await titleOf(league, nowOf).catch(() => void missed(season))
     if (t) yield t
     const prev: string | null | undefined = league.previous_league_id
-    league = prev && prev !== '0' ? await getLeague(prev).catch(() => null) : null
+    league = prev && prev !== '0' ? await getLeague(prev).catch(() => (missed(`seasons before ${season}`), null)) : null
   }
 }
+/** "2025 didn’t load", "2025 and seasons before 2024 didn’t load"; null when all of it did. */
+export const missedText = (missed: string[]) => (missed.length ? `${listAnd(missed).replace(/^s/, 'S')} didn’t load` : null)
 
 /** How many of these each manager has won. */
 export const titlesWon = (titles: Title[]) => {

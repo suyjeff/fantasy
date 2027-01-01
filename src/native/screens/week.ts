@@ -3,7 +3,7 @@
 import { gameStakes } from '@/engine/bracketBoard'
 import { firstKickoff } from '@/engine/kickoff'
 import { slotName } from '@/engine/lineup'
-import { closestFirst, decidedBy, winText, type MatchupRead } from '@/engine/matchupRead'
+import { closestFirst, decidedBy, isOver, winText, type MatchupRead } from '@/engine/matchupRead'
 import { kickoffDays, peersAt, playoffRoundOf, thinSides, weakSpots } from '@/engine/matchupPreview'
 import { findMoves, type Move } from '@/engine/moves'
 import { myPlayoffs } from '@/engine/playoffMode'
@@ -60,7 +60,6 @@ const side = (s: Session, m: MatchupRead, x: SlateSide, kind: PtsKind, p: number
   playing: c.live,
   left: c.left,
 })
-const isOver = (m: MatchupRead) => m.started && m.kindA === 'final' && m.kindB === 'final'
 const matchupRow = (s: Session, m: MatchupRead): MatchupRow => ({
   a: side(s, m, m.a, m.kindA, m.p, m.countA),
   b: side(s, m, m.b, m.kindB, not(m.p), m.countB),
@@ -244,10 +243,6 @@ const injuriesOf = (s: Session): InjuryLine[] => {
 
 // ---------- Week ----------
 
-const lastResult = (s: Session): LastResult | null => {
-  const wk = s.me == null ? undefined : s.analysis.seasonById[s.me]?.weeks.at(-1)
-  return wk ? { week: wk.week, result: wk.result, mine: fig(wk.points), theirs: fig(wk.opponentPoints), opponent: maybeTeam(s, wk.opponentId) } : null
-}
 /** The weeks already played, first to last: all of them once the season is over. */
 const pastWeeks = (s: Session): number[] => {
   const w = weekOf(s)
@@ -259,6 +254,12 @@ const pastResult = (s: Session, week: number): PastResult => {
   const mine = ms.find((m) => m.roster_id === s.me)
   const other = opponentRow(ms, mine)
   return { week, result: mine && other ? resultOf(mine.points, other.points) : null, mine: fig(mine?.points), theirs: fig(other?.points), opponent: maybeTeam(s, other?.roster_id) }
+}
+/** The last week, playoffs and all; null when you had no game in it. */
+const lastResult = (s: Session): LastResult | null => {
+  const week = pastWeeks(s).at(-1)
+  const last = week == null ? null : pastResult(s, week)
+  return last?.opponent ? last : null
 }
 /** Your next games past this week's, three at most: from the forecast where it is the coming week's, else the league's schedule. */
 const nextUp = (s: Session): NextGame[] => {

@@ -238,6 +238,7 @@ const priced = (s: Session, d: Deal): DealSlice => {
     leverageState: lev === undefined ? 'wanted' : lev ? 'done' : 'none',
     graded: rec?.grade ?? null,
     why: rec?.why ?? null,
+    whyPlayer: rec?.player ?? null,
     whys: idea
       ? [
           ...idea.get.map((id) => why('untouchable', `Won’t move ${playerRef(s, id).short}`, id)),
@@ -302,15 +303,16 @@ export const dealRoster = (s: Session, a: { deal: DealArg; team: string }): Deal
 
 export const compare = (s: Session, a: { deals: DealArg[] }): CompareSlice => {
   const { data, analysis, models } = s
-  if (s.me == null) return { verdict: '', columns: [] }
+  if (s.me == null) return { verdict: '', gain: null, columns: [] }
   const me = s.me
   const set = a.deals.reduce((all: CompareSet, d) => addCompare(all, dealOf(s, d), 0), [])
   const rosters = rostersOf(analysis)
   const by = { read: pricer(s), yourGain: yourGain(s), tradeRead: acceptReader(s), startersOf: once(s, 'starterChanges', () => starterChanges(data.players, analysis)) }
   const cols = set.map((item) => compareCol(compareBase(item, analysis, rosters, models.faab?.remaining), leverageAt(s, item.deal), me, by))
-  const { best, verdict } = compareMarks(cols, !data.horizon.length)
+  const { best, verdict, gain } = compareMarks(cols, !data.horizon.length, true)
   return {
     verdict,
+    gain: gain == null ? null : signed(gain),
     columns: cols.map((c, i) => ({
       letter: c.letter,
       deal: dealArg(c.item.deal),

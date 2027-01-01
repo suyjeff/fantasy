@@ -74,7 +74,7 @@
       // Inside a promise, so what it throws at once is caught too.
       new Promise((resolve) => resolve(engine[name](...args))).then(
         (v) => native.done(id, v === undefined ? '' : v),
-        (e) => native.failed(id, String(e?.message ?? e), String(e?.stack ?? '')),
+        (e) => native.failed(id, String(e?.message ?? e), String(e?.stack ?? ''), e?.said === true ? 'said' : ''),
       )
     },
     // A browser's text() drops a byte order mark, and JSON.parse refuses one.

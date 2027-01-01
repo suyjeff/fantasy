@@ -40,7 +40,8 @@ const memory = new Map<string, Entry>()
  * that time for every response read, fresh ones too. `failed`, when given,
  * collects the keys of the requests that failed. `uses`, when given, collects every response read, for a league saved
  * whole (src/data/savedLeague). `skip` picks the keys whose payload the
- * reader does not want: a fresh copy of one is left in the database, and answered with undefined.
+ * reader does not want: a fresh copy of one is left in the database, and answered with undefined. `within` is the oldest a copy
+ * may be to count as fresh, where that is less than its time.
  */
 export type CacheScope = {
   stale?: boolean
@@ -52,6 +53,7 @@ export type CacheScope = {
   failed?: Set<string>
   uses?: Uses
   skip?: (key: string) => boolean
+  within?: (key: string) => number
 }
 /** Responses read, by cache key: the fingerprint (null when the request failed, undefined when it has none) and the time to live. */
 export type Uses = Map<string, { f: string | null | undefined; ttl: number }>
@@ -216,7 +218,7 @@ const pending = new Map<string, Promise<{ data: unknown; changed: boolean }>>()
  */
 export const cached = async <R>(key: string, ttl: number, load: () => Promise<R | Fetched<R>>, persist = true, s?: Scope): Promise<R> => {
   const meta = await known(key)
-  const fresh = !!meta && Date.now() - meta.t < ttl
+  const fresh = !!meta && Date.now() - meta.t < Math.min(ttl, s?.within?.(key) ?? ttl)
   if (fresh && s?.skip?.(key)) {
     used(s, key, meta, ttl)
     return undefined as R

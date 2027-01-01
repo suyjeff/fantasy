@@ -8,7 +8,7 @@ import { dayOf } from './slateBits'
 import { BOX_LINE, Pts, ScoreState, WeekScore, WinBar, cx, fmt, usePhone, recordText } from '@/shared/ds'
 import { useSlate } from '@/shared/hooks/useSlate'
 import { boxScore, type PtsKind } from '@/engine/weekNow'
-import { matchupReader, type MatchupHead, type SideCount, winText, type MatchupRead, type SlotRow } from '@/engine/matchupRead'
+import { isOver, matchupReader, type MatchupHead, type SideCount, winText, type MatchupRead, type SlotRow } from '@/engine/matchupRead'
 import { useWeekNow } from '@/shared/hooks/useWeekNow'
 
 // The pieces every matchup view shares: the Matchups page, its sheet, and your matchup on Gameday.
@@ -109,7 +109,7 @@ const Outlook = ({ m }: { m: MatchupHead }) => {
   const mine = lead === analysis.myRosterId
   const name = analysis.teamById[lead]?.name ?? 'They'
   const by = fmt(Math.abs(margin))
-  if (m.started && m.kindA === 'final' && m.kindB === 'final') return <>{Math.abs(margin) < 0.05 ? 'Tied' : `${mine ? 'You' : name} won by ${by}`}</>
+  if (isOver(m)) return <>{Math.abs(margin) < 0.05 ? 'Tied' : `${mine ? 'You' : name} won by ${by}`}</>
   if (m.p == null) return <>No projections</>
   if (Math.abs(margin) < 0.05) return <span className="text-ff-warn">Dead even</span>
   return (

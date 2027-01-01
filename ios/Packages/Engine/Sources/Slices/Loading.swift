@@ -43,9 +43,11 @@ public struct RefreshSlice: Codable, Equatable, Sendable {
   public var change: Change
   /// When the oldest of the league's own that couldn't be read this time was last read; nil when all of it was.
   @Nullable public var unread: Timestamp?
+  /// When the oldest of what the week rests on was read; nil when nothing says.
+  @Nullable public var at: Timestamp?
 
-  public init(change: Change, unread: Timestamp?) {
-    (self.change, _unread) = (change, Nullable(wrappedValue: unread))
+  public init(change: Change, unread: Timestamp?, at: Timestamp? = nil) {
+    (self.change, _unread, _at) = (change, Nullable(wrappedValue: unread), Nullable(wrappedValue: at))
   }
 
   public enum Change: String, Codable, Sendable, CaseIterable {

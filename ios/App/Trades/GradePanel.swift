@@ -44,7 +44,7 @@ struct GradePanel: View {
         [.init(nil, "Choose a reason")] + slice.whys.enumerated().map { index, why in .init(index, why.label) }
     }
     private func why(_ trade: TradeArg) -> Binding<Int?> {
-        Binding { slice.why.flatMap { why in slice.whys.firstIndex { $0.key == why } } } set: { index in
+        Binding { slice.why.flatMap { why in slice.whys.firstIndex { $0.key == why && $0.player == slice.whyPlayer } } } set: { index in
             let reason = index.map { slice.whys[$0] }
             save(GradeArg(trade, .no, why: reason?.key, player: reason?.player))
         }

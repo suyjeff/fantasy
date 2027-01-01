@@ -166,6 +166,8 @@ public struct DealSlice: Codable, Equatable, Sendable {
   public var leverageState: WorkState
   @Nullable public var graded: Grade?
   @Nullable public var why: GradeWhy?
+  /// Whom they won't move, when that is why.
+  @Nullable public var whyPlayer: PlayerID?
   /// Reasons that go with "no way", as the web words them.
   public var whys: [Reason]
 
@@ -194,6 +196,8 @@ public struct DealRosterSlice: Codable, Equatable, Sendable {
 
 public struct CompareSlice: Codable, Equatable, Sendable {
   public var verdict: String
+  /// What the one that adds the most adds a week, when `verdict` says that one does.
+  @Nullable public var gain: Figure?
   public var columns: [Column]
 
   public struct Column: Codable, Equatable, Sendable {

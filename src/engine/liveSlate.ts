@@ -90,6 +90,12 @@ export const takeReplies = (data: LeagueData, prev: LiveMemo, r: LiveReplies, at
   const week = data.state.week
   const live = mergeLive(prev.live, { matchups: r.matchups ?? null, games: r.schedule, actuals: r.stats ? weekActuals(r.stats, data.league.scoring_settings ?? {}) : null }, week, at)
   const casts = r.board ? stampCasts(String(week), parseScoreboard(r.board), at, prev.firstPost) : prev.casts
+  // With no points to go with them, clocks that ran on would have everyone scoreless since: a game under way stays where it was.
+  if (!r.stats && !r.matchups?.length)
+    for (const [k, c] of Object.entries(casts)) {
+      const was = prev.casts[k]
+      if (c !== was && c.state === 'in' && was) casts[k] = { ...c, elapsed: was.state === 'in' ? was.elapsed : 0 }
+    }
   const ends = mergeEnds(prev.ends, endsFrom(casts))
   return { live, casts, firstPost: prev.firstPost, ends, settled: prev.settled || weekSettled(gamesNow(data, live), ends, at) }
 }
@@ -107,5 +113,5 @@ export const pollFrom = (data: LeagueData, memo: LiveMemo, now: number) => {
 export const weekFrom = (data: LeagueData, analysis: Pick<Analysis, 'teams' | 'needs'>, models: Models, memo: LiveMemo, x: { statLines?: WeekStats | null; stakes?: Record<number, Stakes> | null; now: number }) => {
   const { read, ...next } = pollFrom(data, memo, x.now)
   const built: { slate: Slate; totals: ReturnType<typeof impliedTotals> } = slateFrom(data, analysis, models, read, { statLines: x.statLines ?? null, stakes: x.stakes ?? null, now: x.now })
-  return { ...built, ...next }
+  return { ...built, ...next, matchups: read.points.matchups }
 }

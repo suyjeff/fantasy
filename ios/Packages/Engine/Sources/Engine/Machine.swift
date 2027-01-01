@@ -153,7 +153,7 @@ final class Machine {
         return .nothing
       },
       "failed": { a in
-        held.end(try a.int(0))?.answer.resume(throwing: ScriptError(a.text(1), stack: a.text(2)))
+        held.end(try a.int(0))?.answer.resume(throwing: ScriptError(a.text(1), stack: a.text(2), isForPeople: a.text(3) == "said"))
         return .nothing
       },
       "digest": { a in

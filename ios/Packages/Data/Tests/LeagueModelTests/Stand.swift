@@ -76,7 +76,7 @@ actor StandIn: LeagueEngine {
 
   func fix() { broken = [] }
   func fail(_ call: String) { broken.insert(call) }
-  func next(_ change: RefreshSlice.Change, unread: Date? = nil) { changes.append(RefreshSlice(change: change, unread: unread.map { Timestamp($0) })) }
+  func next(_ change: RefreshSlice.Change, unread: Date? = nil, at: Date? = nil) { changes.append(RefreshSlice(change: change, unread: unread.map { Timestamp($0) }, at: at.map { Timestamp($0) })) }
   func hold(_ call: String = "load") { held[call] = [] }
   func go() {
     for wait in held.values.joined() { wait.resume() }
@@ -109,8 +109,8 @@ actor StandIn: LeagueEngine {
     return try JSONDecoder().decode(EspnFound.self, from: Data(#"{"id":"\#(id)","league":"L","season":"2026","renews":null,"teams":[{"id":"1","name":"T","owner":"O","logo":null}]}"#.utf8))
   }
   func build() throws { try called("build") }
-  func refresh() throws -> RefreshSlice {
-    try called("refresh")
+  func refresh(pulled: Bool) async throws -> RefreshSlice {
+    try await waited(pulled ? "refreshNow" : "refresh")
     return changes.isEmpty ? RefreshSlice(change: .none, unread: nil) : changes.removeFirst()
   }
   func extras() throws { try called("extras") }
@@ -118,7 +118,7 @@ actor StandIn: LeagueEngine {
   func readPlays() async throws { try await waited("readPlays") }
   func champions() throws -> ChampionsSlice {
     try called("champions")
-    return try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"{"titles":[],"seeds":[]}"#.utf8))
+    return try JSONDecoder().decode(ChampionsSlice.self, from: Data(#"{"titles":[],"seeds":[],"missed":null}"#.utf8))
   }
   /// Whether a quick save leaves something out.
   var leavesOut = false

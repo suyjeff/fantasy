@@ -68,11 +68,11 @@ private struct TestEngine: LeagueEngine {
     }
   }
   private static let titles = #"""
-    {"titles":[{"season":"2025","champion":{"name":"Dot Grid","avatar":null,"seed":3,"points":{"n":131.2,"text":"131.2"},"team":{"id":"8","name":"Dot Grid","owner":"Manager 9","avatar":null,"mine":false}},"runnerUp":{"name":"Mono Labels","avatar":null,"seed":1,"points":{"n":118.6,"text":"118.6"},"team":null},"won":2},{"season":"2024","champion":{"name":"Dot Grid","avatar":null,"seed":2,"points":{"n":144.0,"text":"144.0"},"team":{"id":"8","name":"Dot Grid","owner":"Manager 9","avatar":null,"mine":false}},"runnerUp":{"name":"Dense Tables","avatar":null,"seed":5,"points":{"n":120.9,"text":"120.9"},"team":{"id":"4","name":"Dense Tables","owner":"Manager 5","avatar":null,"mine":true}},"won":2}],"seeds":[{"seed":1,"won":0,"lost":1},{"seed":2,"won":1,"lost":0},{"seed":3,"won":1,"lost":0},{"seed":5,"won":0,"lost":1}]}
+    {"titles":[{"season":"2025","champion":{"name":"Dot Grid","avatar":null,"seed":3,"points":{"n":131.2,"text":"131.2"},"team":{"id":"8","name":"Dot Grid","owner":"Manager 9","avatar":null,"mine":false}},"runnerUp":{"name":"Mono Labels","avatar":null,"seed":1,"points":{"n":118.6,"text":"118.6"},"team":null},"won":2},{"season":"2024","champion":{"name":"Dot Grid","avatar":null,"seed":2,"points":{"n":144.0,"text":"144.0"},"team":{"id":"8","name":"Dot Grid","owner":"Manager 9","avatar":null,"mine":false}},"runnerUp":{"name":"Dense Tables","avatar":null,"seed":5,"points":{"n":120.9,"text":"120.9"},"team":{"id":"4","name":"Dense Tables","owner":"Manager 5","avatar":null,"mine":true}},"won":2}],"seeds":[{"seed":1,"won":0,"lost":1},{"seed":2,"won":1,"lost":0},{"seed":3,"won":1,"lost":0},{"seed":5,"won":0,"lost":1}],"missed":null}
     """#
   func readAhead(_ league: LoadArg?) async throws { try await engine.readAhead(league) }
   func findEspn(_ id: LeagueID) async throws -> EspnFound { try await engine.findEspn(id) }
-  func refresh() async throws -> RefreshSlice {
+  func refresh(pulled: Bool) async throws -> RefreshSlice {
     if state == .trouble { throw ScriptError("Sleeper didn’t answer.") }
     return RefreshSlice(change: .none, unread: nil)
   }

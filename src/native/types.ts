@@ -479,12 +479,16 @@ export type DealSlice = {
   leverageState: 'none' | 'wanted' | 'done'
   graded: Grade | null
   why: GradeWhy | null
+  /** Whom they won't move, where that is why. */
+  whyPlayer: string | null
   /** Reasons that go with "no way", as the web words them. */
   whys: { key: GradeWhy; label: string; player: string | null }[]
 }
 export type DealRosterSlice = { team: TeamRef; faab: Figure; rows: { player: PlayerRef; inDeal: boolean; slot: string; week: Figure; perWeek: Figure; value: Figure; toYou: Figure }[] }
 export type CompareSlice = {
   verdict: string
+  /** Points a week the best of them adds, which the verdict leaves out; null where it says nothing adds any. */
+  gain: Figure | null
   columns: {
     letter: string
     deal: DealArg
@@ -819,11 +823,11 @@ export type MethodSlice = { steps: { title: string; text: string; figure: string
 /** One side of a title game: `team` is the same manager's this season, null when they have left. */
 export type Finalist = { name: string; avatar: string | null; seed: number | null; points: Figure; team: TeamRef | null }
 /** Every champion there is a record of, newest first. `won` is how many of them are this manager's. */
-export type ChampionsSlice = { titles: { season: string; champion: Finalist; runnerUp: Finalist | null; won: number }[]; seeds: { seed: number; won: number; lost: number }[] }
+export type ChampionsSlice = { titles: { season: string; champion: Finalist; runnerUp: Finalist | null; won: number }[]; seeds: { seed: number; won: number; lost: number }[]; /** "2025 didn’t load"; null when every season did. */ missed: string | null }
 export type EspnFound = { id: string; league: string; season: string; renews: string | null; teams: (TeamName & { logo: string | null })[] }
 export type TeamName = { id: string; name: string; owner: string }
 /** After a refresh: nothing moved, some figures did (ask again), or the model has to be built again (`build`). */
-export type RefreshSlice = { change: 'none' | 'figures' | 'model'; /** When the oldest of the league's own that couldn't be read this time was last read; null when all of it was. */ unread: number | null }
+export type RefreshSlice = { change: 'none' | 'figures' | 'model'; /** When the oldest of the league's own that couldn't be read this time was last read; null when all of it was. */ unread: number | null; /** How old the league now is: when the oldest of its rosters, and this week's games and moves, was read. Null when nothing was. */ at: number | null }
 export type LiveArg = { /** The league and week they were asked for (LoadedSlice's). */ league: string; week: number; /** ESPN's scoreboard, Sleeper's schedule, its week of stats, and the league's matchups; null for one that failed. */ board: unknown; schedule: unknown; stats: unknown; matchups: unknown; at: number }
 /** Whether to keep asking for scores; else when to ask `poll` again: a kickoff window opening, or the week settling. */
 export type PollSlice = { poll: boolean; wake: number | null; settled: boolean; /** Where a round of replies is read from; null out of season. */ from: LiveFrom | null }
