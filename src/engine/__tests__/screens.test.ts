@@ -120,6 +120,9 @@ describe('live week', () => {
     expect(read.slate.week).toBe(weekFrom(data, analysis, models, memo, { now }).slate.week)
     const id = analysis.teamById[analysis.myRosterId!].players[0]
     const got = takeReplies(data, memo, { board: null, schedule: null, stats: { [id]: { gp: 1, rec_yd: 50 } } }, now)
+    // A score the commissioner set is the score, live as well.
+    const ruled = takeReplies(data, memo, { board: null, schedule: null, stats: null, matchups: [{ roster_id: 1, matchup_id: 1, points: 100, custom_points: 90.00000274, players: [], starters: [] }] }, now)
+    expect(ruled.live.matchups?.matchups[0].points).toBe(90)
     const after = takeReplies(data, got, { board: null, schedule: null, stats: null }, now + 60_000)
     expect(after.live).toEqual(got.live)
   })

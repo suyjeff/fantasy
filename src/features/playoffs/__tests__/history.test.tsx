@@ -24,19 +24,20 @@ it('says which seasons didn’t load, and reads them again when asked', async ()
     { titles: [title('2025'), title('2024'), title('2023')], missed: [] },
   ]
   showFixture()
-  const { findByRole, findByText, queryByRole, getAllByRole } = render(<History />)
-  expect((await findByRole('status')).textContent).toBe('2024 didn’t load.Try again')
+  const { getByRole, findByText, getAllByRole } = render(<History />)
+  await findByText(/didn’t load/)
+  expect(getByRole('status').textContent).toBe('2024 didn’t load.Try again')
   expect(getAllByRole('listitem')).toHaveLength(2)
   fireEvent.click(getAllByRole('button', { name: 'Try again' })[0])
   await findByText('Won 2024')
   expect(getAllByRole('listitem')).toHaveLength(3)
-  expect(queryByRole('status')).toBeNull()
+  expect(getByRole('status').textContent).toBe('')
 })
 
 it('doesn’t say there was never a champion when none could be read', async () => {
   read.rounds = [{ titles: [], missed: ['2025', 'seasons before 2025'] }]
   showFixture()
-  const { findByRole, queryByText } = render(<History />)
-  await findByRole('status')
+  const { findByText, queryByText } = render(<History />)
+  await findByText(/didn’t load/)
   expect(queryByText(/No champion yet/)).toBeNull()
 })

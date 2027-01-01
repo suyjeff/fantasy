@@ -319,10 +319,16 @@ export const getLeagueUsers = (leagueId: string, scope?: Scope) =>
 /** A finished week keeps for a day, under its own key: a copy fetched mid-game never stands in for the result. */
 const finalKey = (key: string, final: boolean) => (final ? `${key}:final` : key)
 
+/**
+ * A week's matchups with `points` as the commissioner left them (`custom_points`), so that a corrected score counts in every
+ * record, seed and rating, and not only where somebody remembers to look for it. Sleeper sends those with a float's tail.
+ */
+export const asRuled = (ms: SleeperMatchup[]) => (Array.isArray(ms) ? ms.map((m) => (m.custom_points == null ? m : { ...m, points: Math.round(m.custom_points * 100) / 100 })) : ms)
+
 /** Past weeks are immutable so they cache for a day; the live week refreshes often. */
 export const getMatchups = (leagueId: string, week: number, isPast: boolean, scope?: Scope) => {
   const path = `/league/${leagueId}/matchups/${week}`
-  return cachedGet<SleeperMatchup[]>(path, isPast ? 24 * HOUR : 5 * MINUTE, { key: finalKey(BASE + path, isPast), scope })
+  return cachedGet<SleeperMatchup[]>(path, isPast ? 24 * HOUR : 5 * MINUTE, { key: finalKey(BASE + path, isPast), scope, transform: asRuled })
 }
 
 /**
@@ -330,7 +336,7 @@ export const getMatchups = (leagueId: string, week: number, isPast: boolean, sco
  * than the poll's gap, so each poll reads them new and their read time is when they were fetched.
  */
 export const getLiveMatchups = (leagueId: string, week: number) =>
-  cachedGet<SleeperMatchup[]>(`/league/${leagueId}/matchups/${week}`, 25_000, { key: `live-matchups:${leagueId}:${week}`, persist: false })
+  cachedGet<SleeperMatchup[]>(`/league/${leagueId}/matchups/${week}`, 25_000, { key: `live-matchups:${leagueId}:${week}`, persist: false, transform: asRuled })
 
 /**
  * The league's playoff brackets. Sleeper fills them in as the playoffs go (and lays out the field from the standings

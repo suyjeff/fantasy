@@ -20,7 +20,7 @@ describe('labels', () => {
     expect(newsAgo('5h')).toBe('News 5h ago')
   })
   it('says which designations mean he does not play', () => {
-    for (const s of ['Out', 'IR', 'IR-R', 'PUP', 'Sus', 'Suspension', 'NA']) expect(isOut(s)).toBe(true)
+    for (const s of ['Out', 'IR', 'IR-R', 'PUP', 'Sus', 'Suspension', 'NA', 'DNR']) expect(isOut(s)).toBe(true)
     for (const s of ['Questionable', 'Doubtful', 'Probable', '', null, undefined]) expect(isOut(s)).toBe(false)
   })
   it('names where a player stands in one set of words', () => {

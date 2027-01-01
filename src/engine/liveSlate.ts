@@ -3,7 +3,7 @@
 
 import { parseScoreboard, type Broadcast } from '@/data/nfl'
 import type { LeagueData } from '@/data/loadLeague'
-import { weekActuals } from '@/data/sleeper'
+import { asRuled, weekActuals } from '@/data/sleeper'
 import type { SleeperMatchup, WeekStats } from '@/data/types'
 import type { Analysis } from './analysis'
 import type { ScheduleGame } from './context'
@@ -88,7 +88,7 @@ export type LiveReplies = { board: unknown; schedule: ScheduleGame[] | null; sta
 /** One round of replies, fetched at `at`, taken into the memo. */
 export const takeReplies = (data: LeagueData, prev: LiveMemo, r: LiveReplies, at: number): LiveMemo => {
   const week = data.state.week
-  const live = mergeLive(prev.live, { matchups: r.matchups ?? null, games: r.schedule, actuals: r.stats ? weekActuals(r.stats, data.league.scoring_settings ?? {}) : null }, week, at)
+  const live = mergeLive(prev.live, { matchups: r.matchups ? asRuled(r.matchups) : null, games: r.schedule, actuals: r.stats ? weekActuals(r.stats, data.league.scoring_settings ?? {}) : null }, week, at)
   const casts = r.board ? stampCasts(String(week), parseScoreboard(r.board), at, prev.firstPost) : prev.casts
   // With no points to go with them, clocks that ran on would have everyone scoreless since: a game under way stays where it was.
   if (!r.stats && !r.matchups?.length)

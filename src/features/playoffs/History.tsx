@@ -96,11 +96,13 @@ export const History = () => {
           })}
         </ol>
       )}
-      {s?.missed && (
-        <p role="status" className={cx('flex flex-wrap items-baseline gap-x-2 px-3 py-2.5 text-12.5 text-ff-text2', titles.length > 0 && 'border-t border-ff-line')}>
-          {s.missed}.<TextButton onClick={again}>Try again</TextButton>
-        </p>
-      )}
+      <p role="status" className={cx(s?.missed && 'flex flex-wrap items-baseline gap-x-2 px-3 py-2.5 text-12.5 text-ff-text2', s?.missed && titles.length > 0 && 'border-t border-ff-line')}>
+        {s?.missed && (
+          <>
+            {s.missed}.<TextButton onClick={again}>Try again</TextButton>
+          </>
+        )}
+      </p>
     </Panel>
   )
 }
