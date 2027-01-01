@@ -9,7 +9,7 @@ extension View {
   public func smallAction() -> some View { buttonStyle(SmallButton()) }
 
   /// The main button in it is solid too, as on a surface that is glass itself.
-  public func flatActions(_ isFlat: Bool = true) -> some View { environment(\.isFlat, isFlat) }
+  public func flatActions() -> some View { environment(\.isFlat, true) }
 
   /// The one action of a list that is always at hand, floating over it on glass. Only an icon goes in it, so `name` is what VoiceOver says.
   public func floatingAction(_ name: String) -> some View { buttonStyle(FloatingButton()).accessibilityLabel(name) }

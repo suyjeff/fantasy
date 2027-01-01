@@ -8,6 +8,16 @@ public enum Ground: Sendable {
 
   /// One of the two sides' colours, where a tone would not read.
   public var isFilled: Bool { self == .hero || self == .rival }
+
+  var ink: Ink {
+    switch self {
+    case .page: .page
+    case .panel: .panel
+    case .box: .box
+    case .hero: .hero
+    case .rival: .rival
+    }
+  }
 }
 
 /// An ink is written and filled with as it is: its theme, the look and what it is drawn on come from where it is drawn.
@@ -30,9 +40,9 @@ extension Ink: ShapeStyle {
   }
 
   /// For the few places that take a colour and no style, the system's bars among them.
-  public func color(in theme: Theme) -> Color {
+  public func color(in theme: Theme, on ground: Ground = .page) -> Color {
     Color(uiColor: UIColor { traits in
-      UIColor(color(in: theme, Look(dark: traits.userInterfaceStyle == .dark, high: traits.accessibilityContrast == .high)))
+      UIColor(color(in: theme, Look(dark: traits.userInterfaceStyle == .dark, high: traits.accessibilityContrast == .high), on: ground))
     })
   }
 }
@@ -46,14 +56,7 @@ public struct Behind: ShapeStyle {
   public init() {}
 
   public func resolve(in environment: EnvironmentValues) -> Color {
-    let ink: Ink = switch environment.ground {
-    case .page: .page
-    case .panel: .panel
-    case .box: .box
-    case .hero: .hero
-    case .rival: .rival
-    }
-    return ink.color(in: environment.theme, Look(dark: environment.colorScheme == .dark, high: environment.colorSchemeContrast == .increased))
+    environment.ground.ink.color(in: environment.theme, Look(dark: environment.colorScheme == .dark, high: environment.colorSchemeContrast == .increased))
   }
 }
 
@@ -93,17 +96,7 @@ private struct Grounded<S: InsettableShape>: ViewModifier {
       .foregroundStyle(Ink.words)
       // A box on a side's colour is a lighter shade of it, and is written on as it is.
       .environment(\.ground, ground == .box && under.isFilled ? under : ground)
-      .background { shape.fill(ink) }
+      .background { shape.fill(ground.ink) }
       .overlay { if contrast == .increased, ground != .page { shape.strokeBorder(Ink.words.opacity(0.5), lineWidth: 1).allowsHitTesting(false) } }
-  }
-
-  private var ink: Ink {
-    switch ground {
-    case .page: .page
-    case .panel: .panel
-    case .box: .box
-    case .hero: .hero
-    case .rival: .rival
-    }
   }
 }

@@ -14,7 +14,7 @@ import { leverageSteps } from './forecast'
 import { seasonSteps } from './seasonBank'
 import { latestStrength } from './strength'
 import { tradeSteps } from './tradeBase'
-import { DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG } from './trades'
+import { DEFAULT_TRADE_CONFIG } from './trades'
 import { newBody, saveLeague } from '@/data/savedLeague'
 import type { LeagueData } from '@/data/loadLeague'
 
@@ -87,7 +87,7 @@ const onRun = async (msg: Extract<EngineIn, { type: 'run' }>) => {
 const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
 /** Worth keeping with the build: what every visit asks for, not a search with its filters moved. */
-const USUAL: Want[] = [{ what: 'season' }, { what: 'trades', config: { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG } }]
+const USUAL: Want[] = [{ what: 'season' }, { what: 'trades', config: DEFAULT_TRADE_CONFIG }]
 const usual = (want: Want) => USUAL.some((u) => JSON.stringify(u) === JSON.stringify(want))
 
 /** The work behind an ask, a step at a time; null when the build has no forecast to answer from. */

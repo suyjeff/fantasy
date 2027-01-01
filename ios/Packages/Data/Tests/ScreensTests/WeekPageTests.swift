@@ -28,7 +28,6 @@ private func week(_ league: String) throws -> WeekSlice {
   func stops(_ league: String) throws {
     let slice = try week(league), stops = WeekWords.stops(slice)
     #expect(stops.dropLast().map(\.week) == slice.past.map(\.week) && stops.last?.week == nil)
-    #expect(WeekWords.hasPast(slice) == (stops.count > 1))
     if league == "wk13" {
       #expect(stops.dropLast().last?.spoken == "Week 12, won" && stops.dropLast().last?.mark == "W")
       #expect(stops.last?.name == "Week 13" && stops.last?.mark == "Now")
@@ -41,7 +40,7 @@ private func week(_ league: String) throws -> WeekSlice {
     // News with no headline is not sent, and no recording has one: the adds stand in for it.
     let news = toDo.map { move in var copy = move; copy.kind = .news; return copy }
     #expect(WeekWords.moves(news).toDo.isEmpty && WeekWords.moves(news).news == news)
-    for league in try Golden.leagues() { for move in try week(league).moves { #expect(WeekWords.route(move) != nil, "\(league) \(move.key)") } }
+    for league in try Golden.leagues() { for move in try week(league).moves { #expect(WeekWords.route(move) != nil, "\(league) \(move)") } }
   }
   @Test("Who is left, and where a live score is heading") func sides() throws {
     let live = try #require(try week("live13").matchup)
@@ -58,9 +57,9 @@ private func week(_ league: String) throws -> WeekSlice {
     var over = live
     over.over = true
     #expect(WeekWords.winner(over) == ((live.a.score.value.n ?? 0) > (live.b.score.value.n ?? 0) ? live.a : live.b).team.id)
-    #expect(WeekWords.decided("Nabers and Mahomes", over: false) == "Key players: Nabers and Mahomes")
-    #expect(WeekWords.decided("Nabers", over: false) == "Key player: Nabers")
-    #expect(WeekWords.decided("Nabers", over: true) == "Key player: Nabers")
+    #expect(WeekWords.decided("Nabers and Mahomes") == "Key players: Nabers and Mahomes")
+    #expect(WeekWords.decided("Nabers") == "Key player: Nabers")
+    #expect(WeekWords.decided("Nabers") == "Key player: Nabers")
   }
   @Test("The live score is up while the week is played, and at no other time") func live() throws {
     var slice = try week("live13")
@@ -92,16 +91,12 @@ private func week(_ league: String) throws -> WeekSlice {
     var side = try #require(slice.pairs.lazy.compactMap(\.a).first { $0.game != nil })
     side.game = "@ NYG"
     side.clock = "Q4 8:30"
-    #expect(WeekWords.game(side) == "@ NYG, Q4 8:30")
     #expect(WeekWords.spokenGame(side) == ["at NYG", "Q4 8:30"])
     side.clock = nil
     side.score.kind = .final
-    #expect(WeekWords.game(side) == "@ NYG, Final")
     side.game = "BYE"
-    #expect(WeekWords.game(side) == "Bye")
     #expect(WeekWords.spokenGame(side) == ["bye"])
     side.game = nil
-    #expect(WeekWords.game(side) == nil)
     #expect(WeekWords.spokenGame(side).isEmpty)
   }
   @Test("The reveal: out on Tuesday, and its day once games are on") func reveal() throws {

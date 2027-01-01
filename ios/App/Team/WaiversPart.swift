@@ -10,17 +10,21 @@ struct WaiversPart: View {
         case moves = "Suggested Adds", free = "Free Agents", stream = "Streamers"
     }
 
+    struct Shown {
+        var listing = Listing.moves
+        fileprivate var free = FreeAgentList.Filter()
+        fileprivate var stream = StreamerList.Filter()
+    }
+
     let league: League
-    @State private var listing = Listing.moves
-    @State private var free = FreeAgentList.Filter()
-    @State private var stream = StreamerList.Filter()
+    @Binding var shown: Shown
 
     var body: some View {
-        let show = OptionMenu("Show", selection: $listing, options: Listing.allCases.map { .init($0, $0.rawValue) })
-        switch listing {
+        let show = OptionMenu("Show", selection: $shown.listing, options: Listing.allCases.map { .init($0, $0.rawValue) })
+        switch shown.listing {
         case .moves: MoveList(league: league, show: show)
-        case .free: FreeAgentList(league: league, show: show, filter: $free)
-        case .stream: StreamerList(league: league, show: show, filter: $stream)
+        case .free: FreeAgentList(league: league, show: show, filter: $shown.free)
+        case .stream: StreamerList(league: league, show: show, filter: $shown.stream)
         }
     }
 }
@@ -49,14 +53,14 @@ private struct MoveList: View {
                 if let faab = slice.faab { MoneyPill(faab.left.text, said: TeamWords.budget(faab)) }
             }
         }
-        if let note = slice.note { Panel(note.title) { Text(note.body).textRole(.body).fixedSize(horizontal: false, vertical: true) } }
+        if let note = slice.note { Panel(note.title) { Text(note.body).prose() } }
         let groups = TeamWords.groups(slice.moves, week: league.week?.slice.week)
         if groups.isEmpty {
             EmptyState("No Adds Suggested", icon: .check, detail: "No free agent would improve your lineup. See Free Agents for everyone available.").padding(.top, 60)
         } else {
             if slice.hold, (slice.faab?.left.n ?? 0) > 0 { Banner(TeamWords.hold, icon: .info).onPage() }
             ForEach(groups, id: \.title) { group in
-                Panel(group.title, badge: badge(group.kind)) { Text(group.counts) } content: { Lines(group.moves) { row($0) } }
+                Panel(group.title, badge: badge(group.kind)) { Text(group.counts) } content: { Lines(group.moves, id: { $0.player.id }) { row($0) } }
             }
         }
     }
@@ -109,7 +113,7 @@ private struct FreeAgentList: View {
                     }
                 }
                 if !slice.rows.isEmpty { FigureKey("Player", TeamWords.key(slice.sort)) }
-                ForEach(Array(slice.rows.enumerated()), id: \.element.player.id) { index, row in
+                ForEach(slice.rows.enumerated(), id: \.element.player.id) { index, row in
                     line(row, slice.sort)
                         .cardRow(first: false, last: index == slice.rows.count - 1)
                         .onAppear { if index == slice.rows.count - Filter.early, slice.rows.count < slice.total { filter.limit = slice.rows.count + Filter.page } }
@@ -180,7 +184,7 @@ private struct StreamerList: View {
                         ListRow(mine.player.full, detail: "Yours", mine: true) { Face(player: mine.player) } figures: { ScoreText(mine.proj.text, .projected) }
                     }
                 }
-                Lines(slice.rows) { line($0) }
+                Lines(slice.rows, id: { $0.player.id }) { line($0) }
             }
         }
     }

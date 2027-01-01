@@ -157,7 +157,7 @@ public enum TeamWords {
   public static func detail(_ row: RosterLine) -> String? {
     let parts = [row.posRank, row.bye.map { "bye \($0)" }, row.read.map { "yours \($0.text)" }].compactMap { $0 }
     let line = parts.joined(separator: ", ")
-    return parts.isEmpty ? nil : line.prefix(1).uppercased() + line.dropFirst()
+    return parts.isEmpty ? nil : line.sentenced
   }
   /// Those with a headline in the last day, as the engine orders them.
   public static func news(_ rows: [RosterLine]) -> [RosterLine] { rows.filter { $0.fresh && $0.news != nil } }
@@ -191,6 +191,6 @@ public struct WaiverWords: Equatable, Sendable {
     let out = move == nil && slice.gain.isNone ? nil : move?.drop ?? slice.drop
     drop = out
     let rest = slice.drops.filter { $0.id != out?.id }.prefix(3).map(\.short)
-    others = rest.count > 1 ? rest.dropLast().joined(separator: ", ") + " or " + rest.last! : rest.first ?? ""
+    others = TradeWords.list(Array(rest), "or")
   }
 }

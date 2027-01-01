@@ -5,18 +5,11 @@ import UIKit
 @MainActor
 public enum NavigationTitles {
   public static func apply() {
-    let bold = UIAccessibility.isBoldTextEnabled
+    func font(_ role: TypeRole) -> UIFont? { UIFont(name: FontFace.text.postScriptName(UIAccessibility.isBoldTextEnabled ? .bold : role.weight), size: role.size) }
     let bar = UINavigationBar.appearance()
     // A long title at the largest sizes has to share the bar's width, so it stops growing at 50.
-    if let large = font(.text, TypeRole.hero.weight, TypeRole.hero.size, .largeTitle, max: 50, bold: bold) { bar.largeTitleTextAttributes = [.font: large] }
+    if let large = font(.hero) { bar.largeTitleTextAttributes = [.font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: large, maximumPointSize: 50)] }
     // The collapsed title doesn't grow, as the system's own doesn't: holding it shows it large.
-    if let small = UIFont(name: FontFace.text.postScriptName(bold ? .bold : TypeRole.title.weight), size: TypeRole.title.size) { bar.titleTextAttributes = [.font: small] }
-  }
-
-  private static func font(
-    _ face: FontFace, _ weight: FontWeight, _ size: CGFloat, _ style: UIFont.TextStyle, max: CGFloat, bold: Bool
-  ) -> UIFont? {
-    UIFont(name: face.postScriptName(bold ? weight.heavier : weight), size: size)
-      .map { UIFontMetrics(forTextStyle: style).scaledFont(for: $0, maximumPointSize: max) }
+    if let small = font(.title) { bar.titleTextAttributes = [.font: small] }
   }
 }

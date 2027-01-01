@@ -8,11 +8,7 @@ public struct EmptyState: View {
   private let actionTitle: String?
   private let action: @MainActor () -> Void
 
-  public init(_ title: String, icon: Icon, detail: String? = nil) {
-    self.init(title, icon: icon, detail: detail, actionTitle: nil) {}
-  }
-
-  public init(_ title: String, icon: Icon, detail: String? = nil, actionTitle: String?, action: @escaping @MainActor () -> Void) {
+  public init(_ title: String, icon: Icon, detail: String? = nil, actionTitle: String? = nil, action: @escaping @MainActor () -> Void = {}) {
     self.title = title
     self.icon = icon
     self.detail = detail

@@ -8,7 +8,7 @@ import type { FantasyCtx } from '@/shared/store/fantasy'
 // stays; and while a new search runs, the last answer for the league stays on screen.
 const calls = vi.hoisted(() => ({ n: 0, mode: 'throw' as 'throw' | 'wait', resolve: [] as ((v: unknown) => void)[] }))
 vi.mock('@/engine/search', () => ({
-  searchTrades: () => undefined,
+  searchedTrades: () => undefined,
   searchTradesAsync: () => {
     calls.n++
     if (calls.mode === 'throw') return Promise.reject(new Error('search broke'))

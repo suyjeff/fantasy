@@ -5,13 +5,10 @@ import Synchronization
 public struct FetchRequest: Equatable, Sendable {
   public var url: URL
   public var headers: [String: String]
-  /// Ask the server whether what is kept is still current, however fresh it looks (`cache: 'no-cache'`).
-  public var revalidate: Bool
 
-  public init(url: URL, headers: [String: String] = [:], revalidate: Bool = false) {
+  public init(url: URL, headers: [String: String] = [:]) {
     self.url = url
     self.headers = headers
-    self.revalidate = revalidate
   }
 }
 
@@ -105,20 +102,17 @@ public struct EngineHost: Sendable {
   public var fetch: Fetch
   /// Settings and marks that must stick.
   public var kept: any KeyStore
-  /// Marks that last until the app is closed.
-  public var session: any KeyStore
   /// Where the caches keep what they hold, a store for each; nil to keep nothing past this run.
   public var files: [FileArea: any KeyStore]?
   /// Told what went wrong where nobody was waiting for an answer.
   public var report: @Sendable (ScriptError) -> Void
 
   public init(
-    site: String? = "https://ff.sujeff.com", kept: any KeyStore = DefaultsStore(), session: any KeyStore = MemoryStore(),
+    site: String? = "https://ff.sujeff.com", kept: any KeyStore = DefaultsStore(),
     files: [FileArea: any KeyStore]? = nil, fetch: @escaping Fetch, report: @escaping @Sendable (ScriptError) -> Void = { _ in }
   ) {
     self.site = site
     self.kept = kept
-    self.session = session
     self.files = files
     self.report = report
     self.fetch = fetch

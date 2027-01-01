@@ -37,14 +37,17 @@ import Testing
 
     var steps: [JobSlice] = []
     for try await step in engine.run(.trades) { steps.append(step) }
-    #expect(steps.last?.state == .done && steps.last?.screens == [.tradeIdeas, .targets])
+    #expect(steps.last?.state == .done)
     #expect(steps.count > 1 && steps.dropLast().allSatisfy { $0.state == .running && $0.changed })
     let idea = try #require(await engine.ask(.tradeIdeas, TradeIdeasArg(limit: 1)).cards.first?.versions.first)
     let trade = TradeArg(partner: idea.partner.id, give: idea.give.map(\.player.id), get: idea.get.map(\.player.id))
+    let me = try #require(await engine.ask(.settings).team?.id)
+    let moves = trade.give.map { DealArg.Move($0, from: me, to: trade.partner) } + trade.get.map { .init($0, from: trade.partner, to: me) }
+    let deal = PriceArg(DealArg(teams: [me, trade.partner], moves: moves))
     try await engine.grade(GradeArg(trade, .no, why: .lopsided))
-    #expect(try await engine.ask(.settings).grades == 1)
+    #expect(try await engine.ask(.deal, deal).graded == .no)
     try await engine.grade(GradeArg(trade, nil))
-    #expect(try await engine.ask(.settings).grades == 0)
+    #expect(try await engine.ask(.deal, deal).graded == nil)
 
     let week = try #require(await engine.ask(.week).reveal.week)
     #expect(try await !engine.ask(.week).reveal.seen)
@@ -157,7 +160,6 @@ import Testing
     let addresses = asked.items.map(\.url.absoluteString)
     #expect(addresses.contains("https://ff.sujeff.com/data/manifest.json"))
     #expect(!addresses.contains(stats[0]) && addresses.contains(stats[1]))
-    #expect(asked.items.filter { $0.revalidate }.map(\.url.lastPathComponent) == ["manifest.json"])
     #expect(asked.items.allSatisfy { $0.url.host() != "api.sleeper.app" || $0.headers["accept"] == "application/json" })
   }
 

@@ -8,7 +8,7 @@ import SwiftUI
 struct RosterPart: View {
     let league: League
     @State private var read = 0
-    @State private var measure = TeamWords.Measure.perWeek
+    @Binding var measure: TeamWords.Measure
 
     var body: some View {
         // `Asked` says why.
@@ -44,7 +44,7 @@ struct RosterPart: View {
             Panel(title) {
                 OptionMenu("Figures", selection: $measure, options: TeamWords.Measure.allCases.map { .init($0, $0.rawValue) }, look: .words)
             } content: {
-                Lines(rows) { RosterRow(row: $0, measure: measure) }
+                Lines(rows, id: { $0.player.id }) { RosterRow(row: $0, measure: measure) }
             }
         }
     }

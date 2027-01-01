@@ -33,7 +33,7 @@ private struct PathsPage: View {
         }
         if !slice.rows.isEmpty {
             GroupTitle("Playoff Odds by Games Won")
-            ForEach(Array(slice.rows.enumerated()), id: \.offset) { _, row in record(row) }
+            ForEach(slice.rows.enumerated(), id: \.offset) { _, row in record(row) }
         }
         if !slice.rounds.isEmpty {
             Panel("Odds to Reach Each Round") {

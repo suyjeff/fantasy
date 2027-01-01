@@ -6,7 +6,16 @@ import { weekActuals } from '@/data/sleeper'
 import type { LeagueData } from '@/data/loadLeague'
 import type { SleeperMatchup, WeekStats } from '@/data/types'
 import type { ScheduleGame } from '@/engine/context'
+import type { LiveReplies } from '@/engine/liveSlate'
+import type { Engine } from '..'
 import type { LiveArg } from '../types'
+
+export type Replies = LiveArg & LiveReplies
+/** Hands a round to the engine as the app does, each reply as text. */
+export const sendLive = (engine: Pick<Engine, 'live'>, { board, schedule, stats, matchups, ...arg }: Replies) => {
+  const text = (x: unknown) => (x == null ? '' : JSON.stringify(x))
+  return engine.live(JSON.stringify(arg satisfies LiveArg), text(board), text(schedule), text(stats), text(matchups))
+}
 
 const API = 'https://api.sleeper.app'
 const read = async <T>(path: string) => (await fetch(`${API}${path}`)).json() as Promise<T>
@@ -37,7 +46,7 @@ const madeUp = async (data: LeagueData) => {
     const i = today.indexOf(g)
     return i < 0 ? `${g.date}T${g.date! < sunday ? '18:00' : '23:59'}:00Z` : `${sunday}T${isEarly(i) ? '18:00' : i === today.length - 1 ? '23:20' : '21:05'}:00Z`
   }
-  const repliesAt = (at: number, playedOf: (g: ScheduleGame) => number, fix: (stats: WeekStats) => void = () => {}): LiveArg => {
+  const repliesAt = (at: number, playedOf: (g: ScheduleGame) => number, fix: (stats: WeekStats) => void = () => {}): Replies => {
     /** Share of each game played, by team. */
     const share = new Map<string, number>()
     const events = games.map((g, n) => {
@@ -109,7 +118,7 @@ const madeUp = async (data: LeagueData) => {
 }
 
 /** The replies as they would come at 3:40 PM Eastern on the week's Sunday. */
-export const liveReplies = async (data: LeagueData): Promise<LiveArg> => {
+export const liveReplies = async (data: LeagueData): Promise<Replies> => {
   const { sunday, today, isEarly, repliesAt } = await madeUp(data)
   return repliesAt(Date.parse(`${sunday}T20:40:00Z`), (g) => {
     const i = today.indexOf(g)

@@ -1,12 +1,5 @@
 import SwiftUI
 
-extension View {
-  /// A box in a row of them, round where the row ends and nearly square where two meet.
-  public func cell(first: Bool, last: Bool, radius: CGFloat = 16) -> some View {
-    ground(.box, in: Joined.shape(first: first, last: last, outer: radius, inner: 5))
-  }
-}
-
 /// One of several shapes joined into one: round where the whole ends, nearly square where two meet, and its words at the whole's
 /// own edges. The first starts at the left, the last ends at the right, and one between them is centered.
 public enum Joined {
@@ -61,9 +54,7 @@ public struct StatCells: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Alignment(horizontal: edge, vertical: .top))
         .foregroundStyle(ink)
         .modifier(Boxed(fill: boxed ? fill : nil, first: stacked || index == 0, last: stacked || index == items.count - 1))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.spoken)
-        .accessibilityAddTraits(.isStaticText)
+        .said(item.spoken)
         .accessibilityIdentifier(item.id ?? "")
       }
     }
@@ -77,11 +68,11 @@ public struct StatCells: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
+      let shape = Joined.shape(first: first, last: last, outer: 20, inner: 5)
       if let fill, fill != .box {
-        let shape = Joined.shape(first: first, last: last, outer: 20, inner: 5)
         content.background(fill, in: shape).overlay { if contrast == .increased { shape.strokeBorder(lineWidth: 1) } }
       } else if fill != nil {
-        content.cell(first: first, last: last, radius: 20)
+        content.ground(.box, in: shape)
       } else {
         content
       }
@@ -153,9 +144,7 @@ public struct FigureTiles: View {
         .padding(.vertical, 14)
         .background(fill, in: shape)
         .overlay { if contrast == .increased { shape.strokeBorder(ink, lineWidth: 1) } }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.spoken)
-        .accessibilityAddTraits(.isStaticText)
+        .said(item.spoken)
       }
     }
     .padding(.horizontal, Card.margin)

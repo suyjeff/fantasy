@@ -4,11 +4,6 @@ import Screens
 import Slices
 import SwiftUI
 
-/// Where the builder grows out of when it is over the tab bar.
-enum BuilderSource {
-    static let id = "builder"
-}
-
 /// The trade you left half built, over the tab bar: what it is, and what it brings you at the end.
 struct DraftAccessory: View {
     let deal: DealArg
@@ -33,11 +28,10 @@ struct DraftAccessory: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityLabel(Spoken.sentence(["Trade builder"] + parts.map { Spoken.figure($0).replacing("pts/wk", with: "points a week") }))
         .accessibilityIdentifier("draft")
-        .task(id: league.round) { await read() }
-        .onChange(of: deal) { Task { await read() } }
+        .task(id: [AnyHashable(league.round), AnyHashable(DraftKey(deal))]) {
+            if let slice = try? await league.ask(.deal, PriceArg(deal)), !Task.isCancelled { parts = slice.summaryParts }
+        }
     }
-
-    private func read() async { if let slice = try? await league.ask(.deal, PriceArg(deal)) { parts = slice.summaryParts } }
 }
 
 /// The way into the builder, floating over the tab's lists. A trade left half built is over the tab bar instead, unless your

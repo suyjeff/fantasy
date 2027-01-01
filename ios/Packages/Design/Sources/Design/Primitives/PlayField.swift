@@ -35,9 +35,7 @@ public struct PlayField: View {
     }
     .aspectRatio(FieldMark.shape, contentMode: .fit)
     .feels(.tick, picked)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(said)
-    .accessibilityAddTraits(.isStaticText)
+    .said(said)
     .accessibilityIdentifier("field")
   }
 

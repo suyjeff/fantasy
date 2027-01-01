@@ -229,7 +229,7 @@ final class WeekTests: XCTestCase {
         let mine = app.buttons["open \(matchup)"].firstMatch
         XCTAssertTrue(mine.waitForExistence(timeout: 20), "Week 12 didn't open")
         XCTAssertEqual(title.label, "Week 12")
-        for score in [past.mine, past.theirs] { XCTAssertTrue(mine.label.contains(score.string.isEmpty ? score.figure ?? "none" : score.string), "The matchup says \(mine.label)") }
+        for side in [past.matchup.a, past.matchup.b] { XCTAssertTrue(mine.label.contains(side.score.value.figure ?? "none"), "The matchup says \(mine.label)") }
         Thread.sleep(forTimeInterval: 1)
         keep(app.screenshot(), as: "week-past-light")
         try auditScreen(app, XCUIAccessibilityAuditType.all.subtracting(.dynamicType), "week-past-light")
@@ -268,7 +268,7 @@ final class WeekTests: XCTestCase {
         }
     }
 
-    /// All of Week, a part at a time, to be put together and looked at.
+    /// All of Week, a part at a time, to be put together and looked at. Runs only when named (ios.yml).
     @MainActor func testWhole() throws {
         continueAfterFailure = true
         for (league, appearance) in [("live13", "light"), ("wk13", "light"), ("live13", "dark")] {
@@ -276,7 +276,7 @@ final class WeekTests: XCTestCase {
         }
     }
 
-    /// The other colours, to be looked at: Week, its weeks and its field, and a player in his team's.
+    /// The other colours, to be looked at: Week, its weeks and its field, and a player in his team's. Runs only when named.
     @MainActor func testColors() throws {
         continueAfterFailure = true
         for (name, colors, appearance) in [("mauve", "Mauve", "light"), ("pink", "PinkPantheress", "dark"), ("moon", "Rosé Pine Moon", "light"), ("neon", "Xbox neon", "dark")] {

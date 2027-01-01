@@ -10,10 +10,10 @@ struct Fixture {
 
     /// What a screen said first for a league.
     static func read(_ league: String, _ screen: String) throws -> Fixture { try all(league, screen)[0] }
-    /// What it said each time it was asked.
-    static func all(_ league: String, _ screen: String) throws -> [Fixture] {
+    /// What it said each time it was asked, or asked so.
+    static func all(_ league: String, _ screen: String, where asked: (Fixture) -> Bool = { _ in true }) throws -> [Fixture] {
         let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../Fixtures/\(league)/\(screen).json").standardizedFileURL
-        return Fixture(try JSONSerialization.jsonObject(with: Data(contentsOf: file))).items.map(\.out)
+        return Fixture(try JSONSerialization.jsonObject(with: Data(contentsOf: file))).items.filter { asked($0.arg) }.map(\.out)
     }
 
     subscript(dynamicMember key: String) -> Fixture { Fixture((value as? [String: Any])?[key]) }

@@ -5,8 +5,7 @@ import type { LeagueData } from '@/data/loadLeague'
 import { summaryUrl } from '@/data/nfl'
 import type { StatLine, TrimmedPlayer } from '@/data/types'
 import { lastName } from '@/shared/lib/names'
-import type { LiveArg } from '../types'
-import { steady } from './live13'
+import { steady, type Replies } from './live13'
 
 type Board = { events: { id: string; date: string; competitions: { competitors: { homeAway: string; score: string; team: { abbreviation: string } }[]; status: { period: number; displayClock: string; type: { state: string } } }[] }[] }
 type Made = { team: string; snap: number; text: string; type: string; points: number; yards: number }
@@ -17,7 +16,7 @@ const LANES = ['left end', 'left tackle', 'left guard', 'up the middle', 'right 
 const SIDES = ['left', 'middle', 'right']
 
 /** The plays of the week's games under way or over, by the address each is asked for at. */
-export const summaries = (data: LeagueData, r: LiveArg): Record<string, string> => {
+export const summaries = (data: LeagueData, r: Replies): Record<string, string> => {
   const stats = r.stats as Record<string, StatLine>
   const matchups = r.matchups as { roster_id: number; matchup_id: number | null; starters: string[] | null }[]
   const mine = matchups.find((m) => m.roster_id === data.rosters.find((x) => x.owner_id === data.me.user_id)?.roster_id)!

@@ -63,30 +63,29 @@ private struct Tabs: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         // Your score while games are on, and otherwise the trade you left half built.
         .tabViewBottomAccessory(isEnabled: live != nil || app.deal != nil) {
-            if let live { LiveAccessory(row: live) } else if let deal = app.deal { DraftAccessory(deal: deal, league: league).matchedTransitionSource(id: BuilderSource.id, in: space) }
+            if let live { LiveAccessory(row: live) } else if let deal = app.deal { DraftAccessory(deal: deal, league: league).matchedTransitionSource(id: "builder", in: space) }
         }
-        .sheet(isPresented: $app.hasTray, onDismiss: { app.trayLeft() }) {
-            if reduceMotion {
-                Tray(app: app, league: league).navigationTransition(.crossFade)
-            } else {
-                Tray(app: app, league: league)
-            }
+        .sheet(isPresented: $app.hasTray, onDismiss: app.left) {
+            opening(Tray(app: app, league: league))
         }
-        .environment(\.revealSpace, space)
-        .sheet(isPresented: $app.isBuilding) {
-            if reduceMotion {
-                Builder(app: app, league: league).navigationTransition(.crossFade)
-            } else {
-                Builder(app: app, league: league).navigationTransition(.zoom(sourceID: BuilderSource.id, in: space))
-            }
+        .environment(\.zoomSpace, space)
+        .sheet(isPresented: $app.isBuilding, onDismiss: app.left) {
+            opening(Builder(app: app, league: league), from: "builder")
         }
-        .fullScreenCover(isPresented: $app.isAdding) { Onboarding { app.isAdding = false }.environment(app) }
-        .fullScreenCover(item: $app.reveal) { shown in
-            if reduceMotion {
-                RevealScreen(shown: shown, league: league).navigationTransition(.crossFade)
-            } else {
-                RevealScreen(shown: shown, league: league).navigationTransition(.zoom(sourceID: RevealSource.id, in: space))
-            }
+        .fullScreenCover(isPresented: $app.isAdding, onDismiss: app.left) { Onboarding { app.isAdding = false }.environment(app) }
+        .fullScreenCover(item: $app.reveal, onDismiss: app.left) { shown in
+            opening(RevealScreen(shown: shown, league: league), from: "reveal")
+        }
+    }
+
+    /// It grows out of what was tapped, or with Reduce Motion fades in.
+    @ViewBuilder private func opening(_ page: some View, from source: String? = nil) -> some View {
+        if reduceMotion {
+            page.navigationTransition(.crossFade)
+        } else if let source {
+            page.navigationTransition(.zoom(sourceID: source, in: space))
+        } else {
+            page
         }
     }
 

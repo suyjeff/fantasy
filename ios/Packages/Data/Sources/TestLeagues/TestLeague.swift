@@ -18,8 +18,6 @@ public enum TestLeague {
     /// It opened, and reading it again didn't work.
     case trouble
   }
-  public static var names: [String] { (Recordings.all.leagues.keys + ["live13", "names13"]).sorted() }
-
   /// The league, what to open it with, and what time it is there; nil for a name that isn't one.
   @MainActor public static func open(_ name: String, state: State? = nil) -> (league: League, arg: LoadArg, now: @Sendable () -> Date)? {
     let named = name == "names13", live = named || name == "live13"

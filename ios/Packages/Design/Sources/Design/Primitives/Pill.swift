@@ -45,9 +45,7 @@ public struct Pill: View {
     }
     .overlay { if contrast == .increased { Capsule().strokeBorder(ink, lineWidth: 1) } }
     .fixedSize()
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(text)
-    .accessibilityAddTraits(.isStaticText)
+    .said(text)
   }
 }
 
@@ -91,9 +89,7 @@ public struct MoneyPill: View {
     .frame(minHeight: height)
     .background(Ink.cautionFill, in: Capsule())
     .fixedSize()
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(said)
-    .accessibilityAddTraits(.isStaticText)
+    .said(said)
   }
 }
 

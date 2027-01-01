@@ -36,7 +36,7 @@ public struct LoadArg: Codable, Equatable, Sendable {
 
 /// A round of live replies: ESPN's scoreboard, Sleeper's schedule, its week of stats and the league's matchups. Each is the
 /// JSON its server sent, nil for one that failed, and goes in as it is: the stats alone are most of a megabyte.
-public struct LiveArg: Equatable, Sendable {
+public struct LiveArg: Encodable, Equatable, Sendable {
   public var league: LeagueID
   public var week: Int
   public var at: Timestamp
@@ -58,22 +58,8 @@ public struct LiveArg: Equatable, Sendable {
     self.matchups = matchups
   }
 
-  /// types.ts `LiveArg`, as JSON.
-  public func json() throws -> Data {
-    struct Head: Encodable {
-      var league: LeagueID
-      var week: Int
-      var at: Timestamp
-    }
-    var out = try JSONEncoder().encode(Head(league: league, week: week, at: at))
-    out.removeLast()
-    for (key, reply) in [("board", board), ("schedule", schedule), ("stats", stats), ("matchups", matchups)] {
-      out.append(Data(",\"\(key)\":".utf8))
-      out.append(reply ?? Data("null".utf8))
-    }
-    out.append(Data("}".utf8))
-    return out
-  }
+  /// types.ts `LiveArg`: the replies go in beside it.
+  private enum CodingKeys: CodingKey { case league, week, at }
 }
 
 // ---------- What you say ----------
@@ -195,17 +181,13 @@ public struct TradeIdeasArg: Codable, Equatable, Sendable {
   public var sort: TradeSort?
   public var shape: TradeShape?
   public var partner: TeamID?
-  /// Show the ones you have ruled out too.
-  public var ruledOut: Bool?
-  /// Deals graded after this stay in the list until you leave it.
-  public var since: Timestamp?
   public var limit: Int?
   public init(
-    sort: TradeSort? = nil, shape: TradeShape? = nil, partner: TeamID? = nil, ruledOut: Bool? = nil, since: Timestamp? = nil,
+    sort: TradeSort? = nil, shape: TradeShape? = nil, partner: TeamID? = nil,
     limit: Int? = nil
   ) {
     (self.sort, self.shape, self.partner) = (sort, shape, partner)
-    (self.ruledOut, self.since, self.limit) = (ruledOut, since, limit)
+    self.limit = limit
   }
 }
 
@@ -245,7 +227,7 @@ public struct PriceArg: Codable, Equatable, Sendable {
 /// One change to a deal.
 public struct EditDealArg: Codable, Equatable, Sendable {
   public enum Kind: String, Codable, Sendable, CaseIterable {
-    case toggle, send, faab, addTeam, dropTeam, clear
+    case toggle, send, faab, addTeam, dropTeam
   }
   public private(set) var deal: DealArg
   public private(set) var kind: Kind
@@ -261,13 +243,11 @@ public struct EditDealArg: Codable, Equatable, Sendable {
     Self(deal: deal, kind: .send, player: player, to: to)
   }
   /// Sets what a team pays, and whom where more than one could get it.
-  public static func pay(_ dollars: Int, from team: TeamID, to: TeamID? = nil, in deal: DealArg) -> Self {
-    Self(deal: deal, kind: .faab, team: team, to: to, dollars: dollars)
+  public static func pay(_ dollars: Int, from team: TeamID, in deal: DealArg) -> Self {
+    Self(deal: deal, kind: .faab, team: team, dollars: dollars)
   }
   public static func add(_ team: TeamID, in deal: DealArg) -> Self { Self(deal: deal, kind: .addTeam, team: team) }
   public static func drop(_ team: TeamID, in deal: DealArg) -> Self { Self(deal: deal, kind: .dropTeam, team: team) }
-  /// Takes every player and dollar out.
-  public static func clear(_ deal: DealArg) -> Self { Self(deal: deal, kind: .clear) }
 }
 
 public struct DealRosterArg: Codable, Equatable, Sendable {
@@ -292,8 +272,7 @@ public struct ShareTradeArg: Codable, Equatable, Sendable {
   public var deal: DealArg
   public var to: TeamID?
   public var sign: Bool?
-  public var note: String?
-  public init(_ deal: DealArg, to: TeamID?, sign: Bool? = nil, note: String? = nil) { (self.deal, self.to, self.sign, self.note) = (deal, to, sign, note) }
+  public init(_ deal: DealArg, to: TeamID?, sign: Bool? = nil) { (self.deal, self.to, self.sign) = (deal, to, sign) }
 }
 
 /// A game called one way.

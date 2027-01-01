@@ -45,9 +45,7 @@ public struct Comparison: View {
         Group {
           if names.count == 2, !size.isAccessibilitySize { mirrored(row) } else { line(row) }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken(row))
-        .accessibilityAddTraits(.isStaticText)
+        .said(spoken(row))
       }
     }
   }
@@ -117,7 +115,6 @@ public struct Facing<End: View>: View {
   private let label: String
   private let won: (Int) -> Tone?
   private let end: (Int) -> End
-  @Environment(\.colorSchemeContrast) private var contrast
   @ScaledMetric(relativeTo: .footnote) private var labels = 116.0
 
   /// `won` is the tone of an end that has the better of it.
@@ -176,9 +173,7 @@ public struct FactBar: View {
     }
     .frame(minHeight: 40)
     .fixedSize(horizontal: false, vertical: true)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Spoken.sentence([label, [Spoken.figure(value), unit].compactMap { $0 }.joined(separator: " ")]))
-    .accessibilityAddTraits(.isStaticText)
+    .said(Spoken.sentence([label, [Spoken.figure(value), unit].compactMap { $0 }.joined(separator: " ")]))
   }
 }
 

@@ -75,7 +75,7 @@ private struct GamePlayer: View {
             player.player, detail: player.line ?? player.player.pos,
             said: [
                 player.team?.name, player.score.spoken, player.line, over || player.low.isNone ? nil : "from \(Spoken.figure(player.low.text)) to \(Spoken.figure(player.high.text))",
-                swings ? "plus or minus \(Spoken.figure(player.swing.text.replacingOccurrences(of: "±", with: ""))) win odds" : nil,
+                swings ? "\(Spoken.figure(player.swing.text)) win odds" : nil,
             ]
         ) {
             HStack(spacing: 8) {
@@ -83,7 +83,7 @@ private struct GamePlayer: View {
                 ScoreText(player.score)
             }
             if swings {
-                Text("\(player.swing.text) win odds").textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1)
+                Text("\(player.swing.text) win odds").detailed().lineLimit(1)
             } else if !over, !player.low.isNone {
                 Text("\(player.low.text)–\(player.high.text)").textRole(.smallFigure, quiet: true).foregroundStyle(Ink.detail).lineLimit(1)
             }

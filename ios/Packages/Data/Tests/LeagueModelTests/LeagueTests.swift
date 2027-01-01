@@ -25,7 +25,7 @@ import Testing
       #expect(league.week == Shown(was, at: then, current: false))
       #expect(league.stage == .opening(nil))
       #expect(await soon { league.stage == .opening(.league) })
-      #expect(league.round == 0 && league.last(.week)?.slice == was)
+      #expect(league.round == 0)
       let asking = Task { try await league.ask(.standings) }
       await engine.go()
 
@@ -36,15 +36,15 @@ import Testing
       #expect(try await !asking.value.rows.isEmpty)
       // The week is not shown until its stakes are in, since there was one to look at.
       let calls = await engine.calls.filter { $0 != "standings" }
-      #expect(calls == ["load", "build", "season", "week", "widget", "refresh", "week", "widget", "extras", "week", "widget"])
+      #expect(calls == ["load", "build", "season", "week", "refresh", "week", "extras", "week"])
 
       // Kept once it is quiet, and only then.
       #expect(clock.waits == [League.quiet, League.every])
       clock.advance(by: League.quiet)
       #expect(await soon { await engine.calls.last == "save" })
       saved.finish()
-      #expect(saved.read(.week, of: Self.mine)?.slice == new && saved.read(.widget, of: Self.mine) != nil)
-      #expect(league.last(.standings) != nil && saved.read(.standings, of: Self.other) == nil)
+      #expect(saved.read(.week, of: Self.mine)?.slice == new)
+      #expect(saved.read(.standings, of: Self.other) == nil)
     }
   }
 
@@ -57,7 +57,7 @@ import Testing
       league.open(Self.mine)
       #expect(league.week == nil)
       #expect(await soon { league.round == 2 })
-      #expect(await engine.calls.filter { $0 != "save" } == ["load", "build", "week", "widget", "season", "week", "widget"])
+      #expect(await engine.calls.filter { $0 != "save" } == ["load", "build", "week", "season", "week"])
       #expect(league.week?.current == false && league.week?.at == Date(timeIntervalSince1970: 1_795_990_000))
       // Out of sight, nothing is read.
       #expect(await !engine.calls.contains("refresh"))
@@ -136,8 +136,8 @@ import Testing
         #expect(!league.refreshing)
         return await engine.calls.filter { $0 != "save" }
       }
-      #expect(await done(.figures) == ["refresh", "week", "widget", "extras", "week", "widget"])
-      #expect(await done(.model) == ["refresh", "build", "season", "week", "widget", "extras", "week", "widget"])
+      #expect(await done(.figures) == ["refresh", "week", "extras", "week"])
+      #expect(await done(.model) == ["refresh", "build", "season", "week", "extras", "week"])
       try await league.setRead(ReadArg("1", pct: 0.1))
       #expect(league.round == 7)
     }

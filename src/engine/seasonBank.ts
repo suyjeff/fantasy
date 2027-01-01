@@ -2,6 +2,7 @@
 // draw, src/engine/forecast simNormal) is most of a simulation's cost; adding the kept draws up is cheap. Every season the
 // app plays is played here, whether its draws are kept for replays or used once, or by a host's kernel (kernelHost.ts).
 
+import { drain } from './trades'
 import { compile, finishSim, lockedScores, lockKey, LEVEL_SLOT, seedOrder, simNormal, SIM, stakesOf, stakesRuns, type Compiled, type Forecast, type SimCounts, type SimInput, type SimTeam, type Stakes } from './forecast'
 import { flatten, kernel, readPlay, type KernelHost } from './kernelHost'
 
@@ -517,13 +518,7 @@ export function* simSteps(input: SimInput): Generator<void, Record<number, SimTe
   }
 }
 
-export const simulateSeason = (input: SimInput): Record<number, SimTeam> => {
-  const g = simSteps(input)
-  for (;;) {
-    const r = g.next()
-    if (r.done) return r.value
-  }
-}
+export const simulateSeason = (input: SimInput): Record<number, SimTeam> => drain(simSteps(input))
 
 /** One season of a run kept whole, by index in its stream: what the playoff simulator shows. */
 export const playOne = (input: SimInput, from: number) => {

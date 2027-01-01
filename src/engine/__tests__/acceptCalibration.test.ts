@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACCEPT, acceptRead, bandOf, leagueBehavior, oddsCaveat, ODDS_MIN, ODDS_SCALE, oddsLabel, oddsPhrase, TIER_CAP, type AcceptRead, type Band, type LeagueBehavior, type Offer, type TeamBehavior } from '../behavior'
 import { applyLessons, learn } from '@/yours/grades'
-import { DEFAULT_TRADE_CONFIG, findTrades, packageGives, scoreTrades, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '../trades'
+import { DEFAULT_TRADE_CONFIG, findTrades, packageGives, scoreTrades, type TradeIdea } from '../trades'
 import { THEMES, contrast, mix, type Tokens } from '@/shared/lib/themes'
 import { fixtureLeague } from '@/__tests__/assistantFixture'
 import { CALM, PLAIN } from '@/__tests__/builders'
@@ -215,7 +215,7 @@ describe('on the fixture league', () => {
   // Every team's suggestions, as the Trades page would make them with that team as yours, and each one read.
   const readFor = (me: number) => (i: TradeIdea) => acceptRead(i, me, models.behavior, models.perceived, analysis.currency, faab, models.momentum)
   const suggested = teams.flatMap((me) =>
-    findTrades({ ...base, me: { rosterId: me, players: analysis.teamById[me].players }, others: analysis.teams.filter((t) => t.rosterId !== me), config: { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG } }).map((idea) => ({ idea, me })),
+    findTrades({ ...base, me: { rosterId: me, players: analysis.teamById[me].players }, others: analysis.teams.filter((t) => t.rosterId !== me), config: DEFAULT_TRADE_CONFIG }).map((idea) => ({ idea, me })),
   )
   // One- and two-player packages from your roster for the 20 most valuable players on other rosters.
   const me = analysis.myRosterId!

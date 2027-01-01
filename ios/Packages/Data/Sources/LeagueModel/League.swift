@@ -111,11 +111,8 @@ public final class League {
   /// Opens a league in place of the one that is. Does nothing for the one that already is, unless it failed.
   public func open(_ league: LoadArg) {
     if league == asked, !failed { return }
-    for work in [launch, beat, watch, reading, saving, ahead] { work?.cancel() }
-    ready?.cancel()
-    (launch, beat, watch, reading, saving, ahead, owed) = (nil, nil, nil, nil, nil, nil, false)
+    stop()
     live?.forget()
-    turn += 1
     if league != asked {
       about = nil
       answers.forget()
@@ -125,7 +122,8 @@ public final class League {
     week = saved.read(.week, of: league)
     (trouble, scored, scoresTrouble, refreshing, stage) = (nil, nil, nil, false, .opening(nil))
     let turn = turn
-    let ready = Task { try await read(league, turn) }
+    // At once, not after the first frame: this runs as the app starts.
+    let ready = Task.immediate { try await read(league, turn) }
     self.ready = ready
     if looksAhead { recall(league, turn) }
     launch = Task {
@@ -151,13 +149,16 @@ public final class League {
 
   /// Shuts the league: whatever is under way lands nowhere, and nothing more is read or saved.
   public func close() {
+    stop()
+    answers.forget()
+    inFront = false
+    (asked, about, week, settings, settled, trouble, scored, scoresTrouble, refreshing, stage) = (nil, nil, nil, nil, nil, nil, nil, nil, false, .closed)
+  }
+  private func stop() {
     for work in [launch, beat, watch, reading, saving, ahead] { work?.cancel() }
     ready?.cancel()
     (launch, beat, watch, reading, saving, ahead, ready, owed) = (nil, nil, nil, nil, nil, nil, nil, false)
-    answers.forget()
     turn += 1
-    inFront = false
-    (asked, about, week, settings, settled, trouble, scored, scoresTrouble, refreshing, stage) = (nil, nil, nil, nil, nil, nil, nil, nil, false, .closed)
   }
   /// Reads what every league has in common while one is being picked, so that the first to open waits only for its own;
   /// or all that one of them needs, for it to open at once. Whatever is open stays open.
@@ -210,8 +211,6 @@ public final class League {
     if let asked { saved.write(slice, at: asOf.at, for: screen, of: asked) }
     return slice
   }
-  /// What a screen last said, on this visit or the one before: to draw while `ask` waits.
-  public func last<Slice>(_ screen: Screen<NoArg, Slice>) -> Shown<Slice>? { asked.flatMap { saved.read(screen, of: $0) } }
 
   /// Runs a job, giving where it stands whenever its screens are worth asking again (`JSEngine.run`).
   public func run(_ job: Job) async throws -> AsyncThrowingStream<JobSlice, any Error> {
@@ -264,7 +263,6 @@ public final class League {
     let mine = weeks.asked
     do {
       let week = try await engine.ask(.week, NoArg())
-      let widget = try await engine.ask(.widget, NoArg())
       let settings = try await engine.ask(.settings, NoArg())
       // One asked for later may have come first.
       guard turn == self.turn, mine > weeks.shown else { return }
@@ -273,7 +271,6 @@ public final class League {
       (self.settings, settled) = (settings, asked)
       round += 1
       saved.write(week, at: asOf.at, for: .week, of: asked)
-      saved.write(widget, at: asOf.at, for: .widget, of: asked)
       saved.write(settings, at: asOf.at, for: .settings, of: asked)
       saveSoon()
     } catch {
@@ -461,7 +458,12 @@ extension League {
     let folder = home.folder
     let client = Client(folder: folder.appending(path: "http"))
     let host = EngineHost(kept: home.kept, files: FileStore.areas(in: folder.appending(path: "engine")), fetch: client.fetch, report: report)
-    self.init(engine: JSEngine(host), saved: SavedSlices(folder.appending(path: "slices")), get: { try await client.get($0) }, tidy: { await client.tidy() }, looksAhead: true)
+    let saved = SavedSlices(folder.appending(path: "slices"))
+    let tidy = { @Sendable in
+      saved.tidy()
+      await client.tidy()
+    }
+    self.init(engine: JSEngine(host), saved: saved, get: { try await client.get($0) }, tidy: tidy, looksAhead: true)
   }
 }
 #endif

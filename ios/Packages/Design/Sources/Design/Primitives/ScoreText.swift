@@ -25,8 +25,6 @@ public struct ScoreText: View {
         .contentTransition(.numericText())
         .lineLimit(1)
     }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(kind.spoken(shown))
-    .accessibilityAddTraits(.isStaticText)
+    .said(kind.spoken(shown))
   }
 }

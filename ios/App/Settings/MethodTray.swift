@@ -13,11 +13,11 @@ struct MethodTray: View {
             try await league.ask(.method)
         } content: { slice in
             TrayPage("How It Works", shows: .method) {
-                ForEach(Array(slice.steps.enumerated()), id: \.offset) { index, step in
+                ForEach(slice.steps.enumerated(), id: \.offset) { index, step in
                     Panel("\(index + 1). \(step.title)") {
                         if let figure = step.figure { Text(figure) }
                     } content: {
-                        Text(step.text).textRole(.body).fixedSize(horizontal: false, vertical: true)
+                        Text(step.text).prose()
                     }
                 }
                 Panel("Accuracy") { Reasons(slice.trust.map { Reason($0) }) }

@@ -67,7 +67,7 @@ actor StandIn: LeagueEngine {
   var changes: [RefreshSlice] = []
   var broken: Set<String> = []
   /// What `poll` says, and each round after it, until there are no more: then the last again.
-  var polls = [PollSlice(poll: false, wake: nil, settled: false, from: nil)]
+  var polls = [PollSlice(poll: false, wake: nil, from: nil)]
   private(set) var rounds: [LiveArg] = []
   /// Calls that wait until `go`, by name.
   private var held: [String: [CheckedContinuation<Void, Never>]] = [:]

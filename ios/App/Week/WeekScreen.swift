@@ -11,7 +11,7 @@ struct WeekScreen: View {
     /// A week already played, in place of this one.
     @State private var past: Int?
     @State private var choosing = false
-    @State private var finger: HeldFinger?
+    @State private var hold = Hold()
     /// Where the title ends, on the screen.
     @State private var under: CGFloat = 0
 
@@ -30,7 +30,7 @@ struct WeekScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaBar(edge: .top, spacing: 0) {
             let week = league.week?.slice
-            TabHead(title: past.map { "Week \($0)" } ?? week.map(WeekWords.title) ?? "Week", isOpen: week.map(WeekWords.hasPast) == true ? $choosing : nil, finger: $finger) {
+            TabHead(title: past.map { "Week \($0)" } ?? week.map(WeekWords.title) ?? "Week", isOpen: week?.past.isEmpty == false ? $choosing : nil, finger: Binding { hold.finger } set: { hold.finger = $0 }) {
                 LeagueButton()
             }
             .overPage()
@@ -51,7 +51,7 @@ struct WeekScreen: View {
                 Color.clear.contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance: 0).onEnded { _ in choosing = false })
                     .accessibilityHidden(true)
-                WeekMenu("Week", WeekWords.stops(week).reversed().map(\.drawn), selection: $past, finger: finger, room: space.size.height - top - 12) { choosing = false }
+                Weeks(stops: WeekWords.stops(week).reversed().map(\.drawn), past: $past, hold: hold, room: space.size.height - top - 12) { choosing = false }
                     .padding(.horizontal, Card.margin)
                     .padding(.top, top)
             }
@@ -75,6 +75,19 @@ struct WeekScreen: View {
             }
         }
     }
+}
+
+/// The finger on the title. It moves with every touch, so only the menu under it reads it.
+@MainActor @Observable private final class Hold { var finger: HeldFinger? }
+
+private struct Weeks: View {
+    let stops: [WeekStop]
+    @Binding var past: Int?
+    let hold: Hold
+    let room: CGFloat
+    let close: () -> Void
+
+    var body: some View { WeekMenu("Week", stops, selection: $past, finger: hold.finger, room: room, close: close) }
 }
 
 /// A week already played: your matchup in it and who started for you, and how the others went.
@@ -103,7 +116,7 @@ private struct PastWeekPage: View {
                     }
                     if !slice.others.isEmpty {
                         GroupTitle(slice.matchup == nil ? "Matchups" : "Other Matchups")
-                        ForEach(Array(slice.others.enumerated()), id: \.offset) { _, row in
+                        ForEach(slice.others.enumerated(), id: \.offset) { _, row in
                             opens(row) { ScorePair(ScoreSide(row.a, in: row), ScoreSide(row.b, in: row), small: true) }
                         }
                     }
@@ -120,7 +133,7 @@ private struct PastWeekPage: View {
 }
 
 extension WeekWords.Stop {
-    fileprivate var drawn: WeekStop { WeekStop(week, name: name, mark: mark, tone: result == .win ? .pos : result == .loss ? .neg : .neutral, spoken: spoken) }
+    fileprivate var drawn: WeekStop { WeekStop(week, name: name, mark: mark, tone: Tone(result), spoken: spoken) }
 }
 
 /// How old the page is, and a way to try again when that is because something failed.

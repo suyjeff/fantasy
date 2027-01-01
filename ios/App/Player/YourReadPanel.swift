@@ -13,6 +13,8 @@ struct YourReadPanel: View {
     @State private var stop: Int
     @State private var scope: ReadScope
     @State private var saving = 0
+    /// The stop a finger took hold of it at. What it sets is saved once, where it lets go.
+    @State private var heldFrom: Int?
     /// The last one set, until a slice comes back with it: one from before would move the slider under the finger.
     @State private var said: ReadArg?
     @State private var trouble: String?
@@ -36,7 +38,11 @@ struct YourReadPanel: View {
                 // The slider's own end labels are drawn and never read out.
                 HStack(spacing: 10) {
                     end(ends.first).accessibilityLabel("From \(Spoken.figure(ends.first))")
-                    ValueSlider("Your projection", value: picked, in: 0...Double(max(1, yours.stops.count - 1)), step: 1, said: isNone ? "Same as projected" : Spoken.figure(label))
+                    ValueSlider("Your projection", value: picked, in: 0...Double(max(1, yours.stops.count - 1)), step: 1, said: isNone ? "Same as projected" : Spoken.figure(label)) { held in
+                        let from = heldFrom
+                        heldFrom = held ? stop : nil
+                        if !held { if let from, from != stop { save() } else { catchUp() } }
+                    }
                         .accessibilityIdentifier("your-read")
                     end(ends.last).accessibilityLabel("To \(Spoken.figure(ends.last))")
                 }
@@ -45,12 +51,9 @@ struct YourReadPanel: View {
             .padding(.top, 4)
         }
         .feels(.tick, stop)
-        .onChange(of: yours) {
-            if let said, said.pct != yours.pct || (said.pct != 0 && said.scope != yours.scope) { return }
-            settle()
-        }
+        .onChange(of: yours) { catchUp() }
         // Here and not where it failed: that knows only the slice from when it began.
-        .onChange(of: saving) { if saving == 0, trouble != nil { settle() } }
+        .onChange(of: saving) { if saving == 0, trouble != nil { catchUp() } }
     }
 
     private var cells: [StatItem] {
@@ -77,7 +80,8 @@ struct YourReadPanel: View {
             let new = Int(new.rounded())
             guard new != stop, yours.stops.indices.contains(new) else { return }
             stop = new
-            save()
+            // VoiceOver moves it without ever holding it.
+            if heldFrom == nil { save() }
         }
     }
     private var lasting: Binding<ReadScope> {
@@ -102,5 +106,11 @@ struct YourReadPanel: View {
             saving -= 1
         }
     }
-    private func settle() { (stop, scope, said) = (yours.stop, yours.lasts, nil) }
+    /// Goes by the slice again, unless a finger has it, or what was said last is still on its way into one.
+    private func catchUp() {
+        if heldFrom != nil { return }
+        let failed = saving == 0 && trouble != nil
+        if !failed, let said, said.pct != yours.pct || (said.pct != 0 && said.scope != yours.scope) { return }
+        (stop, scope, said) = (yours.stop, yours.lasts, nil)
+    }
 }

@@ -92,7 +92,7 @@ import Testing
     tally.add(slice)
     #expect(tally.spoken == nil && !slice.stories.isEmpty && slice.standings.map(\.seed) == Array(1...slice.standings.count))
     let final = try #require(SeasonWords.final(slice))
-    #expect(final.winner.name == "Terse Copy" && final.loser.name == "Plex Sans" && final.scores == ("105.5", "49.0"))
+    #expect(final.winner.name == "Terse Copy" && final.loser.name == "Plex Sans" && final.score == FinalScore(won: "105.5", lost: "49.0"))
     let moments = SeasonWords.moments(slice)
     #expect(moments.map { "\($0.when): \($0.kind)" } == ["Week 13: Close game", "Week 13: Blowout", "Final standings: Last spot", "Quarterfinals: Upset", "Semifinals: Upset"])
     #expect(moments.map { $0.game == nil } == [false, false, true, false, false])

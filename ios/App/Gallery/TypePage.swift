@@ -1,3 +1,4 @@
+#if TEST_LEAGUES
 import Design
 import SwiftUI
 
@@ -88,3 +89,4 @@ struct FlowOfPills: View {
         Pill("Bye")
     }
 }
+#endif

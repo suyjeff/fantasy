@@ -42,10 +42,10 @@ private struct MatchupPage: View {
             } content: {
                 Lines(slice.deciders) { decider in
                     PlayerLine(
-                        decider.player, detail: [whose(decider.team), decider.game].compactMap { $0 }.joined(separator: ", "),
+                        decider.player, detail: facts(whose(decider.team), decider.game),
                         said: [
                             decider.team.name, decider.game.map(WeekWords.spoken(game:)),
-                            "plus or minus \(Spoken.figure(decider.swing.text.replacingOccurrences(of: "±", with: ""))) win odds",
+                            "\(Spoken.figure(decider.swing.text)) win odds",
                         ]
                     ) { RowFigures(decider.swing.text) }
                 }
@@ -152,7 +152,7 @@ private struct SlotRow: View {
 
     /// How far his game is, or who it is against.
     @ViewBuilder private func state(_ side: SlotSide) -> some View {
-        if let words = side.clock ?? (side.score.kind == .final && side.game != nil ? "Final" : side.game) { Text(words == "BYE" ? "Bye" : words).textRole(.detail).foregroundStyle(Ink.detail).lineLimit(1).minimumScaleFactor(0.8) }
+        if let words = side.clock ?? (side.score.kind == .final && side.game != nil ? "Final" : side.game) { Text(words == "BYE" ? "Bye" : words).detailed().lineLimit(1).minimumScaleFactor(0.8) }
     }
 
     private func spoken(_ side: SlotSide, _ player: PlayerRef, _ team: TeamRef) -> String {

@@ -1,3 +1,4 @@
+#if TEST_LEAGUES
 import Design
 import Glances
 import SwiftUI
@@ -59,3 +60,4 @@ struct WidgetsPage: View {
             .ground(.panel, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
+#endif

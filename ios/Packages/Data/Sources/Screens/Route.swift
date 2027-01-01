@@ -2,14 +2,14 @@ import Foundation
 import Slices
 
 /// The app's five tabs.
-public enum TabName: String, Codable, Hashable, Sendable, CaseIterable {
+public enum TabName: String, Hashable, Sendable, CaseIterable {
   case week, team, trades, league, search
 
-  public var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+  public var title: String { rawValue.sentenced }
 }
 
 /// One of a tab's pages, which its control switches between.
-public enum TabPart: String, Codable, Hashable, Sendable, CaseIterable {
+public enum TabPart: String, Hashable, Sendable, CaseIterable {
   case lineup, waivers, roster
   case ideas, targets
   case power, standings, playoffs
@@ -26,7 +26,7 @@ public enum TabPart: String, Codable, Hashable, Sendable, CaseIterable {
     case .power: "Power Rank"
     // Its path is from when it held all of the playoffs.
     case .playoffs: "Bracket"
-    default: rawValue.prefix(1).uppercased() + rawValue.dropFirst()
+    default: rawValue.sentenced
     }
   }
 
@@ -35,7 +35,7 @@ public enum TabPart: String, Codable, Hashable, Sendable, CaseIterable {
 }
 
 /// Anywhere the app can be: a tap, a widget, a notification and a link all come to one of these.
-public enum Route: Codable, Hashable, Sendable {
+public enum Route: Hashable, Sendable {
   case tab(TabName)
   /// A tab, on this page of it.
   case part(TabPart)
@@ -58,8 +58,6 @@ public enum Route: Codable, Hashable, Sendable {
   case games
   /// The trades you have set side by side.
   case compare
-  /// The playoff bracket.
-  case bracket
   /// A round of it once it is played, counted from the first.
   case recap(Int)
   /// One season played out from here.
@@ -84,7 +82,7 @@ public enum Route: Codable, Hashable, Sendable {
     switch self {
     case .tab, .part: .root
     case .player, .game, .waiver: .look
-    case .team, .matchup, .plays, .games, .startSit, .trade, .share, .compare, .bracket, .recap, .champions, .season, .method, .paths, .settings: .read
+    case .team, .matchup, .plays, .games, .startSit, .trade, .share, .compare, .recap, .champions, .season, .method, .paths, .settings: .read
     }
   }
 
@@ -95,7 +93,6 @@ public enum Route: Codable, Hashable, Sendable {
     case .trade: "A Player Changed Teams"
     case .share: "No Players in This Trade"
     case .compare: "No Trades to Compare"
-    case .bracket: "No Bracket Yet"
     case .season: "No Games Left to Simulate"
     case .champions: "No Champion Yet"
     case .recap: "Round Not Over Yet"
@@ -128,7 +125,6 @@ public enum Route: Codable, Hashable, Sendable {
     case .plays: "plays"
     case .games: "games"
     case .compare: "compare"
-    case .bracket: "bracket"
     case .season: "season"
     case .method: "method"
     case .champions: "champions"
@@ -159,7 +155,6 @@ public enum Route: Codable, Hashable, Sendable {
     case ("plays", 1): self = .plays
     case ("games", 1): self = .games
     case ("compare", 1): self = .compare
-    case ("bracket", 1): self = .bracket
     case ("season", 1): self = .season
     case ("method", 1): self = .method
     case ("champions", 1): self = .champions
@@ -176,7 +171,7 @@ public enum Route: Codable, Hashable, Sendable {
 }
 
 /// Where the app is: a tab, and the trays opened over it, each from the one before. What is on screen is always `shown`.
-public struct Trail: Codable, Equatable, Sendable {
+public struct Trail: Equatable, Sendable {
   public private(set) var tab: TabName
   public private(set) var trays: [Route] = []
   /// The page each tab is on, for those that have been switched.

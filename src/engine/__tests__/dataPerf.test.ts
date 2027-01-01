@@ -6,9 +6,9 @@ import { analyze } from '../analysis'
 import { mergeLeague, modelKey } from '@/data/leagueMerge'
 import { DEFAULT_POWER_WEIGHTS } from '../power'
 import { scoreProjectionLine, scoreStatLine, statLinePlayed } from '@/data/scoring'
-import { searchTrades, searchTradesAsync } from '../search'
+import { searchedTrades, searchTrades, searchTradesAsync } from '../search'
 import { trimProjectionLines, trimWeekStats } from '@/data/sleeper'
-import { DEFAULT_TRADE_CONFIG, findTradesSteps, SUGGESTED_TRADE_CONFIG } from '../trades'
+import { DEFAULT_TRADE_CONFIG, findTradesSteps } from '../trades'
 import type { WeekStats } from '@/data/types'
 import { DEFAULT_MODEL } from '../war'
 import { fixtureData } from '@/__tests__/assistantFixture'
@@ -89,7 +89,7 @@ describe('the trade search in steps', () => {
     const a = analyze(data, DEFAULT_MODEL, DEFAULT_POWER_WEIGHTS)
     const base = tradeBase(data, a)!
     const others = a.teams.filter((t) => t.rosterId !== a.myRosterId).map((t) => ({ rosterId: t.rosterId, players: t.players }))
-    const gen = findTradesSteps({ ...base, others, config: { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG } })
+    const gen = findTradesSteps({ ...base, others, config: DEFAULT_TRADE_CONFIG })
     let steps = 0
     let r = gen.next()
     while (!r.done) {
@@ -101,7 +101,7 @@ describe('the trade search in steps', () => {
     const queued = await searchTradesAsync(data, a, {}, { urgent: true })
     expect(queued!.ideas).toEqual(r.value)
     // Shared: the same answer, already worked out.
-    expect(searchTrades(data, a, undefined, { cachedOnly: true })).toBe(queued)
+    expect(searchedTrades(a)).toBe(queued)
     expect(r.value.length).toBeGreaterThan(0)
   })
 
@@ -112,7 +112,7 @@ describe('the trade search in steps', () => {
     const p = searchTradesAsync(data, a, { minTheirGain: 1 }, { signal: stop.signal })
     stop.abort()
     expect(await p).toBeNull()
-    expect(searchTrades(data, a, { minTheirGain: 1 }, { cachedOnly: true })).toBeUndefined()
+    expect(searchedTrades(a, { minTheirGain: 1 })).toBeUndefined()
     // Run at once now: the same answer a fresh search gives.
     const atOnce = searchTrades(data, a, { minTheirGain: 1 })
     const fresh = searchTrades(fixtureData(), analyze(fixtureData(), DEFAULT_MODEL, DEFAULT_POWER_WEIGHTS), { minTheirGain: 1 })

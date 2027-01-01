@@ -1,17 +1,12 @@
 import Foundation
 
 /// An id of one kind of thing, so a team's can't be passed for a player's. Sleeper's and ESPN's are both strings here.
-public struct ID<Kind>: Codable, Hashable, Sendable, CustomStringConvertible, ExpressibleByStringLiteral {
+public struct ID<Kind>: RawRepresentable, Codable, Hashable, Sendable, CustomStringConvertible, ExpressibleByStringLiteral {
   public var rawValue: String
 
+  public init(rawValue: String) { self.rawValue = rawValue }
   public init(_ rawValue: String) { self.rawValue = rawValue }
   public init(stringLiteral value: String) { rawValue = value }
-  public init(from decoder: any Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
-
-  public func encode(to encoder: any Encoder) throws {
-    var container = encoder.singleValueContainer()
-    try container.encode(rawValue)
-  }
   public var description: String { rawValue }
 }
 
@@ -27,7 +22,7 @@ public typealias GameID = ID<GameRow>
 public typealias MatchupID = ID<WhatIfGame>
 
 /// An instant, as the milliseconds since 1970 it crosses in. Not always whole: Sleeper's news times aren't.
-public struct Timestamp: Codable, Hashable, Comparable, Sendable {
+public struct Timestamp: Codable, Hashable, Sendable {
   public var milliseconds: Double
 
   public init(milliseconds: Double) { self.milliseconds = milliseconds }
@@ -39,7 +34,6 @@ public struct Timestamp: Codable, Hashable, Comparable, Sendable {
     try container.encode(milliseconds)
   }
   public var date: Date { Date(timeIntervalSince1970: milliseconds / 1000) }
-  public static func < (a: Self, b: Self) -> Bool { a.milliseconds < b.milliseconds }
 }
 
 /// A field that is always there, and null when it has nothing to say. A plain optional would take a field that is gone, or

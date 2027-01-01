@@ -139,7 +139,7 @@ For scale, V8 does the week 1 build in 94 ms and its games' worth in 304.
 | Week 1 | 13 | 44 | 72 |
 | Week 9, superflex, median games | 12 | 79 | 95 |
 
-- **The answers are exact.** [`kernel.c`](spike/kernel.c) played 76 runs over the six leagues that have a forecast: each season as it stands, every game this week won and lost, a trade's changed rosters, and picked winners. Every count matched the TypeScript: wins, seeds, byes, finals, titles, each round, each game's effect on you, your record, and who you'd meet. Built four ways, with and without fused arithmetic, it gave the same counts.
+- **The answers are exact.** A kernel in C (`kernel.c`, since deleted: the Swift one gives the same counts) played 76 runs over the six leagues that have a forecast: each season as it stands, every game this week won and lost, a trade's changed rosters, and picked winners. Every count matched the TypeScript: wins, seeds, byes, finals, titles, each round, each game's effect on you, your record, and who you'd meet. Built four ways, with and without fused arithmetic, it gave the same counts.
 - **The two JavaScript engines agree.** Over 723,633 numbers in the seven leagues' full output, JavaScriptCore gives identical results with and without its JIT. V8 differs in 2,543, the worst by 1.4 parts in 10¹⁴.
 - **It runs in a bare context.** Loading, building and answering the first question need `fetch`, `setTimeout` and `performance`, in 224 KB of code (71 KB gzipped).
 - **A real game replays correctly.** From today's recording I ran 385 half-minute updates of Packers at Bears through the live week, up to late in the third quarter. All 4,620 team scores matched a separate sum of the raw stats, and all 8,349 player totals matched the half-PPR figure Sleeper publishes. The largest single move in anyone's win odds was 11.5 points.
@@ -416,8 +416,6 @@ Custom glass is two pieces on two screens, both `.interactive()`, each in its ow
 | Custom 1px icons | MingCute, a rounded set, drawn as images | Jeff asked for rounder, more playful icons (26 December). One set everywhere, filled for the open tab |
 
 ### Type
-
-![The Week screen in Allo with Maple Mono, JetBrains Mono and Allo's own figures, and Allo at three roundnesses](type.png)
 
 MonoLisa and Dank Mono are commercial, so I couldn't render them here. The two monos shown are free stand-ins.
 
@@ -836,7 +834,7 @@ Stages 6 to 8 can ship after the season starts, but not on a Sunday.
 | If | Then |
 | --- | --- |
 | Task 2.4 misses its budget | Profile, and move the next largest step to Swift the same way. Trade search is the likeliest. If build plus games' worth is over a second, host the engine in a hidden web view |
-| Swift's counts can't be made equal | Ship `kernel.c` through the package. It's already exact |
+| Swift's counts can't be made equal | Didn't happen |
 | Trays hitch in 4.4 | Custom presentation for player and game trays only |
 | The avatar can't cross into a full-screen cover | Fade it, and drop transitions 13, 16 and 22 to their Reduce Motion versions |
 | Apple rejects the external build over data rights | Internal testing, which has no review and holds 100 people. Each tester needs a role on your account |

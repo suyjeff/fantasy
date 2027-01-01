@@ -11,15 +11,18 @@ struct LeagueScreen: View {
     @Environment(AppModel.self) private var app
     /// The last picks there were, which the page keeps as it leaves.
     @State private var had: WhatIfArg?
+    // What each page is set to show, here so that it stands while another is up.
+    @State private var ranking = LeagueWords.Ranking.power
+    @State private var standings: LeagueWords.Shown?
 
     var body: some View {
         let part = app.trail.part(of: .league) ?? .power
         NavigationStack {
             PartedTab(tab: .league, part: part) {
                 switch part {
-                case .standings: StandingsPart(league: league)
+                case .standings: StandingsPart(league: league, picked: $standings)
                 case .playoffs: BracketPart(league: league)
-                default: PowerPart(league: league)
+                default: PowerPart(league: league, ranking: $ranking)
                 }
             }
             .toolbarVisibility(.hidden, for: .navigationBar)
@@ -34,7 +37,7 @@ struct LeagueScreen: View {
 
 private struct PowerPart: View {
     let league: League
-    @State private var ranking = LeagueWords.Ranking.power
+    @Binding var ranking: LeagueWords.Ranking
 
     var body: some View {
         Asked(league, about: .part(.power)) {
@@ -63,7 +66,7 @@ private struct PowerPart: View {
                 ForEach(LeagueWords.ranked(slice, by: ranking), id: \.line.team.id) { row in
                     TeamLine(
                         place: row.place, team: row.line.team, detail: LeagueWords.detail(row.line.record, row.line.status),
-                        said: ["\(ranking.title.lowercased()) \(row.figure.text)", row.move.flatMap { $0 == 0 ? nil : "\($0 > 0 ? "up" : "down") \(abs($0))" }]
+                        said: ["\(ranking.title.lowercased()) \(row.figure.text)", row.move.flatMap { $0 == 0 ? nil : WhatIfWords.spoken(change: $0) }]
                     ) { RowFigures(row.figure.text) }
                 }
             }
@@ -107,7 +110,7 @@ private struct PartRow: View {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     name
-                    Text(share).textRole(.detail).foregroundStyle(Ink.detail)
+                    Text(share).detailed()
                     Spacer(minLength: 8)
                     words(standing)
                 }

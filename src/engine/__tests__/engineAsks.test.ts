@@ -10,7 +10,7 @@ import { searchTrades } from '../search'
 import { drawSteps, newBank, reachSteps, seasonSteps } from '../seasonBank'
 import { strengthBefore } from '../strength'
 import { tradeSteps } from '../tradeBase'
-import { DEFAULT_TRADE_CONFIG, drain, SUGGESTED_TRADE_CONFIG } from '../trades'
+import { DEFAULT_TRADE_CONFIG, drain } from '../trades'
 import { DEFAULT_MODEL } from '../war'
 import { fixtureData } from '@/__tests__/assistantFixture'
 import { fakeIdb } from '@/__tests__/fakeIdb'
@@ -21,7 +21,7 @@ import { fakeIdb } from '@/__tests__/fakeIdb'
 const data = fixtureData()
 const built = buildEngine(data, DEFAULT_MODEL)
 const f = built.models.forecast!
-const config = { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG }
+const config = DEFAULT_TRADE_CONFIG
 const [me, them] = built.core.teams
 const trade = { me: me.rosterId, partner: them.rosterId, myRoster: [...me.players.slice(1), them.players[0]], theirRoster: [...them.players.slice(1), me.players[0]] }
 

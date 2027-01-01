@@ -1,6 +1,7 @@
 import {
   getLeague,
   getLeagueUsers,
+  PAST_SEASON,
   getMatchups,
   getPlayers,
   getRosters,
@@ -463,15 +464,15 @@ const USUAL_WEEKS = range(1, 14)
  * it played (a guess that was too long costs the extra weeks' requests).
  */
 const startHistory = (prevId: string, s: CacheScope | null) => {
-  const head = Promise.all([one(getLeague(prevId, s)), one(getRosters(prevId, s))])
-  const guessed = new Map(USUAL_WEEKS.map((w) => [w, one(getMatchups(prevId, w, true, s))]))
-  const tx = Promise.all(Array.from({ length: MAX_WEEK }, (_, i) => one(getTransactions(prevId, i + 1, true, s))))
+  const head = Promise.all([one(getLeague(prevId, s, PAST_SEASON)), one(getRosters(prevId, s, PAST_SEASON))])
+  const guessed = new Map(USUAL_WEEKS.map((w) => [w, one(getMatchups(prevId, w, true, s, PAST_SEASON))]))
+  const tx = Promise.all(Array.from({ length: MAX_WEEK }, (_, i) => one(getTransactions(prevId, i + 1, true, s, PAST_SEASON))))
   const rest = head.then(([pl]) => {
     if (!pl) return null
     const prevStart = pl.settings?.start_week ?? 1
     const prevPlayoff = pl.settings?.playoff_week_start ?? 15
     const weeks = Array.from({ length: prevPlayoff - prevStart }, (_, i) => prevStart + i)
-    return Promise.all([Promise.all(weeks.map((w) => guessed.get(w) ?? one(getMatchups(prevId, w, true, s)))).then((ms) => ({ weeks, ms })), tx])
+    return Promise.all([Promise.all(weeks.map((w) => guessed.get(w) ?? one(getMatchups(prevId, w, true, s, PAST_SEASON)))).then((ms) => ({ weeks, ms })), tx])
   })
   return { head, rest }
 }
@@ -622,7 +623,7 @@ export const loadLeagueData = async (
       valueSeason = prevSeason
       pointsSource = 'proxy-stats'
     } else if (league.previous_league_id) {
-      const prevMatchups = await Promise.all(proxyWeeks.map((w) => one(getMatchups(league.previous_league_id!, w, true, scope))))
+      const prevMatchups = await Promise.all(proxyWeeks.map((w) => one(getMatchups(league.previous_league_id!, w, true, scope, PAST_SEASON))))
       proxyWeeks.forEach((w, i) => {
         if (hasScores(prevMatchups[i])) weekPoints[w] = pointsFromMatchups(prevMatchups[i]!)
       })

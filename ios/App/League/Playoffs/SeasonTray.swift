@@ -72,7 +72,7 @@ private struct SeasonPage: View {
         if !moments.isEmpty {
             Panel("Key Moments") {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(moments.enumerated()), id: \.offset) { index, moment in MomentLine(moment: moment, last: index == moments.count - 1) }
+                    ForEach(moments.enumerated(), id: \.offset) { index, moment in MomentLine(moment: moment, last: index == moments.count - 1) }
                 }
                 .padding(.top, 6)
             }
@@ -81,7 +81,7 @@ private struct SeasonPage: View {
             Text("Record")
         } content: {
             VStack(spacing: 0) {
-                ForEach(Array(slice.standings.enumerated()), id: \.element.team.id) { index, row in
+                ForEach(slice.standings.enumerated(), id: \.element.team.id) { index, row in
                     TeamLine(place: row.seed, team: row.team, said: [row.record, row.in ? "in the playoffs" : "missed the playoffs"]) { RowFigures(row.record) }
                     if row.in, slice.standings.indices.contains(index + 1), !slice.standings[index + 1].in { Cutoff("Playoff cutoff") }
                 }
@@ -120,8 +120,8 @@ private struct FinalCard: View {
             .accessibilityLabel("\(final.winner.name) beat \(final.loser.name)")
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
             layout {
-                side(final.winner, final.scores.winner, won: true, trails: false)
-                side(final.loser, final.scores.loser, won: false, trails: !stacked)
+                side(final.winner, final.score.won, won: true, trails: false)
+                side(final.loser, final.score.lost, won: false, trails: !stacked)
             }
         }
         .foregroundStyle(Ink.onGold)
@@ -176,12 +176,12 @@ private struct MomentLine: View {
             }
             .frame(minHeight: line)
             if let game = moment.game {
-                FinishedSide(crest: Crest(team: game.winner, size: 24), name: game.winner.name, score: game.scores.winner, won: true)
-                FinishedSide(crest: Crest(team: game.loser, size: 24), name: game.loser.name, score: game.scores.loser, won: false)
+                FinishedSide(crest: Crest(team: game.winner, size: 24), name: game.winner.name, score: game.score.won, won: true)
+                FinishedSide(crest: Crest(team: game.loser, size: 24), name: game.loser.name, score: game.score.lost, won: false)
             } else {
                 HStack(alignment: .top, spacing: 10) {
                     Crest(team: moment.story.a, size: 24)
-                    Text(WeekWords.text(moment.story.parts)).textRole(.body).fixedSize(horizontal: false, vertical: true)
+                    Text(WeekWords.text(moment.story.parts)).prose()
                 }
             }
         }

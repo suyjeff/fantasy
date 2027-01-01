@@ -47,17 +47,23 @@ struct Tray: View {
             if held != nil { UIAccessibility.post(notification: .screenChanged, argument: nil) }
             held = route
         }
-        .onChange(of: size.shown.map { TrayHeight($0.kind, content: $0.height, screen: app.height) }) { _, height in
-            switch height {
+        .onChange(of: size.shown.map { Fit(height: TrayHeight($0.kind, content: $0.height, screen: app.height), isFull: $0.opensFull) }) { _, fit in
+            switch fit?.height {
             case .fits(let height):
                 (detents, detent) = ([.height(height)], .height(height))
             case .scrolls:
                 // One pulled all the way up stays there. A matchup starts there: the page behind it opens with the same score.
-                (detents, detent) = ([.medium, .large], detent == .large || size.shown?.opensFull == true ? .large : .medium)
+                (detents, detent) = ([.medium, .large], detent == .large || fit?.isFull == true ? .large : .medium)
             case nil: break
             }
         }
     }
+}
+
+/// What a tray's height turns on: one page that scrolls can open half way up and the next at the top.
+private struct Fit: Equatable {
+    let height: TrayHeight
+    let isFull: Bool
 }
 
 /// How tall what a tray holds is, once it has been laid out.
@@ -89,7 +95,6 @@ private struct TrayContent: View {
         case .plays: PlaysTray(league: league)
         case .games: GamesTray(league: league)
         case .compare: CompareTray(league: league)
-        case .bracket: BracketTray(league: league)
         case .season: SeasonTray(league: league)
         case .method: MethodTray(league: league)
         case .champions: ChampionsTray(league: league)
@@ -164,6 +169,7 @@ struct Asked<Slice: Equatable & Sendable, Content: View>: View {
     private let about: Route
     private let again: AnyHashable
     private let after: Int
+    private let betters: Job?
     private let ask: @MainActor () async throws -> Slice?
     private let content: (Slice) -> Content
     @State private var slice: Slice?
@@ -173,14 +179,19 @@ struct Asked<Slice: Equatable & Sendable, Content: View>: View {
     /// Whether asking again could go better: it failed, and wasn't answered with nothing.
     @State private var failed = false
     @State private var tries = 0
+    /// How many steps of `betters` are in.
+    @State private var steps = 0
 
+    /// `betters` is a job whose every step makes the answer better, and asks again. The page stands without it.
+    ///
     /// Moving `again` or `after` asks again, as `round` does. `about` and `again` are where the answer is kept, so together they
     /// hold all that the question turns on. `after` counts what has come in meanwhile that makes the same question's answer better.
-    init(_ league: League, about: Route, again: AnyHashable = 0, after: Int = 0, _ ask: @escaping @MainActor () async throws -> Slice?, @ViewBuilder content: @escaping (Slice) -> Content) {
+    init(_ league: League, about: Route, again: AnyHashable = 0, after: Int = 0, betters: Job? = nil, _ ask: @escaping @MainActor () async throws -> Slice?, @ViewBuilder content: @escaping (Slice) -> Content) {
         self.league = league
         self.about = about
         self.again = again
         self.after = after
+        self.betters = betters
         self.ask = ask
         self.content = content
         _slice = State(initialValue: league.answers.last(at: [about, again]))
@@ -199,7 +210,7 @@ struct Asked<Slice: Equatable & Sendable, Content: View>: View {
                 Waiting()
             }
         }
-        .task(id: [AnyHashable(league.round), again, AnyHashable(after), AnyHashable(tries)]) {
+        .task(id: [AnyHashable(league.round), again, AnyHashable(after + steps), AnyHashable(tries)]) {
             let place = [AnyHashable(about), again]
             // A filter that is back where it was.
             if let last: Slice = league.answers.last(at: place), last != slice { slice = last }
@@ -216,6 +227,10 @@ struct Asked<Slice: Equatable & Sendable, Content: View>: View {
                 if isOld { slice = nil }
                 (trouble, failed) = (error.said(or: "Check your connection and try again."), true)
             }
+        }
+        .task(id: [AnyHashable(league.round), AnyHashable(betters.map { "\($0)" })]) {
+            guard let betters else { return }
+            do { for try await _ in try await league.run(betters) { steps += 1 } } catch {}
         }
     }
 }

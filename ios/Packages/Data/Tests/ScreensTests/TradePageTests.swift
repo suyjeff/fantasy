@@ -55,8 +55,9 @@ import Testing
     #expect(TradeWords.outcome(deal) == "Worse for you" && TradeWords.changes(deal).count == 2)
   }
   @Test("A trade to send says who gets whom") func message() throws {
-    let lines = TradeWords.message(try read("wk13", "shareTrade", ShareTradeSlice.self)[0]).split(separator: "\n").map(String.init)
+    let lines = TradeWords.message(try read("wk13", "shareTrade", ShareTradeSlice.self)[0], note: " You need \n a back ").split(separator: "\n").map(String.init)
     #expect(lines[1] == "“You need a back”" && lines.contains("Dense Tables gets Joe Burrow") && lines.contains("Playoff odds +1.6%"))
+    #expect(TradeWords.note("  ") == nil)
   }
   @Test("What a trade adds is the banner's figure, whatever else is said of it") func compared() throws {
     var slice = try #require(try Golden.cases("wk13", "compare").first.map { try JSONDecoder().decode(CompareSlice.self, from: $0.out.data()) })

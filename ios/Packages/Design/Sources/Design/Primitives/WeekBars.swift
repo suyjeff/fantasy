@@ -126,9 +126,7 @@ public struct WeekKey: View {
     .foregroundStyle(Ink.detail)
     .lineLimit(1)
     .fixedSize()
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(hasProjections ? "Solid bars are points scored, pale bars what was projected" : "Points scored")
-    .accessibilityAddTraits(.isStaticText)
+    .said(hasProjections ? "Solid bars are points scored, pale bars what was projected" : "Points scored")
   }
 
   private func one(_ name: String, _ fill: some ShapeStyle) -> some View {

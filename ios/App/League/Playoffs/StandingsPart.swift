@@ -7,8 +7,8 @@ import SwiftUI
 /// Everyone in order, with one figure each: their odds, or anything else about their season.
 struct StandingsPart: View {
     let league: League
+    @Binding var picked: LeagueWords.Shown?
     @Environment(AppModel.self) private var app
-    @State private var picked: LeagueWords.Shown?
 
     private struct Table: Equatable, Sendable {
         let standings: StandingsSlice
@@ -66,7 +66,7 @@ private struct HeadPanel: View {
                     if !head.win.isNone { RowFigures(head.win.text, unit: "to beat") }
                 }
             }
-            if let place = head.where { Text(place).textRole(.body).fixedSize(horizontal: false, vertical: true) }
+            if let place = head.where { Text(place).prose() }
             // The table under it has them too.
             if head.opponent == nil, !head.title.isNone { FigureRow("Title odds", head.title.text) }
         }

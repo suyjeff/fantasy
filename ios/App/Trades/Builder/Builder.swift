@@ -71,6 +71,8 @@ struct Builder: View {
             }
         }
         .environment(app)
+        // A link can put another trade here, with nobody on it from the roster that is up.
+        .onChange(of: app.deal?.teams) { _, teams in if !path.allSatisfy({ teams?.contains($0) == true }) { path = [] } }
         .task(id: league.round) { if let slice = try? await league.ask(.standings) { teams = slice.rows.map(\.team) } }
     }
 
@@ -184,7 +186,7 @@ private struct SidePanel: View {
         if isMany {
             ListRow(sent.player.full) { Face(player: sent.player) } detail: { destination(sent) } figures: { ScoreText(sent.perWeek.text, .projected) }
         } else {
-            ListRow(sent.player.full, detail: [sent.player.pos, sent.player.nfl].compactMap { $0 }.joined(separator: ", ")) { Face(player: sent.player) } figures: {
+            ListRow(sent.player.full, detail: facts(sent.player.pos, sent.player.nfl)) { Face(player: sent.player) } figures: {
                 ScoreText(sent.perWeek.text, .projected)
             }
             .said(Spoken.sentence([sent.player.spoken, sent.perWeek.isNone ? nil : "\(sent.perWeek.text) points a week"]))
@@ -264,7 +266,7 @@ private struct Verdict: View {
             .fixedSize(horizontal: false, vertical: true)
         }
     }
-    @ViewBuilder private var gained: some View { if slice.active, !slice.net.isNone { WithUnit(slice.net.text, "pts/wk", role: .figure, tone: gain) } }
+    @ViewBuilder private var gained: some View { if slice.active, !slice.net.isNone { WithUnit(slice.net.text, "pts/wk", tone: gain) } }
     @ViewBuilder private var likely: some View { if slice.active, let odds = slice.odds { Pill(odds) } }
 
     private var gain: Tone {
@@ -307,7 +309,7 @@ private struct DealRosterPage: View {
         return Button { edit { .toggle(row.player.id, in: $0) } } label: {
             HStack(spacing: 12) {
                 CheckMark(isOn: row.inDeal)
-                ListRow(row.player.full, detail: Spoken.sentence([row.player.pos, toYou.map { "\($0) for you" }])) { Face(player: row.player) } figures: {
+                ListRow(row.player.full, detail: facts(row.player.pos, toYou.map { "\($0) for you" })) { Face(player: row.player) } figures: {
                     ScoreText(row.perWeek.text, .projected)
                 }
             }

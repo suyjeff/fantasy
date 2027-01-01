@@ -31,6 +31,8 @@ struct ShareRanking: View {
 
     private func draw() async {
         await PicturesAhead.read(teams.compactMap(\.team.picture))
+        // Not while the recap fades in: a picture is drawn on the main thread.
+        try? await Task.sleep(for: .milliseconds(600))
         if Task.isCancelled { return }
         // The same picture whoever sends it: in the app's own colours, dark as the reveal is, and at the usual type size.
         let renderer = ImageRenderer(
@@ -56,7 +58,7 @@ private struct RankingPicture: View {
             VStack(spacing: 0) { ForEach(teams, id: \.team.id) { row($0) } }
                 .padding(.horizontal, Card.inset)
                 .padding(.vertical, 14)
-                .ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
+                .ground(.panel, in: Card.shape)
             Text("ff.sujeff.com").detailed().frame(maxWidth: .infinity)
         }
         .foregroundStyle(Ink.words)

@@ -42,8 +42,8 @@ public enum TradeWords {
   public static func names(_ players: [PlayerRef]) -> String {
     list(players.map(\.short))
   }
-  public static func list(_ names: [String]) -> String {
-    names.count > 1 ? names.dropLast().joined(separator: ", ") + " and " + names.last! : names.first ?? ""
+  public static func list(_ names: [String], _ word: String = "and") -> String {
+    names.count > 1 ? names.dropLast().joined(separator: ", ") + " \(word) " + names.last! : names.first ?? ""
   }
   /// The trade in a sentence, for VoiceOver.
   public static func spoken(_ card: TradeCard) -> [String?] {
@@ -94,14 +94,19 @@ public enum TradeWords {
     guard let most = values.max(), most > 0, values.count(where: { $0 == most }) == 1 else { return nil }
     return values.firstIndex(of: most)
   }
+  /// Your note on one line, or nil for none.
+  public static func note(_ typed: String) -> String? {
+    let words = typed.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    return words.isEmpty ? nil : words
+  }
   /// A trade in words, to send with its link: whom it is for, your note, what each team gets, and what comes of it.
-  public static func message(_ slice: ShareTradeSlice) -> String {
+  public static func message(_ slice: ShareTradeSlice, note: String = "") -> String {
     let sides = slice.sides.map { side in
       let gets = side.players.map(\.player.name) + (side.faab > 0 ? ["$\(side.faab) FAAB"] : [])
       return "\(side.head) \(gets.isEmpty ? "nothing" : list(gets))"
     }
     let stats = slice.stats.map { "\($0.label) \(figure($0))" }
-    return ([slice.title, slice.note.map { "“\($0)”" }].compactMap { $0 } + sides + stats).joined(separator: "\n")
+    return ([slice.title, self.note(note).map { "“\($0)”" }].compactMap { $0 } + sides + stats).joined(separator: "\n")
   }
   /// "+1.6%", "7.8 to 10.1 pts".
   public static func figure(_ stat: ShareTradeSlice.Stat) -> String {
@@ -125,7 +130,7 @@ public enum TradeWords {
   /// Whom of yours they could use, and what they have plenty of: "Offer them Bowers, strong at QB".
   public static func offers(_ row: NeedRow) -> String? {
     let parts = [row.supply.map { "offer them \($0.short)" }, row.strong.map { "strong at \($0)" }].compactMap { $0 }.joined(separator: ", ")
-    return parts.isEmpty ? nil : parts.prefix(1).uppercased() + parts.dropFirst()
+    return parts.isEmpty ? nil : parts.sentenced
   }
 }
 

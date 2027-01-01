@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { searchTrades, searchTradesAsync } from '@/engine/search'
+import { searchedTrades, searchTradesAsync } from '@/engine/search'
 import type { TradeConfig } from '@/engine/trades'
 import { type LateSearch, searchShown } from '@/engine/tradeLists'
 import { useFantasy } from '@/shared/store/fantasy'
@@ -13,7 +13,7 @@ import { useFantasy } from '@/shared/store/fantasy'
 export const useTradeSearch = (config?: Partial<TradeConfig>, opts: { urgent?: boolean } = {}) => {
   const { data, analysis } = useFantasy('data', 'analysis')
   const key = JSON.stringify(config ?? {})
-  const known = searchTrades(data, analysis, config, { cachedOnly: true })
+  const known = searchedTrades(analysis, config)
   const [late, setLate] = useState<LateSearch | null>(null)
   const urgent = !!opts.urgent
   useEffect(() => {

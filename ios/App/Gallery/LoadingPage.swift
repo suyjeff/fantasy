@@ -1,3 +1,4 @@
+#if TEST_LEAGUES
 import Design
 import SwiftUI
 
@@ -26,7 +27,7 @@ struct LoadingPage: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(name).detailed()
             HStack(spacing: 12) {
-                ForEach(Array(moments.enumerated()), id: \.offset) { _, moment in
+                ForEach(moments.enumerated(), id: \.offset) { _, moment in
                     PullDrawing(art, at: moment).aspectRatio(4 / 3, contentMode: .fit).frame(maxWidth: 80)
                 }
             }
@@ -42,3 +43,4 @@ struct LoadingPage: View {
         }
     }
 }
+#endif

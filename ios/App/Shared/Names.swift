@@ -10,6 +10,17 @@ extension Slices.Tone {
     var drawn: Tone { Tone(rawValue: rawValue) ?? .neutral }
 }
 
+extension Tone {
+    init(_ result: GameResult?) { self = result == .win ? .pos : result == .loss ? .neg : .neutral }
+}
+
+extension GameResult {
+    var word: String { self == .win ? "won" : self == .loss ? "lost" : "tied" }
+}
+
+/// Those that there are, with commas between: "RB, KC".
+func facts(_ parts: String?...) -> String { parts.compactMap { $0 }.joined(separator: ", ") }
+
 extension Pill {
     /// How likely the other manager is to say yes.
     init(_ odds: OddsRead) { self.init(odds: odds.label, odds.tone.drawn) }

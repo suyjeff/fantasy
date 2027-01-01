@@ -4,6 +4,7 @@
 
 import type { Analysis } from './analysis'
 import type { Horizon } from './trades'
+import { DEFAULT_RESIDUAL_SD } from './momentum'
 import type { Schedule } from './context'
 import type { MarketWeek } from '@/data/lines'
 import type { PlayerMap, TrendingEntry, WeekStats } from '@/data/types'
@@ -17,14 +18,7 @@ export type StreamPos = 'QB' | 'RB' | 'WR' | 'TE' | 'K' | 'DEF'
 const SHARED: StreamPos[] = ['RB', 'WR', 'TE']
 
 /** Week-to-week spread by position when there is too little to measure it (pts, typical leagues). */
-const FALLBACK_SD: Record<string, number> = {
-  QB: 7.5,
-  K: 4.5,
-  DEF: 5.5,
-  RB: 7,
-  WR: 7,
-  TE: 5.5,
-}
+const FALLBACK_SD: Record<string, number> = { ...DEFAULT_RESIDUAL_SD, K: 4.5, DEF: 5.5 }
 
 /** Share of extra-point tries that are made, for reading touchdowns off an extra-point line. */
 const XP_RATE = 0.95

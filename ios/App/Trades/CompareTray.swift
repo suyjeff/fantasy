@@ -8,21 +8,14 @@ import SwiftUI
 struct CompareTray: View {
     let league: League
     @Environment(AppModel.self) private var app
-    /// Goes up as each one's effect on the playoffs comes in.
-    @State private var played = 0
 
     var body: some View {
         let deals = app.compared
-        let terms = deals.map(\.terms)
-        Asked(league, about: .compare, again: terms, after: played) {
+        Asked(league, about: .compare, again: deals.map(\.terms), betters: .leverage(DealsArg(deals))) {
             if deals.isEmpty { return nil }
             return try await league.ask(.compare, DealsArg(deals))
         } content: { (slice: CompareSlice) in
             TrayPage("Compare Trades", shows: .compare) { ComparePage(slice: slice) }
-        }
-        .task(id: [AnyHashable(league.round), AnyHashable(terms)]) {
-            // They stand without it.
-            do { for try await _ in try await league.run(.leverage(DealsArg(deals))) { played += 1 } } catch {}
         }
     }
 }
@@ -227,7 +220,6 @@ private struct TradeHalf: View {
                 Text("pts/wk").detailed()
             }
             .lineLimit(1).minimumScaleFactor(0.6).padding(.top, 10)
-
         }
         .multilineTextAlignment(trails ? .trailing : .leading)
         .frame(maxWidth: .infinity, alignment: trails ? .topTrailing : .topLeading)

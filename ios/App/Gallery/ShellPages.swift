@@ -1,3 +1,4 @@
+#if TEST_LEAGUES
 import Design
 import SwiftUI
 
@@ -94,3 +95,4 @@ struct PairsPage: View {
             chance: isOver ? nil : mine ? 0.28 : 0.72)
     }
 }
+#endif

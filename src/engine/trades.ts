@@ -16,14 +16,12 @@ export type Horizon = { week: number; pts: Record<string, number>; weight?: numb
 
 export type TradeTeam = { rosterId: number; players: string[] }
 
-/** Weighted mean; falls back to the plain mean when no weights are given. */
-const wmean = (xs: number[], ws?: number[]) => {
-  if (!ws) return mean(xs)
+const wmean = (xs: number[], ws: number[]) => {
   let num = 0
   let den = 0
   xs.forEach((x, i) => {
-    num += x * (ws[i] ?? 1)
-    den += ws[i] ?? 1
+    num += x * ws[i]
+    den += ws[i]
   })
   return den ? num / den : 0
 }
@@ -76,12 +74,6 @@ export type WaiverFloor = Record<string, number>
 
 const WAIVER_PREFIX = '__fa__'
 
-/**
- * Replacement-level bodies available at each position at once. An owner can cover a bye or an injury off the wire, but
- * nobody starts three streamers in one week, and letting them would price roster depth at nothing.
- */
-const WAIVER_DEPTH = 1
-
 /** True for the stand-in the evaluator drops into a slot nobody on the roster can fill. */
 export const isWaiverFill = (id: string) => id.startsWith(WAIVER_PREFIX)
 
@@ -96,7 +88,8 @@ const waiverPool = (slots: Slot[], floor: WaiverFloor): LineupPlayer[] => {
   for (const pos of eligible) {
     const pts = floor[pos] ?? 0
     if (pts <= 0) continue
-    for (let i = 0; i < WAIVER_DEPTH; i++) out.push({ id: `${WAIVER_PREFIX}${pos}${i}`, fpos: [pos], pts })
+    // One body a position: letting an owner start three streamers at once would price depth at nothing.
+    out.push({ id: `${WAIVER_PREFIX}${pos}`, fpos: [pos], pts })
   }
   return out
 }
@@ -364,12 +357,9 @@ export const DEFAULT_TRADE_CONFIG: TradeConfig = {
   maxValueGive: 3,
   minReturn: 0.5,
   scoredPerTeam: 90,
-  perPartner: 6,
-  limit: 40,
+  perPartner: 8,
+  limit: 80,
 }
-
-/** What the Trades page adds to the defaults: a longer list, since it groups near-copies into one card and filters. */
-export const SUGGESTED_TRADE_CONFIG: Partial<TradeConfig> = { limit: 80, perPartner: 8 }
 
 /** Shape of a deal from your side: who sends more bodies. */
 export type TradeShape = 'one-for-one' | 'consolidate' | 'depth' | 'swap'
@@ -545,7 +535,7 @@ const makeDealScorer = ({ slots, players, horizon, floor, capacity, pts, tradeMa
  * stop it when its answer is no longer wanted.
  */
 export function* findTradesSteps(input: TradeSearchInput): Generator<void, TradeIdea[]> {
-  const cfg = { ...DEFAULT_TRADE_CONFIG, ...(input.config ?? {}) }
+  const cfg = { ...DEFAULT_TRADE_CONFIG, ...input.config }
   const { slots, players, horizon, pts, me, others, capacity, tradeMarket: market } = input
   const floor = input.floor ?? {}
   if (!horizon.length) return []
@@ -829,13 +819,6 @@ export const findTargets = (input: TargetSearchInput): TradeTarget[] => {
     if (add <= 0) continue
     const ownerCost = p.team ? round2(exact.total(p.team.players) - exact.total(p.team.players.filter((x) => x !== p.id))) : 0
     const after = firstWeek.assign(applyTrade(me.players, [], [p.id], capacity, pts)).assignments
-    let slot: string | null = null
-    for (let i = 0; i < after.length; i++) {
-      if (after[i]?.id === p.id) {
-        slot = slots[i].name
-        break
-      }
-    }
     out.push({
       id: p.id,
       ownerId: p.ownerId,
@@ -843,7 +826,7 @@ export const findTargets = (input: TargetSearchInput): TradeTarget[] => {
       ownerCost,
       surplus: round2(add - ownerCost),
       market: market[p.id] ?? 0,
-      slot,
+      slot: slots[after.findIndex((x) => x?.id === p.id)]?.name ?? null,
     })
   }
   return out.sort((a, b) => b.add - a.add).slice(0, input.limit ?? 60)

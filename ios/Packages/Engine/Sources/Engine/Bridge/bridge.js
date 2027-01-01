@@ -13,7 +13,7 @@
     new Promise((resolve, reject) => {
       const id = ++count
       requests.set(id, { resolve, reject })
-      native.fetch(id, String(url), JSON.stringify(init?.headers ?? {}), init?.cache ?? '')
+      native.fetch(id, String(url), JSON.stringify(init?.headers ?? {}))
     })
   const response = (status, headers, text) => ({
     ok: status >= 200 && status < 300,
@@ -56,7 +56,7 @@
         hash: (text) => native.hash(text),
         digest: async (algorithm, text) => native.digest(algorithm, text),
         kept: store('kept'),
-        session: store('session'),
+        session: { get: () => null, set: () => {}, remove: () => {}, keys: () => [] },
         files: areas && Object.fromEntries(JSON.parse(areas).map((area) => [area, store(area)])),
       })
       engine.setKernel({

@@ -416,8 +416,6 @@ export const sortPasses = (from: number[], to: number[]): { order: number[]; swa
   return out
 }
 
-/** Weeks with points on the board. */
-
 /**
  * Whether every NFL game of a week is final (canceled games aside), strictly, since the reveal must never open with a
  * game unplayed: Sleeper calls it complete, or its status has sat at in-game a full day past the calendar's close

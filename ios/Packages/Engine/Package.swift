@@ -15,7 +15,8 @@ let package = Package(
   ],
   targets: [
     .target(name: "Kernel"),
-    .target(name: "Slices"),
+    // Made small in a release: it is the largest module, and decodes no slower for it.
+    .target(name: "Slices", swiftSettings: [.unsafeFlags(["-Osize"], .when(configuration: .release))]),
     .target(
       name: "Engine", dependencies: ["Kernel", "Slices"],
       resources: [.copy("Resources/engine.js"), .copy("Bridge/bridge.js")]),

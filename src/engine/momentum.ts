@@ -90,7 +90,6 @@ export type FormInput = {
   /** The model's expectation per game he plays, over the weeks ahead (horizon perActive). */
   forward: number | null | undefined
   injury?: string | null
-  /** Chance he plays in a given week ahead (src/engine/context). */
   /** Whether he is clearly less likely to play than most (src/engine/context playRisk). */
   atRisk?: boolean
   usage?: Usage | null

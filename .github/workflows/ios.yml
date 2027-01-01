@@ -7,8 +7,8 @@ name: iPhone app
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, closed]
-    # The app runs the engine, so what goes into its bundle counts as the app's too.
-    paths: ['ios/**', '.github/workflows/ios.yml', 'src/engine/**', 'src/data/**', 'src/yours/**', 'src/native/**']
+    # Whatever changes the engine the app runs also changes its committed engine.js (src/native/__tests__/bundle.test.ts), which is in ios/.
+    paths: ['ios/**', '.github/workflows/ios.yml']
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -18,11 +18,28 @@ permissions:
   contents: read
 
 jobs:
+  # The packages' tests that don't need an iPhone, so a wrong word or a renamed field fails in minutes.
+  swift:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    container: swift:6.4.4-noble
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [Engine, Data, Design]
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+        working-directory: ios/Packages/${{ matrix.package }}
+
   simulator:
     if: github.event.action != 'closed'
     # One job, so one Mac: there is seldom a second one free, and GitHub drops a job that has waited fifteen minutes for one.
     runs-on: xcode-27
     timeout-minutes: 180
+    outputs:
+      uploaded: ${{ steps.upload.outcome }}
     # The runner's default is 27.1, where the tests crashed once, hung once and passed once, slowly. On 27.2 they take two minutes.
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -95,6 +112,9 @@ jobs:
           FIRST="GalleryTests LaunchTests"
           SECOND="LeagueTests RevealTests NamesTests SearchTests SetupTests"
           each() { for TEST in $2; do echo "-$1-testing:UITests/$TEST"; done; }
+          # Only pictures to look at, with nothing checked: run when they are named.
+          PICTURES=""
+          for TEST in WeekTests/testWhole WeekTests/testColors; do [[ " $ONLY " == *" $TEST "* ]] || PICTURES+=" $TEST"; done
           FAILED=0
           for PART in $([ -n "$ONLY" ] && echo 1 || echo 1 2 3); do
             case $PART in
@@ -107,21 +127,20 @@ jobs:
             (sleep 2400; pkill -INT xcodebuild) > /dev/null 2>&1 &
             LIMIT=$!
             xcodebuild test-without-building -project ios/CeeEmCee.xcodeproj -scheme CeeEmCee -destination "id=$SIMULATOR" \
-              -derivedDataPath build $TESTS -resultBundlePath "result-$PART.xcresult" -collect-test-diagnostics never 2>&1 | tee -a test.log | tail -60 || FAILED=1
+              -derivedDataPath build $TESTS $(each skip "$PICTURES") -resultBundlePath "result-$PART.xcresult" -collect-test-diagnostics never 2>&1 | tee -a test.log | tail -60 || FAILED=1
             kill $LIMIT || true
           done
           exit $FAILED
 
       # The Swift packages' own tests, unless the app didn't build, when its errors are what is waited for. In the same simulator: the season kernel's counts on Apple's compiler and math library,
-      # the golden leagues through the JavaScript host, what a launch asks the network for, and the design system's words,
-      # layout and contrast.
+      # the golden leagues through the JavaScript host, and what a launch asks the network for. Design's pass on Linux, above.
       - name: Test the packages
         if: (success() || failure()) && steps.build.outcome == 'success' && (steps.choose.outputs.only == '' || contains(steps.choose.outputs.only, 'Packages'))
         timeout-minutes: 15
         run: |
           set -o pipefail
           FAILED=0
-          for PACKAGE in Engine Data Design; do
+          for PACKAGE in Engine Data; do
             cd "$GITHUB_WORKSPACE/ios/Packages/$PACKAGE"
             SCHEME=$(xcodebuild -list -json 2>/dev/null | python3 -c 'import json, sys; s = json.load(sys.stdin)["workspace"]["schemes"]; print(next((x for x in s if x.endswith("-Package")), s[0]))')
             xcodebuild test -scheme "$SCHEME" -destination "id=$SIMULATOR" -derivedDataPath "$GITHUB_WORKSPACE/build-packages/$PACKAGE" \
@@ -171,15 +190,17 @@ jobs:
           PY
 
       - uses: actions/upload-artifact@v4
+        id: upload
         if: always()
         with:
           name: ios-results
           path: results
           retention-days: 7
 
+  # Nothing to put there when no Mac was free, or another push stopped it.
   publish:
     needs: simulator
-    if: always() && needs.simulator.result != 'skipped' && needs.simulator.result != 'cancelled' && github.event.pull_request.head.repo.full_name == github.repository
+    if: always() && needs.simulator.outputs.uploaded == 'success' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -1,3 +1,4 @@
+#if TEST_LEAGUES
 import Design
 import SwiftUI
 
@@ -19,7 +20,6 @@ struct FiguresPage: View {
                 StatCells([StatItem("Next bye", "–", unit: "week", note: .plain("None left"))])
             }
         }
-        Panel("Places") { HStack(spacing: 16) { Moved(2).toned(.pos); Moved(-1).toned(.neg) } }
         Panel("Large") { BigFigure("16.0", [.words("pts/wk, "), .figure("+2.7", .pos), .words(" over a free agent")]) }
         Panel("Places Gained and Lost") { HStack(spacing: 16) { Moved(2).toned(.pos); Moved(-1).toned(.neg) } }
         FigureTiles([StatItem("Points gained", "+4.5"), StatItem("Win odds", "+2.3%", tone: .pos)])
@@ -155,3 +155,4 @@ struct PicturesPage: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 44))], spacing: 10) { ForEach(items, id: \.self) { art($0) } }
     }
 }
+#endif

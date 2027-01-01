@@ -16,7 +16,7 @@ struct PlayerTray: View {
             try await league.ask(.player, PlayerArg(id))
         } content: { slice in
             TrayPage(slice.player.full, shows: .player(slice.player.id), named: true) { PlayerPage(slice: slice, league: league) }
-                .tradeButton(for: slice, league: league)
+                .modifier(TradeButton(slice: slice, league: league))
                 .inTeamColour(of: slice.player)
         }
         .task {
@@ -143,7 +143,7 @@ private struct NewsRow: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(news.headline).textRole(.label)
             if !news.text.isEmpty { Text(news.text).textRole(.body).foregroundStyle(Ink.detail) }
-            Text("\(news.source), \(news.at.date.formatted(.dateTime.month(.abbreviated).day()))").textRole(.detail).foregroundStyle(Ink.detail)
+            Text("\(news.source), \(news.at.date.formatted(.dateTime.month(.abbreviated).day()))").detailed()
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -154,11 +154,7 @@ private struct NewsRow: View {
 
 // ---------- A trade ----------
 
-extension View {
-    /// Trades for him, or trades him away to whoever is picked, from his sheet's bar.
-    fileprivate func tradeButton(for slice: PlayerSlice, league: League) -> some View { modifier(TradeButton(slice: slice, league: league)) }
-}
-
+/// Trades for him, or trades him away to whoever is picked, from his sheet's bar.
 private struct TradeButton: ViewModifier {
     let slice: PlayerSlice
     let league: League

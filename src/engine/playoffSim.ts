@@ -102,7 +102,7 @@ export const simulateOnce = (input: SimInput, seed: number): Trace => {
 // ---------- Stories ----------
 
 /** A story's text: plain words and team mentions, so the page can style the names. */
-export type Part = string | { team: number }
+import type { Part } from './recap'
 export type Story = {
   key: string
   kind: 'title' | 'upset' | 'escape' | 'bubble' | 'thriller' | 'rout' | 'streak' | 'slump' | 'you'

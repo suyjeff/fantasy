@@ -1,4 +1,4 @@
 [
-{"arg":{},"out":{"week":null,"note":"No Power Rank has come out in this league yet.","hold":null,"seen":false,"league":"Fixture League","link":null,"teams":[],"from":[],"oddsState":"none","games":[],"awards":[],"stars":[],"leagueAvg":{"n":null,"text":"–"}}},
-{"arg":{"week":1},"out":{"week":null,"note":"Week 1’s Power Rank is not available in this league.","hold":null,"seen":false,"league":"Fixture League","link":null,"teams":[],"from":[],"oddsState":"none","games":[],"awards":[],"stars":[],"leagueAvg":{"n":null,"text":"–"}}}
+{"arg":{},"out":{"week":null,"note":"No Power Rank has come out in this league yet.","seen":false,"league":"Fixture League","link":null,"teams":[],"games":[],"awards":[],"stars":[]}},
+{"arg":{"week":1},"out":{"week":null,"note":"Week 1’s Power Rank is not available in this league.","seen":false,"league":"Fixture League","link":null,"teams":[],"games":[],"awards":[],"stars":[]}}
 ]

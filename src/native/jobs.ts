@@ -10,7 +10,7 @@ import { simInputFor } from '@/engine/playoffSim'
 import { revealOddsSteps } from '@/engine/reveal'
 import { bankSteps, drawSteps, leverSteps, newBank, releaseBank, seasonSteps, type Bank } from '@/engine/seasonBank'
 import { tradeSteps } from '@/engine/tradeBase'
-import { DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG } from '@/engine/trades'
+import { DEFAULT_TRADE_CONFIG } from '@/engine/trades'
 import { rosterId } from './refs'
 import { locksOf, revealFor, revealSource, type WhatIfArg } from './screens/league'
 import { dealOf, sidesOf, targetsOf } from './screens/trades'
@@ -19,7 +19,7 @@ import type { DealArg, JobKind, JobSlice } from './types'
 
 /** Yields true when there is something new to show, and nothing otherwise. */
 type Steps = Generator<boolean | void, void>
-type Job = { id: string; key: string; kind: JobKind; screens: string[]; steps: Steps; worked: Session['worked']; state: JobSlice['state']; error: string | null }
+type Job = { id: string; key: string; kind: JobKind; steps: Steps; worked: Session['worked']; state: JobSlice['state']; error: string | null }
 
 const jobs = new Map<string, Job>()
 let count = 0
@@ -52,7 +52,7 @@ export type JobArgs = {
   leverage: { deals: DealArg[] }
   revealOdds: { week: number | null }
 }
-type Make<K extends JobKind> = { screens: string[]; arg: JobArgs[K]; steps: (s: Session, a: JobArgs[K]) => Steps }
+type Make<K extends JobKind> = { arg: JobArgs[K]; steps: (s: Session, a: JobArgs[K]) => Steps }
 
 const PLAIN: WhatIfArg = { picks: [], luck: 'normal' }
 /** Seasons in the levers' first pass, shown while the rest are counted. */
@@ -61,7 +61,6 @@ const QUICK = 800
 const JOBS: { [K in JobKind]: Make<K> } = {
   // The forecast's seasons played out: this week's stakes, and everyone's odds round by round.
   season: {
-    screens: ['week', 'matchup', 'race', 'bracket'],
     arg: {},
     *steps(s) {
       if (!s.models.forecast || s.worked.season) return
@@ -70,13 +69,12 @@ const JOBS: { [K in JobKind]: Make<K> } = {
     },
   },
   trades: {
-    screens: ['tradeIdeas', 'targets'],
     arg: {},
     *steps(s) {
       if (s.worked.trades?.done) return
       s.worked.trades = { ideas: [], done: false, on: true }
       let fresh = true
-      const search = tradeSteps(s.data, s.analysis, { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG }, (ideas) => {
+      const search = tradeSteps(s.data, s.analysis, DEFAULT_TRADE_CONFIG, (ideas) => {
         s.worked.trades = { ideas, done: false, on: true }
         fresh = true
       })
@@ -100,7 +98,6 @@ const JOBS: { [K in JobKind]: Make<K> } = {
     },
   },
   whatIf: {
-    screens: ['whatIf'],
     arg: PLAIN,
     *steps(s, a) {
       const f = s.models.forecast
@@ -114,7 +111,6 @@ const JOBS: { [K in JobKind]: Make<K> } = {
   },
   // How far each game left moves your odds, under these picks.
   levers: {
-    screens: ['whatIf'],
     arg: PLAIN,
     *steps(s, a) {
       const f = s.models.forecast
@@ -139,7 +135,6 @@ const JOBS: { [K in JobKind]: Make<K> } = {
     },
   },
   paths: {
-    screens: ['paths'],
     arg: { team: null },
     *steps(s, a) {
       const f = s.models.forecast
@@ -150,7 +145,6 @@ const JOBS: { [K in JobKind]: Make<K> } = {
     },
   },
   leverage: {
-    screens: ['deal', 'editDeal', 'compare', 'shareTrade'],
     arg: { deals: [] },
     *steps(s, a) {
       const f = s.models.forecast
@@ -163,7 +157,6 @@ const JOBS: { [K in JobKind]: Make<K> } = {
     },
   },
   revealOdds: {
-    screens: ['reveal'],
     arg: { week: null },
     *steps(s, a) {
       const { week } = revealFor(s, a.week)
@@ -176,7 +169,7 @@ const JOBS: { [K in JobKind]: Make<K> } = {
   },
 }
 
-const slice = (j: Job, changed: boolean): JobSlice => ({ id: j.id, state: j.state, changed, screens: j.screens, error: j.error })
+const slice = (j: Job, changed: boolean): JobSlice => ({ id: j.id, state: j.state, changed, error: j.error })
 const end = (j: Job, state: JobSlice['state'], changed = false) => {
   j.state = state
   jobs.delete(j.id)
@@ -191,7 +184,7 @@ export const start = <K extends JobKind>(kind: K, arg: Partial<JobArgs[K]>): Job
   const a = { ...make.arg, ...arg }
   const key = `${kind} ${JSON.stringify(a)}`
   for (const j of jobs.values()) if (j.key === key && j.worked === s.worked) return slice(j, false)
-  const j: Job = { id: `${kind}-${++count}`, key, kind, screens: make.screens, steps: make.steps(s, a), worked: s.worked, state: 'running', error: null }
+  const j: Job = { id: `${kind}-${++count}`, key, kind, steps: make.steps(s, a), worked: s.worked, state: 'running', error: null }
   jobs.set(j.id, j)
   return slice(j, false)
 }
@@ -200,7 +193,7 @@ const now = () => performance.now()
 /** Runs a job for about `ms`: at least one of its steps, each a few milliseconds without a JIT. */
 export const step = (id: string, ms: number): JobSlice => {
   const j = jobs.get(id)
-  if (!j) return { id, state: 'cancelled', changed: false, screens: [], error: null }
+  if (!j) return { id, state: 'cancelled', changed: false, error: null }
   if (!isCurrent(j.worked)) return cancel(id)
   const until = now() + ms
   let changed = false
@@ -226,7 +219,7 @@ export const step = (id: string, ms: number): JobSlice => {
 /** Stops a job. What it had already shown stays; a trade search starts over when it is next asked for. */
 export const cancel = (id: string): JobSlice => {
   const j = jobs.get(id)
-  if (!j) return { id, state: 'cancelled', changed: false, screens: [], error: null }
+  if (!j) return { id, state: 'cancelled', changed: false, error: null }
   // Lets go of whatever it held (seasonBank's own finally).
   j.steps.return()
   if (isCurrent(j.worked)) landed()

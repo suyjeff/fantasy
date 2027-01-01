@@ -38,7 +38,7 @@ import Testing
 
   @Test func initials() {
     #expect(Initials.of("Rowan  de la Cruz") == "RD")
-    #expect(Initials.of("éric", count: 1) == "É")
+    #expect(Initials.of("éric") == "É")
     #expect(Initials.of("  ") == "")
     #expect(Initials.of("Quill & Sons") == "QS")
     #expect(Initials.of("🏈 CHAMPS") == "🏈C")
@@ -89,21 +89,6 @@ import Testing
     #expect(MeterMath.sides(0.5, length: 0, gap: 2, thickness: 6) == (0, 0))
   }
 
-  @Test func aTableShowsTwoFiguresUntilThereIsRoom() {
-    let phone = { (chosen: Int, stacked: Bool) in
-      ColumnChoice.visible(total: 4, chosen: chosen, width: 390, name: 180, column: 72, stacked: stacked)
-    }
-    #expect(phone(2, false) == [0, 2])
-    #expect(phone(0, false) == [0, 1])
-    #expect(phone(9, false) == [0, 3])
-    #expect(phone(2, true) == [2])
-    #expect(ColumnChoice.visible(total: 4, chosen: 2, width: 700, name: 180, column: 72, stacked: false) == [0, 1, 2, 3])
-    #expect(ColumnChoice.visible(total: 0, chosen: 0, width: 390, name: 180, column: 72, stacked: false) == [])
-    #expect(ColumnChoice.choices(total: 4, visible: [0, 2], stacked: false) == [1, 2, 3])
-    #expect(ColumnChoice.choices(total: 4, visible: [2], stacked: true) == [0, 1, 2, 3])
-    #expect(ColumnChoice.choices(total: 2, visible: [0, 1], stacked: false) == [])
-  }
-
   @Test func rows() {
     #expect(inRows([1, 2, 3], of: 2) == [[1, 2], [3]])
     #expect(inRows([Int](), of: 2) == [])
@@ -139,9 +124,6 @@ import Testing
     let sketch = Sketch("M5 20V9.5L10 14H12C1 2 3 4 5 6Z")
     #expect(sketch?.steps == [.move(.init(5, 20)), .line(.init(5, 9.5)), .line(.init(10, 14)), .line(.init(12, 14)), .curve(.init(1, 2), .init(3, 4), to: .init(5, 6)), .close])
     #expect(Sketch("M5 20a4 3 0 1 0 8 0") == nil && Sketch("M5") == nil && Sketch("M5 x") == nil)
-  }
-  @Test func everyStrokeOfTheArtIsRead() {
-    #expect(MonkeArt.strokes.allSatisfy { Sketch($0.path) != nil } && Sketch(MonkeArt.crown) != nil)
   }
 }
 

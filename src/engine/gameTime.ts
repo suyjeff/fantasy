@@ -79,23 +79,20 @@ export const gameIsLive = (g: Game | undefined, feed: FeedState | FeedReading | 
   return sleeperLive(g) && !longPastByCalendar(g?.date, now)
 }
 
-/** A formatter per zone: making one costs far more than using it. */
-const clocks = new Map<string, Intl.DateTimeFormat>()
-/** The UTC offset of a time zone at an instant, in ms (Eastern daylight time is −4h). */
-const zoneOffset = (at: number, timeZone: string) => {
-  let clock = clocks.get(timeZone)
-  if (!clock) clocks.set(timeZone, (clock = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })))
-  const parts = clock.formatToParts(new Date(at))
+const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: EASTERN, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+/** Eastern's UTC offset at an instant, in ms (daylight time is −4h). */
+const easternOffset = (at: number) => {
+  const parts = CLOCK.formatToParts(new Date(at))
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0)
   return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - Math.floor(at / 1000) * 1000
 }
 
-/** The instant a wall-clock time happens in a time zone, Eastern by default (DST-safe: the offset is read at the instant itself). */
-export const zonedInstant = (y: number, m: number, d: number, hour: number, minute = 0, timeZone = EASTERN): Date => {
+/** The instant a wall-clock time happens in Eastern time (DST-safe: the offset is read at the instant itself). */
+export const zonedInstant = (y: number, m: number, d: number, hour: number, minute = 0): Date => {
   const wall = Date.UTC(y, m - 1, d, hour, minute)
-  let at = wall - zoneOffset(wall, timeZone)
+  let at = wall - easternOffset(wall)
   // Across a DST change the first guess can be an hour out; once more settles it.
-  at = wall - zoneOffset(at, timeZone)
+  at = wall - easternOffset(at)
   return new Date(at)
 }
 

@@ -2,12 +2,9 @@ import Foundation
 
 public struct LoadedSlice: Codable, Equatable, Sendable {
   public var leagueId: LeagueID
-  public var league: String
-  public var season: String
   public var week: Int
   public var teams: [TeamName]
   @Nullable public var me: TeamID?
-  public var warnings: [String]
   /// When what it was read from was: now, or as old as the oldest of its own copies.
   public var at: Timestamp
   /// It and its build are the last visit's, and `build` has nothing to work out.
@@ -58,12 +55,13 @@ public struct RefreshSlice: Codable, Equatable, Sendable {
 public struct PollSlice: Codable, Equatable, Sendable {
   public var poll: Bool
   @Nullable public var wake: Timestamp?
-  public var settled: Bool
   /// Where a round of replies is read from; nil out of season.
   @Nullable public var from: LiveFrom?
+  /// The round that was handed over had scores, and none of them could be read.
+  public var unread: Bool
 
-  public init(poll: Bool, wake: Timestamp?, settled: Bool, from: LiveFrom?) {
-    (self.poll, self.settled) = (poll, settled)
+  public init(poll: Bool, wake: Timestamp?, from: LiveFrom?, unread: Bool = false) {
+    (self.poll, self.unread) = (poll, unread)
     (_wake, _from) = (Nullable(wrappedValue: wake), Nullable(wrappedValue: from))
   }
 }
@@ -96,7 +94,6 @@ public struct JobSlice: Codable, Equatable, Sendable {
   public var id: JobID
   public var state: State
   public var changed: Bool
-  public var screens: [ScreenName]
   @Nullable public var error: String?
 
   public enum State: String, Codable, Sendable, CaseIterable {

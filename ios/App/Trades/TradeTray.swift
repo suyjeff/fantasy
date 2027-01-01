@@ -8,19 +8,13 @@ import SwiftUI
 struct TradeTray: View {
     let key: String
     let league: League
-    /// Goes up once its effect on the playoffs is in, to ask again.
-    @State private var played = 0
 
     var body: some View {
         if let me = league.own?.team?.id, let deal = TradeArg(key: key)?.deal(from: me) {
-            Asked(league, about: .trade(key), after: played) {
+            Asked(league, about: .trade(key), betters: .leverage(DealsArg([deal]))) {
                 try await league.ask(.deal, PriceArg(deal))
             } content: { slice in
                 TrayPage(title(slice), shows: .trade(TradeArg(slice.deal, from: me)?.key ?? "")) { TradePage(slice: slice, league: league) }
-            }
-            .task(id: league.round) {
-                // The trade stands without it.
-                do { for try await _ in try await league.run(.leverage(DealsArg([deal]))) { played += 1 } } catch {}
             }
         } else {
             EmptyState(Route.trade(key).gone, icon: .warning)

@@ -84,17 +84,18 @@ struct TabHead<Side: View>: View {
 extension View {
     /// Stays at the top while the page goes under it: a little of the page over the system's blur, so that what passes behind a
     /// title doesn't get in its way.
-    func overPage() -> some View {
-        background {
-            Rectangle().fill(Ink.page.opacity(0.88))
-                .mask {
-                    VStack(spacing: 0) {
-                        Color.black
-                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 14)
-                    }
-                }
-                .padding(.bottom, -6)
-                .ignoresSafeArea(edges: .top)
+    func overPage() -> some View { background { Veil().padding(.bottom, -6).ignoresSafeArea(edges: .top) } }
+}
+
+private struct Veil: View {
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        // Two fills and no mask, which would be drawn apart from the page on every frame it scrolls.
+        let page = Ink.page.color(in: theme)
+        VStack(spacing: 0) {
+            page.opacity(0.88)
+            LinearGradient(colors: [page.opacity(0.88), page.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 14)
         }
     }
 }

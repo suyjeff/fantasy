@@ -59,7 +59,6 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
   get('matchup', [...firsts(pair(week.matchup), pair(week.others[0])).slice(0, 2), ...firsts(pair(before?.matchup ?? before?.others[0])).map((x) => ({ ...x, week: last!.week }))])
   get('game', firsts(week.games.find((g) => g.mine.length || g.theirs.length)?.key, week.games.find((g) => g.state !== 'pre')?.key, week.games.at(-1)?.key).slice(0, 2).map((key) => ({ key })))
   get('plays')
-  get('widget')
 
   const lineup = get<LineupSlice | null>('lineup')
   const start = lineup?.rows.find((r) => r.swap) ?? null
@@ -92,7 +91,7 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
   get('editDeal', change ?? [{ deal: { teams: me ? [me] : [], moves: [], faab: [] }, kind: 'clear' }])
   get('dealRoster', [{ deal: deals[0] ?? { teams: [], moves: [], faab: [] }, team: best?.partner.id ?? third }])
   get('compare', [{ deals }])
-  get('shareTrade', deals[0] ? [{ deal: deals[0], to: best!.partner.id, note: 'You need a back' }, { deal: deals[0], sign: false }] : [{}])
+  get('shareTrade', deals[0] ? [{ deal: deals[0], to: best!.partner.id }, { deal: deals[0], sign: false }] : [{}])
   get('openTrade', [{ text: deals[0] ? encodeDeal({ moves: deals[0].moves.map((m) => [m.player, Number(m.from), Number(m.to)]), faab: [] }) : '' }, { text: 'nonsense' }])
   get('targets', [{ limit: 8 }])
 
@@ -119,7 +118,7 @@ export const everyScreen = (engine: Engine, { me, teams, week: now }: League): R
   get('search', [{ query: top.rows[0]?.player.short.slice(0, 3) ?? 'a' }, { query: 'odds' }, { query: '' }])
   const unit = top.rows.find((r) => r.player.unit) ?? ask<PlayersSlice>('players', { pos: 'DEF', limit: 1 }).rows[0]
   const hurt = ask<PlayersSlice>('players', { limit: 200 }).rows.find((r) => r.player.injury)
-  const ids = firsts(mine[0]?.player.id, mine[1]?.player.id, top.rows.find((r) => r.own === 'team')?.player.id, add, hurt?.player.id, unit?.player.id)
+  const ids = firsts(mine[0]?.player.id, mine[1]?.player.id, top.rows.find((r) => table.rows.some((t) => t.team.id !== me && t.team.name === r.standing))?.player.id, add, hurt?.player.id, unit?.player.id)
   get('player', ids.map((id) => ({ id })))
   get('waiver', firsts(add, unit?.player.id).map((id) => ({ id })))
   get('settings')

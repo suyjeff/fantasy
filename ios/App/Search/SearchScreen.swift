@@ -143,16 +143,16 @@ private struct Results: View {
             VStack(spacing: 0) {
                 if !slice.players.isEmpty {
                     Panel("Players") {
-                        Lines(slice.players) { hit in
+                        Lines(slice.players, id: { $0.player.id }) { hit in
                             PlayerLine(
-                                hit.player, detail: [hit.player.pos, hit.player.nfl, hit.standing].compactMap { $0 }.joined(separator: ", "), said: [hit.player.nfl, hit.standing]
+                                hit.player, detail: facts(hit.player.pos, hit.player.nfl, hit.standing), said: [hit.player.nfl, hit.standing]
                             ) {}
                         }
                     }
                 }
                 if !slice.teams.isEmpty {
                     Panel("Teams") {
-                        Lines(slice.teams) { hit in
+                        Lines(slice.teams, id: { $0.team.id }) { hit in
                             TeamLine(team: hit.team, detail: [hit.team.owner, hit.record].filter { !$0.isEmpty }.joined(separator: ", ")) {}
                         }
                     }

@@ -23,19 +23,6 @@ struct BracketPart: View {
     }
 }
 
-struct BracketTray: View {
-    let league: League
-
-    var body: some View {
-        Asked(league, about: .bracket) {
-            let slice = try await league.ask(.bracket)
-            return slice.winners == nil && slice.losers == nil ? nil : slice
-        } content: { (slice: BracketSlice) in
-            TrayPage("Bracket", shows: .bracket) { BracketPage(slice: slice) }
-        }
-    }
-}
-
 private struct BracketPage: View {
     let slice: BracketSlice
     @State private var bowl = false
@@ -74,7 +61,7 @@ private struct BracketPage: View {
                 }
             }
             if title {
-                ForEach(Array(draw.rounds.enumerated()), id: \.offset) { index, round in
+                ForEach(draw.rounds.enumerated(), id: \.offset) { index, round in
                     if BracketWords.isOver(round) { Onward("\(round.name) Recap", to: .recap(index)) }
                 }
             }
@@ -126,7 +113,7 @@ private struct BracketTree: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(Array(rounds.enumerated()), id: \.offset) { index, round in
+            ForEach(rounds.enumerated(), id: \.offset) { index, round in
                 let (before, columns) = (index > 0 ? rounds[index - 1] : nil, BracketWords.columns(round))
                 if index > 0, !size.isAccessibilitySize, let before {
                     Joins(from: BracketWords.columns(before).count, to: columns.count, mine: BracketWords.mine(before))
@@ -137,7 +124,7 @@ private struct BracketTree: View {
                 } else {
                     let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
                     layout {
-                        ForEach(Array(columns.enumerated()), id: \.offset) { _, games in
+                        ForEach(columns.enumerated(), id: \.offset) { _, games in
                             VStack(spacing: 8) {
                                 ForEach(games) { BracketCard(game: $0, before: before) }
                             }

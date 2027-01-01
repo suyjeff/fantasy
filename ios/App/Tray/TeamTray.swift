@@ -101,7 +101,7 @@ private struct TeamPage: View {
             } content: {
                 Lines(rows) { row in
                     let slot = row.starting ? TeamWords.slot(row.slot) : nil
-                    let detail = [slot, row.posRank ?? row.player.pos].compactMap { $0 }.joined(separator: ", ")
+                    let detail = facts(slot, row.posRank ?? row.player.pos)
                     PlayerLine(row.player, detail: detail, said: [slot, row.posRank, row.score.value.isNone ? nil : row.score.spoken]) {
                         ScoreText(row.score)
                     }
@@ -110,16 +110,10 @@ private struct TeamPage: View {
         }
     }
 
-    private func result(_ week: TeamSlice.PlayedWeek) -> some View {
-        let word = week.result.map { $0 == .win ? "won" : $0 == .loss ? "lost" : "tied" }
-        let score = "\(week.pts.text)–\(week.oppPts.text)"
-        return Group {
-            if let opponent = week.opponent {
-                TeamLine(team: opponent, detail: ["Week \(week.week)", word].compactMap { $0 }.joined(separator: ", "), said: [score]) {
-                    RowFigures(score, tone: week.result == .win ? .pos : week.result == .loss ? .neg : .neutral)
-                }
-            }
+    @ViewBuilder private func result(_ week: TeamSlice.PlayedWeek) -> some View {
+        if let opponent = week.opponent {
+            let score = "\(week.pts.text)–\(week.oppPts.text)"
+            TeamLine(team: opponent, detail: facts("Week \(week.week)", week.result?.word), said: [score]) { RowFigures(score, tone: Tone(week.result)) }
         }
     }
-
 }

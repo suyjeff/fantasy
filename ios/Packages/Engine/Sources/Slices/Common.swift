@@ -11,8 +11,6 @@ public enum Tone: String, Codable, Sendable, CaseIterable {
 /// A run of a sentence; one that names a player or a team opens his or its tray.
 public struct Part: Codable, Equatable, Sendable {
   public var text: String
-  @Nullable public var player: PlayerID?
-  @Nullable public var team: TeamID?
 }
 
 /// One line of a case for something.
@@ -63,7 +61,6 @@ public struct Hold: Codable, Equatable, Sendable {
   public var week: Int
   public var at: Timestamp
   public var drops: String
-  @Nullable public var `in`: String?
 }
 
 /// A projection as ours, and Sleeper's beside it.
@@ -101,11 +98,6 @@ public enum FreeAgentSort: String, Codable, Sendable, CaseIterable {
 
 public enum TradeSort: String, Codable, Sendable, CaseIterable {
   case mine, likely, balanced
-}
-
-/// Work a screen can show once its job has run: nothing to work out, not run yet, or in.
-public enum WorkState: String, Codable, Sendable, CaseIterable {
-  case none, wanted, done
 }
 
 public enum Luck: String, Codable, Sendable, CaseIterable {

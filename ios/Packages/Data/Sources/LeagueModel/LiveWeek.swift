@@ -110,20 +110,23 @@ public final class LiveWeek {
     guard a != nil || b != nil || c != nil || d != nil else { return nil }
     // As of when they are all in: a game over by then settles on points no older.
     let next = try await engine.live(LiveArg(league: from.league, week: from.week, at: Timestamp(now()), board: a, schedule: b, stats: c, matchups: d))
-    let scores = c != nil || d != nil
+    if next.unread { AppLog.problem("The scores that came couldn't be read", URLError(.cannotParseResponse)) }
+    let scores = (c != nil || d != nil) && !next.unread
     // One that brought no scores doesn't stand for the next: whoever tries again has them asked for.
     if scores || !Self.hasScores(from) { last = (from.league, from.week, began) }
     return (next, scores)
   }
 
-  /// The body, when it is a JSON object or array: it goes into the engine's argument as it is, and anything else would spoil
-  /// the others with it.
+  /// The body, when it has the ends of a JSON object or array: a sign-in page brings no scores. The engine reads it, and
+  /// says when it couldn't (`unread`).
   @concurrent private nonisolated static func read(_ url: URL?, _ get: Get) async -> Data? {
     guard let url else { return nil }
     do {
       let reply = try await get(url)
-      guard reply.status == 200, String(validating: reply.body, as: UTF8.self) != nil else { throw URLError(.badServerResponse) }
-      _ = try JSONSerialization.jsonObject(with: reply.body)
+      let ink = { (byte: UInt8) in byte > 32 }
+      guard reply.status == 200, let first = reply.body.first(where: ink), let last = reply.body.last(where: ink),
+        [[UInt8(ascii: "{"), UInt8(ascii: "}")], [UInt8(ascii: "["), UInt8(ascii: "]")]].contains([first, last])
+      else { throw URLError(.badServerResponse) }
       return reply.body
     } catch {
       AppLog.problem("A reply with scores was no use", error)

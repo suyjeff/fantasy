@@ -29,7 +29,7 @@ struct LineupPart: View {
         Panel("Starters") { Lines(slice.rows) { StarterLine(row: $0, note: TeamWords.note($0, slice)) } }
         if !slice.bench.isEmpty {
             Panel("Bench") {
-                Lines(slice.bench) { row in
+                Lines(slice.bench, id: { $0.player.id }) { row in
                     PlayerLine(row.player, detail: TeamWords.place(row.player, game: row.game), said: [row.score.spoken, row.game.map(WeekWords.spoken(game:))]) { ScoreText(row.score) }
                 }
             }
@@ -99,21 +99,18 @@ private struct StarterLine: View {
 struct IconDisc: View {
     let icon: Icon
     let size: CGFloat
-    /// For what has to do with winning it all.
-    let gold: Bool
 
-    init(_ icon: Icon, size: CGFloat = 36, gold: Bool = false) { (self.icon, self.size, self.gold) = (icon, size, gold) }
+    init(_ icon: Icon, size: CGFloat) { (self.icon, self.size) = (icon, size) }
 
-    var body: some View { Disc(icon: icon, size: size, gold: gold).grows() }
+    var body: some View { Disc(icon: icon, size: size).grows() }
 
     private struct Disc: View {
         let icon: Icon
         let size: CGFloat
-        let gold: Bool
         @ScaledMetric(relativeTo: .body) private var scale = 1.0
 
         var body: some View {
-            IconImage(icon, size: size / 2).foregroundStyle(gold ? Ink.onGold : .detail).frame(width: size * scale, height: size * scale).background(gold ? Ink.gold : .box, in: .circle)
+            IconImage(icon, size: size / 2).foregroundStyle(Ink.detail).frame(width: size * scale, height: size * scale).background(Ink.box, in: .circle)
         }
     }
 }

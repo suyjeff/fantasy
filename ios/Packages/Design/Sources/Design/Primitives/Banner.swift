@@ -51,18 +51,11 @@ public struct Banner<Picture: View>: View {
       }
     }
     .fixedSize(horizontal: false, vertical: true)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Spoken.sentence([text, stat.map { [Spoken.figure($0), unit].compactMap { $0 }.joined(separator: " ") }]))
-    .accessibilityAddTraits(.isStaticText)
+    .said(Spoken.sentence([text, stat.map { [Spoken.figure($0), unit].compactMap { $0 }.joined(separator: " ") }]))
   }
 
   private func box(first: Bool, _ stacked: Bool) -> Box {
-    let (out, seam): (CGFloat, CGFloat) = (28, 12)
-    let alone = stat == nil
-    let shape = UnevenRoundedRectangle(
-      topLeadingRadius: first ? out : seam, bottomLeadingRadius: alone || first != stacked ? out : seam, bottomTrailingRadius: alone || !first ? out : seam,
-      topTrailingRadius: alone || first == stacked ? out : seam, style: .continuous)
-    return Box(shape: shape, urgent: urgent, outlined: contrast == .increased)
+    Box(shape: Joined.shape(first: first, last: !first || stat == nil, stacked: stacked, outer: 28, inner: 12), urgent: urgent, outlined: contrast == .increased)
   }
 }
 

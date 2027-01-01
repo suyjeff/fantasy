@@ -1,6 +1,6 @@
 /// The engine's screens, by its own names for them (src/native/index.ts, `SCREENS`).
 public enum ScreenName: String, Codable, Sendable, CaseIterable {
-  case week, pastWeek, matchup, game, plays, widget, lineup, startSit, waivers, freeAgents, streamers, waiver
+  case week, pastWeek, matchup, game, plays, lineup, startSit, waivers, freeAgents, streamers, waiver
   case roster, tradeIdeas, targets, deal, editDeal, dealRoster, compare, openTrade, shareTrade, power, standings, race
   case whatIf, playSeason, paths, bracket, roundRecap, reveal, team, players, search, player, settings, method
 }
@@ -16,7 +16,6 @@ extension Screen<PastWeekArg, PastWeekSlice?> { public static var pastWeek: Self
 extension Screen<MatchupArg, MatchupSlice?> { public static var matchup: Self { Self(name: .matchup) } }
 extension Screen<GameArg, GameSlice?> { public static var game: Self { Self(name: .game) } }
 extension Screen<NoArg, PlaysSlice> { public static var plays: Self { Self(name: .plays) } }
-extension Screen<NoArg, WidgetSlice> { public static var widget: Self { Self(name: .widget) } }
 extension Screen<NoArg, LineupSlice?> { public static var lineup: Self { Self(name: .lineup) } }
 extension Screen<StartSitArg, StartSitSlice> { public static var startSit: Self { Self(name: .startSit) } }
 extension Screen<NoArg, WaiversSlice> { public static var waivers: Self { Self(name: .waivers) } }
