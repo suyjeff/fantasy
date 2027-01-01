@@ -1,3 +1,4 @@
+#if TEST_LEAGUES
 import Design
 import SwiftUI
 
@@ -62,3 +63,4 @@ enum Longest {
     static let team = "The Unbearable Lightness of Be"
     static let player = "Marquez Valdes-Scantling III"
 }
+#endif

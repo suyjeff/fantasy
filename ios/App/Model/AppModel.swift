@@ -74,8 +74,8 @@ final class AppModel {
     @ObservationIgnored private var shared: URL?
     /// The builder is up.
     var isBuilding = false { didSet { if isBuilding != oldValue { (isBuilding ? Feel.open : .close).play() } } }
-    /// It is to open once the tray it was asked for from is gone.
-    @ObservationIgnored private var opensBuilder = false
+    /// What is to open once whatever is up has left.
+    @ObservationIgnored private var next: (() -> Void)?
     /// The screen's height, which a tray's is measured against.
     var height: CGFloat = 0
     /// The league picked in each earlier season of the open one, as long as the app is open.
@@ -114,8 +114,6 @@ final class AppModel {
             if let last = remembered.league { open(last) }
             return
         }
-        #endif
-        #if TEST_LEAGUES
         if let launch, let name = launch.fixture, let test = TestLeague.open(name, state: launch.state.flatMap { TestLeague.State(rawValue: $0) }) {
             // What is chosen in it isn't what the app opens next time.
             home = Recorded.home()
@@ -125,6 +123,13 @@ final class AppModel {
             draft = launch.draft ? remembered.draft : nil
             shelf = launch.draft ? remembered.compared : []
             test.league.open(test.arg)
+            if let then = launch.then {
+                Task {
+                    while !isBuilding { try await Task.sleep(for: .seconds(1)) }
+                    try await Task.sleep(for: .seconds(3))
+                    follow(then)
+                }
+            }
             return
         }
         #endif
@@ -248,14 +253,9 @@ final class AppModel {
             discarded = nil
         }
         edit(deal)
-        if hasTray {
-            opensBuilder = true
-            trail.close()
-        } else {
-            isBuilding = true
-        }
+        // In the builder that is up, if it is.
+        if !isBuilding { alone { self.isBuilding = true } }
     }
-    func trayLeft() { if opensBuilder { (opensBuilder, isBuilding) = (false, true) } }
     func discard() {
         // One with nothing in it isn't worth having back, and may have taken the place of one that is.
         if let deal, !deal.terms.isEmpty { discarded = deal }
@@ -282,24 +282,46 @@ final class AppModel {
         case .open(let other):
             choose(other)
             return
-        case .nowhere: linkNote = LinkNote(title: "Can’t Open That Link", text: SharedLink.elsewhere)
+        case .nowhere: say(LinkNote(title: "Can’t Open That Link", text: SharedLink.elsewhere))
         case .here:
-            trail.close()
             switch link.what {
             case .reveal(let week):
                 guard let slice = try? await league.ask(.reveal, RevealArg(week: week)) else { return }
-                if let week = slice.week { reveal = RevealShown(week: week, seen: slice.seen) } else { linkNote = LinkNote(title: "Can’t Open That Link", text: slice.note ?? "") }
+                if let week = slice.week {
+                    alone { self.reveal = RevealShown(week: week, seen: slice.seen) }
+                } else {
+                    say(LinkNote(title: "Can’t Open That Link", text: slice.note ?? ""))
+                }
             case .trade(let text):
                 guard let slice = try? await league.ask(.openTrade, OpenTradeArg(text)) else { return }
                 if let deal = slice.deal, me != nil {
                     // It opens once the note has been read.
-                    if let note = slice.note { linkNote = LinkNote(title: "The Trade Has Changed", text: note, deal: deal) } else { build(deal) }
+                    if let note = slice.note { say(LinkNote(title: "The Trade Has Changed", text: note, deal: deal)) } else { build(deal) }
                 } else {
-                    linkNote = LinkNote(title: "Can’t Open That Link", text: slice.note ?? "You have no team in that league.")
+                    say(LinkNote(title: "Can’t Open That Link", text: slice.note ?? "You have no team in that league."))
                 }
             }
         }
         self.link = nil
+    }
+
+    private func say(_ note: LinkNote) { alone { self.linkNote = note } }
+
+    // ---------- What is over the tabs ----------
+
+    /// Takes down whatever is over the tabs, then opens this: iOS drops what is asked for while another is leaving. A trade
+    /// being built is kept.
+    private func alone(_ open: @escaping () -> Void) {
+        guard hasTray || isBuilding || isAdding || reveal != nil else { return open() }
+        next = open
+        trail.close()
+        (isBuilding, isAdding, reveal) = (false, false, nil)
+    }
+    /// What was up has left.
+    func left() {
+        let open = next
+        next = nil
+        open?()
     }
 
     // ---------- The Tuesday notification ----------
@@ -444,13 +466,14 @@ struct RevealShown: Identifiable, Equatable {
 @MainActor
 private final class Moments {
     private var id = UIBackgroundTaskIdentifier.invalid
+    private var ending: Task<Void, Never>?
 
+    /// Eight seconds from now, however much of the last ones is left.
     func take() {
-        guard id == .invalid else { return }
-        id = UIApplication.shared.beginBackgroundTask(withName: "Save the league") { [weak self] in self?.end() }
-        Task {
-            try? await Task.sleep(for: .seconds(8))
-            end()
+        if id == .invalid { id = UIApplication.shared.beginBackgroundTask(withName: "Save the league") { [weak self] in self?.end() } }
+        ending?.cancel()
+        ending = Task {
+            if (try? await Task.sleep(for: .seconds(8))) != nil { end() }
         }
     }
     private func end() {

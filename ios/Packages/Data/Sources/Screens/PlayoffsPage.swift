@@ -52,6 +52,8 @@ public enum WhatIfWords {
       return Row(line: line, figure: now, change: slice.after == nil || change == 0 ? nil : change)
     }
   }
+  /// "up 3".
+  public static func spoken(change: Int) -> String { "\(change > 0 ? "up" : "down") \(abs(change))" }
   public static func change(_ points: Int) -> String { points > 0 ? "+\(points)" : "−\(-points)" }
 
   /// Yours, first to last.
@@ -79,8 +81,7 @@ public enum PathWords {
   }
   /// "Beat Mono Labels, lose to Dot Grid".
   public static func how(_ row: PathsSlice.Record) -> String {
-    let parts = [("beat", row.beat), ("lose to", row.lostTo)].filter { !$0.1.isEmpty }.map { "\($0.0) \(TradeWords.list($0.1.map(\.name)))" }.joined(separator: ", ")
-    return parts.prefix(1).uppercased() + parts.dropFirst()
+    [("beat", row.beat), ("lose to", row.lostTo)].filter { !$0.1.isEmpty }.map { "\($0.0) \(TradeWords.list($0.1.map(\.name)))" }.joined(separator: ", ").sentenced
   }
   public static func need(_ row: PathsSlice.Record) -> String? {
     row.need.map { "If \($0.winner.name) beats \($0.loser.name) in week \($0.week): \($0.odds.text)" }
@@ -199,6 +200,7 @@ public struct FinalScore: Equatable, Sendable {
   public let won: String
   public let lost: String
 
+  init(won: String, lost: String) { (self.won, self.lost) = (won, lost) }
   public init?(_ won: Figure, _ lost: Figure) {
     guard !won.isNone, !lost.isNone else { return nil }
     (self.won, self.lost) = (won.text, lost.text)
@@ -241,18 +243,16 @@ public enum SeasonWords {
     }
   }
   /// "Week 14", "Semifinals".
-  public static func when(_ story: PlayedSeasonSlice.Story) -> String { story.when == "standings" ? "Final standings" : story.when.prefix(1).uppercased() + story.when.dropFirst() }
+  public static func when(_ story: PlayedSeasonSlice.Story) -> String { story.when == "standings" ? "Final standings" : story.when.sentenced }
   /// A game retold: who won it, over whom, and the two scores as they are written in its sentence.
   public struct Game: Equatable, Sendable {
     public var winner: TeamRef
     public var loser: TeamRef
-    public var scores: (winner: String, loser: String)
-
-    public static func == (a: Game, b: Game) -> Bool { a.winner == b.winner && a.loser == b.loser && a.scores == b.scores }
+    public var score: FinalScore
   }
   public static func game(_ story: PlayedSeasonSlice.Story) -> Game? {
     guard let loser = story.b, let score = story.parts.lazy.compactMap({ $0.text.firstMatch(of: /([0-9]+(?:\.[0-9]+)?)–([0-9]+(?:\.[0-9]+)?)/) }).first, score.output.1.contains(".") else { return nil }
-    return Game(winner: story.a, loser: loser, scores: (String(score.output.1), String(score.output.2)))
+    return Game(winner: story.a, loser: loser, score: FinalScore(won: String(score.output.1), lost: String(score.output.2)))
   }
   public static func final(_ slice: PlayedSeasonSlice) -> Game? { slice.stories.first { $0.kind == .title }.flatMap(game) }
   /// What happened on the way, first to last. The title and your own season have their own places.
@@ -268,7 +268,7 @@ public enum SeasonWords {
     public var game: Game?
 
     public var spoken: String {
-      [when, kind, game.map { "\($0.winner.name) beat \($0.loser.name), \($0.scores.winner) to \($0.scores.loser)" } ?? WeekWords.text(story.parts)].joined(separator: ", ")
+      [when, kind, game.map { "\($0.winner.name) beat \($0.loser.name), \($0.score.spoken)" } ?? WeekWords.text(story.parts)].joined(separator: ", ")
     }
   }
 

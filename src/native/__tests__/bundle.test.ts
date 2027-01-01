@@ -11,7 +11,7 @@ import { LEAGUES } from '../../../scripts/golden/leagues'
 import { RECORDINGS } from '../../../scripts/golden/recordings'
 import { BUNDLE, openBundle } from './bare'
 import { everyScreen } from './everyScreen'
-import { liveReplies } from './live13'
+import { liveReplies, sendLive } from './live13'
 import { summaries, withSummaries } from './plays13'
 
 const ROOT = resolve(__dirname, '../../..')
@@ -58,7 +58,7 @@ describe('engine.js', () => {
       vi.useRealTimers()
       vi.unstubAllGlobals()
       app.setClock(replies.at)
-      app.engine.live(JSON.stringify(replies))
+      sendLive(app.engine, replies)
     }
     await app.engine.extras()
     await app.engine.readPlays()

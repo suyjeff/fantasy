@@ -2,7 +2,6 @@
 
 import { contextReasons } from '@/engine/contextNotes'
 import { availabilityReader, type FaSort, type PosFilter } from '@/engine/availability'
-import { playRisk } from '@/engine/context'
 import type { BidAdvice } from '@/engine/faab'
 import { optimalLineup, slotName, type LineupPlayer } from '@/engine/lineup'
 import { dropCandidates } from '@/engine/moves'
@@ -91,7 +90,6 @@ export const lineup = (s: Session): LineupSlice | null => {
     week,
     current: fig(check?.current),
     best: fig(check?.best),
-    gain: check ? signed(check.best - check.current) : NONE,
     changes: check?.changes ?? 0,
     rows: rows.map((r) => {
       const into = r.swap ?? r.shift
@@ -100,26 +98,18 @@ export const lineup = (s: Session): LineupSlice | null => {
         slot: r.slot,
         player: maybePlayer(s, r.id),
         score: r.id ? scoreOf(r.id) : { kind: 'proj', value: fig(0) },
-        proj: r.id ? projection(s, r.id, week) : { ours: NONE, sleeper: NONE },
         game: gameText(s, r.id ? data.players[r.id]?.team : null, week),
         swap: into ? { player: playerRef(s, into), gain: signed((proj[into] ?? 0) - (r.id ? (proj[r.id] ?? 0) : 0)) } : null,
         sit: r.sit,
-        slotRank: r.strength?.rank ?? null,
-        slotPts: fig(r.strength?.mine),
-        slotAvg: fig(r.strength?.league),
         against: against(r),
       }
     }),
     bench: benchIds(me)
-      .map((id) => ({ player: playerRef(s, id), score: scoreOf(id), proj: projection(s, id, week), game: gameText(s, data.players[id]?.team, week) }))
+      .map((id) => ({ player: playerRef(s, id), score: scoreOf(id), game: gameText(s, data.players[id]?.team, week) }))
       .sort((a, b) => (b.score.value.n ?? 0) - (a.score.value.n ?? 0) || a.player.name.localeCompare(b.player.name)),
     closest: close && { start: playerRef(s, close.start), bench: playerRef(s, close.bench), gap: fig(close.gap) },
     rank: kpis?.rank ?? null,
     teams: analysis.teams.length,
-    lineup: fig(kpis?.mine),
-    leagueAvg: fig(kpis?.avg),
-    drag: signed(kpis?.drag),
-    hole: kpis?.hole ?? null,
   }
 }
 
@@ -167,26 +157,16 @@ export const startSit = (s: Session, arg: { mode: 'players' | 'combos'; players:
   const pick = v && option(v.pick)
   const cur = v ? option(v.next) : undefined
   return {
-    week: r.week,
-    mode,
     problem: r.problem,
-    strength: v?.strength ?? null,
     pick: v?.pick ?? null,
-    headline: !v ? '' : v.strength === 'toss-up' ? `Toss-Up: ${name(v.pick)} or ${name(v.next)}` : `Start ${name(v.pick)}`,
-    beats: share(v?.pBeat),
     points: signed(v?.dMean),
     odds: pick?.win != null && cur?.win != null ? said(pick.win - cur.win, `${fmtSigned((pick.win - cur.win) * 100, 1)}%`) : NONE,
     why: r.why,
     tip: r.tip,
-    options: r.options.map((o) => ({ key: o.key, players: o.ids.map((id) => playerRef(s, id)), exp: fig(o.sum.mean), top: share(o.top), win: chance(o.win), slot: o.seat?.slot ?? null, pushes: (o.seat?.displaces ?? []).map((id) => playerRef(s, id)), lineup: fig(o.seat?.total) })),
+    options: r.options.map((o) => ({ key: o.key, players: o.ids.map((id) => playerRef(s, id)), exp: fig(o.sum.mean), top: share(o.top) })),
     players: Object.values(r.players).map((p) => ({
       player: playerRef(s, p.id),
-      exp: fig(p.scored ?? p.exp),
-      model: fig(p.model),
-      sleeper: fig(p.sleeper),
-      read: p.read !== 1 ? said(p.read - 1, signedPct(p.read - 1)) : null,
       floor: fig(p.sum.p10, 0),
-      median: fig(p.sum.p50, 0),
       ceiling: fig(p.sum.p90, 0),
       boom: chance(p.sum.boom),
       bust: chance(p.sum.bust),
@@ -194,14 +174,11 @@ export const startSit = (s: Session, arg: { mode: 'players' | 'combos'; players:
       game: p.game,
       day: p.day,
       matchup: p.matchup && { tone: p.matchup.dir === 'favorable' ? 'pos' : p.matchup.dir === 'unfavorable' ? 'neg' : 'neutral', label: null, text: `${p.matchup.opp} allows the ${rankWords(p.matchup.rank, p.matchup.n)} points to ${p.matchup.pos}s` },
-      teamTotal: fig(p.teamTotal),
-      own: availabilityText(p.own, (id) => s.analysis.teamById[id]?.name, true),
-      recent: p.recent.map((x) => ({ week: x.week, pts: fig(x.pts), proj: fig(x.proj) })),
     })),
     // How the defenses stack up is already in each player's `matchup`, with its rank.
     reasons: [...asides(s, r, mode, name), ...r.reasons.filter((x) => !/ draws a (soft|tough) matchup /.test(String(x.text))).map(line)],
     // What would turn the call round.
-    scenarios: r.scenarios.filter((x) => x.toward !== v?.pick).map((x) => ({ toward: x.toward, text: x.text })),
+    scenarios: r.scenarios.filter((x) => x.toward !== v?.pick).map((x) => ({ text: x.text })),
   }
 }
 const rankWords = (rank: number, n: number) => (rank === 1 ? 'most' : rank === n ? 'fewest' : rank <= n / 2 ? `${ordinal(rank)}-most` : `${ordinal(n + 1 - rank)}-fewest`)
@@ -229,7 +206,7 @@ const bidOf = (s: Session, b: BidAdvice | null): Bid | null => {
   const min = s.models.faab?.minBid ?? 0
   // A bid of the minimum shows as one.
   const least = b.tier === 'stream' || (b.low === b.high && b.bid <= min)
-  return { bid: dollars(b.bid), low: b.low, high: b.high, tier: b.tier, note: (!least && bidNote(b, min, s.models.faab?.going.n ?? 0)) || null, reasons: bidReasons(b).map(line) }
+  return { bid: dollars(b.bid), note: (!least && bidNote(b, min, s.models.faab?.going.n ?? 0)) || null, reasons: bidReasons(b).map(line) }
 }
 
 /** The case for an add: what the experts and the rest of Sleeper think, and who else wants him. */
@@ -264,12 +241,11 @@ const planned = (s: Session): WaiversSlice => {
   if (s.me == null) return { faab: null, hold: false, note, moves: [] }
   const plan = waiverPlan(data, analysis, s.me, { targets, drops, playoffWeeks: po })
   const week = po ? po[0] : (data.horizon[0]?.week ?? null)
-  const refs = (xs: { id: string }[]) => xs.map((a) => playerRef(s, a.id))
-  const minimum: Bid | null = faab && { bid: dollars(faab.minBid), low: faab.minBid, high: faab.minBid, tier: 'stream', note: null, reasons: [] }
+  const minimum: Bid | null = faab && { bid: dollars(faab.minBid), note: null, reasons: [] }
   const moves: WaiverMove[] = [
     ...plan.upgrades.map((u): WaiverMove => {
       const bid = adviceOn(s, u.id, u.gain)
-      return { key: `add:${u.id}`, kind: 'add', player: playerRef(s, u.id), gain: signed(u.gain), gainOf: po ? span(po) : 'pts/wk', drop: maybePlayer(s, u.drop), bid: bidOf(s, bid), text: u.slot ? `Starts at ${slotName(u.slot)}` : (caseFor(s, u.id)[0]?.text ?? ''), tone: 'pos', alts: refs(u.alts) }
+      return { kind: 'add', player: playerRef(s, u.id), gain: signed(u.gain), gainOf: po ? span(po) : 'pts/wk', drop: maybePlayer(s, u.drop), bid: bidOf(s, bid), text: u.slot ? `Starts at ${slotName(u.slot)}` : (caseFor(s, u.id)[0]?.text ?? '') }
     }),
     ...plan.streams.map((x): WaiverMove => {
       const at = x.week ?? week
@@ -277,16 +253,16 @@ const planned = (s: Session): WaiversSlice => {
       const where = game && game !== 'BYE' ? ` ${game.replace('@', 'at')}` : ''
       const over = x.vs ? `${playerRef(s, x.vs).name}: ${fmt(data.horizon[0]?.pts[x.vs] ?? 0)}.` : `You have no ${x.pos} playing.`
       const later = (x.later ?? []).map((l) => ` Week ${l.week}: ${l.proj > 0 ? fmt(l.proj) : 'bye'}.`).join('')
-      return { key: `stream:${x.id}`, kind: 'stream', player: playerRef(s, x.id), gain: signed(x.gain), gainOf: at != null ? `week ${at}` : 'this week', drop: maybePlayer(s, x.drop), bid: minimum, text: `Projected ${fmt(x.proj)}${where}. ${over}${later}`, tone: 'pos', alts: refs(x.alts) }
+      return { kind: 'stream', player: playerRef(s, x.id), gain: signed(x.gain), gainOf: at != null ? `week ${at}` : 'this week', drop: maybePlayer(s, x.drop), bid: minimum, text: `Projected ${fmt(x.proj)}${where}. ${over}${later}` }
     }),
-    ...plan.stashes.map((x): WaiverMove => ({ key: `stash:${x.id}`, kind: 'stash', player: playerRef(s, x.id), gain: signed(x.value), gainOf: 'over a free agent', drop: null, bid: minimum, text: stashText(s, x), tone: 'neutral', alts: [] })),
+    ...plan.stashes.map((x): WaiverMove => ({ kind: 'stash', player: playerRef(s, x.id), gain: signed(x.value), gainOf: 'over a free agent', drop: null, bid: minimum, text: stashText(s, x) })),
     ...plan.handcuffs.map((h): WaiverMove => {
       const starter = playerRef(s, h.starter).name
-      return { key: `handcuff:${h.id}`, kind: 'handcuff', player: playerRef(s, h.id), gain: fig(analysis.horizon.perWeek[h.id] ?? 0), gainOf: 'pts/wk', drop: null, bid: minimum, text: h.risk ? `Starts if ${playerRef(s, h.starter).short} sits this week` : `Backs up ${starter}`, tone: h.risk ? 'warn' : 'neutral', alts: [] }
+      return { kind: 'handcuff', player: playerRef(s, h.id), gain: fig(analysis.horizon.perWeek[h.id] ?? 0), gainOf: 'pts/wk', drop: null, bid: minimum, text: h.risk ? `Starts if ${playerRef(s, h.starter).short} sits this week` : `Backs up ${starter}` }
     }),
   ]
   const money = faabStanding(faab, s.me)
-  return { faab: faab && { left: dollars(money.mine), richer: money.richer, richest: dollars(money.rich?.[1]) }, hold: !!faab && holdFaab(plan), note, moves }
+  return { faab: faab && { left: dollars(money.mine), richer: money.richer }, hold: !!faab && holdFaab(plan), note, moves }
 }
 
 export const freeAgents = (s: Session, arg: { pos: string; sort: FaSort; query: string; limit: number }): FreeAgentsSlice => {
@@ -299,7 +275,6 @@ export const freeAgents = (s: Session, arg: { pos: string; sort: FaSort; query: 
   const ids = findFreeAgents({ players: data.players, pool, pos: arg.pos as PosFilter, query: arg.query, flex, perWeek: analysis.horizon.perWeek, metrics, sort: arg.sort, status })
   return {
     sort: arg.sort,
-    pos: arg.pos,
     positions: ['ALL', ...positions, ...(flex.length > 1 ? ['FLEX'] : [])],
     total: ids.length,
     rows: ids.slice(0, arg.limit).map((id) => ({
@@ -336,11 +311,9 @@ export const streamers = (s: Session, arg: { pos: string | null; week: number | 
     rows: rows.slice(0, arg.limit).map((r) => ({
       player: playerRef(s, r.id),
       proj: fig(r.proj),
-      boom: chance(r.boom),
       vsMine: signed(r.vsMine),
       game: r.opp ? `${r.home === false ? '@' : 'vs'} ${r.opp}` : 'BYE',
       matchup: tier(r.matchup),
-      ahead: r.ahead.map((a) => ({ week: a.week, opp: a.opp ?? 'BYE', proj: fig(a.proj) })),
       reasons: [...streamReasons(r, pos, teams).map(line), ...reasonsOn(s, r.id)],
       pick: picks?.week.id === r.id ? 'week' : picks?.upside.id === r.id ? 'upside' : picks?.hold.id === r.id ? 'hold' : null,
     })),
@@ -355,7 +328,6 @@ export const waiver = (s: Session, arg: { id: string }): WaiverSlice | null => {
   const { targets, drops } = wire(s)
   const t = targets.find((x) => x.id === id)
   const bid = t && t.add > 0 ? adviceOn(s, id, t.add) : null
-  const pos = data.players[id].pos
   const move = waivers(s).moves.find((m) => m.player.id === id) ?? null
   return {
     player: playerRef(s, id),
@@ -366,8 +338,6 @@ export const waiver = (s: Session, arg: { id: string }): WaiverSlice | null => {
     drops: drops.slice(0, 5).map((x) => playerRef(s, x)),
     bid: bidOf(s, bid),
     left: s.me != null ? dollars(models.faab?.remaining[s.me]) : NONE,
-    adds: count(trendingOf(s)[id] ?? 0),
-    rivals: addFacts(data, analysis, id, pos, 0).rivals,
     // What the move says already isn't said again.
     reasons: caseFor(s, id).filter((r) => oneLine(r) !== move?.text),
     move,
@@ -382,20 +352,16 @@ export const roster = (s: Session): RosterSlice | null => {
   if (!me) return null
   const week = aheadWeek(s)
   const { fresh, stories } = freshNews(data.players, me.players, newsPulledAt(data.players), s.news, Date.now())
-  const row = (id: string, slot: string, starting: boolean): RosterLine => {
+  const row = (id: string, starting: boolean): RosterLine => {
     const ctx = data.context[id]
     return {
       player: playerRef(s, id),
-      slot: slotName(slot),
       starting,
       week: projection(s, id, week),
       perWeek: fig(analysis.horizon.perWeek[id]),
       value: signed(analysis.market[id]),
       posRank: posRankOf(s, id),
-      trend: data.pointsSource.startsWith('proxy') ? [] : data.valueWeeks.map((w) => data.weekPoints[w]?.[id] ?? null),
       bye: ctx?.byes[0] ?? null,
-      play: share(ctx?.play),
-      risk: playRisk(ctx),
       note: reasonsOn(s, id)[0] ?? null,
       read: readOn(s, id),
       news: stories[id] ? newsLine(stories[id]) : null,
@@ -404,9 +370,8 @@ export const roster = (s: Session): RosterSlice | null => {
   }
   const scout = scoutOf(s, me.rosterId)
   return {
-    rows: rosterRows(me, data.league.roster_positions).flatMap((r) => (r.empty ? [] : [row(r.id, r.slot, r.starter)])),
+    rows: rosterRows(me, data.league.roster_positions).flatMap((r) => (r.empty ? [] : [row(r.id, r.starter)])),
     strengths: scout.strengths.map(fact),
     weaknesses: scout.weaknesses.map(fact),
-    summary: perWeek(scout.summary),
   }
 }

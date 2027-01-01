@@ -170,13 +170,11 @@ describe('behavior', () => {
 describe('unset lineups', () => {
   const slots = startingSlots(['QB', 'RB', 'FLEX'])
   it('finds empty slots and starters who cannot score', () => {
-    const dead = deadStarters(slots, ['q', '0', 'r'], { q: 20, r: 0 }, { r: 0 })
+    const dead = deadStarters(slots, ['q', '0', 'r'], { q: 20, r: 0 })
     expect(dead.map((d) => [d.slot.name, d.id])).toEqual([
       ['RB', null],
       ['FLEX', 'r'],
     ])
-    // A starter projected for nothing who scored anyway was not dead.
-    expect(deadStarters(slots, ['q', 'b', 'r'], { q: 20, b: 10 }, { r: 6 })).toEqual([])
   })
 })
 

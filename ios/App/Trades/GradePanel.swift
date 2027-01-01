@@ -11,15 +11,19 @@ struct GradePanel: View {
     @Environment(AppModel.self) private var app
     @State private var trouble: String?
     @State private var saved = 0
+    @State private var saving = 0
+    /// What was just said, until the answer has it too.
+    @State private var said: GradeArg?
 
     var body: some View {
         // A link that was shared can have them first.
         if let me = app.me?.id, slice.deal.teams.contains(me), let trade = TradeArg(slice.deal, from: me), !slice.whys.isEmpty {
+            let graded = said?.trade == trade ? said?.grade : slice.graded
             let title = "Your Guess: Will They Accept?"
             Panel(title) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Segments(title, selection: Binding { slice.graded } set: { save(GradeArg(trade, $0)) }, options: Grade.allCases.map { (value: Grade?.some($0), title: TradeWords.grade($0)) })
-                    if slice.graded == .no {
+                    Segments(title, selection: Binding { graded } set: { save(GradeArg(trade, $0)) }, options: Grade.allCases.map { (value: Grade?.some($0), title: TradeWords.grade($0)) })
+                    if graded == .no {
                         Beside {
                             Text("Reason").textRole(.body).accessibilityHidden(true)
                             Spacer(minLength: 0)
@@ -29,13 +33,14 @@ struct GradePanel: View {
                     }
                     Beside(spacing: 12) {
                         Footnote("Changes the odds you see for this manager. Only you see it.")
-                        if slice.graded != nil { Button("Clear") { save(GradeArg(trade, nil)) }.contentAction().accessibilityLabel("Clear your guess") }
+                        if graded != nil { Button("Clear") { save(GradeArg(trade, nil)) }.contentAction().accessibilityLabel("Clear your guess") }
                     }
                     if let trouble { Text(trouble).textRole(.body).toned(.neg).fixedSize(horizontal: false, vertical: true) }
                 }
                 .padding(.top, 2)
             }
             .feels(.tick, saved)
+            .onChange(of: slice) { if saving == 0, said?.trade != trade || said?.grade == slice.graded { said = nil } }
         }
     }
 
@@ -51,12 +56,16 @@ struct GradePanel: View {
     }
 
     private func save(_ grade: GradeArg) {
+        said = grade
+        saving += 1
         Task {
+            defer { saving -= 1 }
             do {
                 try await league.grade(grade)
                 (trouble, saved) = (nil, saved + 1)
             } catch {
                 trouble = error.said(or: "That didn’t work. Try again.")
+                if said == grade { said = nil }
             }
         }
     }

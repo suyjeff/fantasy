@@ -70,7 +70,7 @@ final class LeagueTests: XCTestCase {
         reach(side, app)
         XCTAssertTrue(side.exists, "There is no game to pick")
         side.tap()
-        let picked = try XCTUnwrap(try Fixture.all("wk13", "whatIf").first { $0.picks.items.count == 1 })
+        let picked = try XCTUnwrap(try Fixture.all("wk13", "whatIf") { $0.picks.items.count == 1 }.first)
         let odds = try XCTUnwrap(picked.after.items.first { $0.team.mine.isTrue }).playoffs.figure
         let bar = app.staticTexts["what if"].firstMatch
         let settled = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS '1 result picked'", said(odds ?? ""))

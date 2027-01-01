@@ -108,7 +108,6 @@ final class Machine {
     func store(_ name: String) throws -> any KeyStore {
       switch name {
       case "kept": return host.kept
-      case "session": return host.session
       default:
         guard let files = FileArea(rawValue: name).flatMap({ host.files?[$0] }) else { throw ScriptError("no store called \(name)") }
         return files
@@ -119,7 +118,7 @@ final class Machine {
         let id = try a.int(0)
         let headers = try JSONDecoder().decode([String: String].self, from: Data(a.text(2).utf8))
         guard let url = URL(string: a.text(1)) else { throw ScriptError("\(a.text(1)) isn't an address") }
-        let request = FetchRequest(url: url, headers: headers, revalidate: a.text(3) == "no-cache")
+        let request = FetchRequest(url: url, headers: headers)
         Task { [weak owner] in
           do {
             let reply = try await fetch(request)

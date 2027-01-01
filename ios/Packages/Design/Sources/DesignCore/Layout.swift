@@ -53,24 +53,6 @@ public enum GamesMath {
   }
 }
 
-/// Which of a table's figures fit. A phone shows a name and two: the first column, which is what the table is about, and
-/// one more that a menu swaps. With room for all of them it shows all, and at the accessibility sizes one.
-public enum ColumnChoice {
-  public static func visible(total: Int, chosen: Int, width: Double, name: Double, column: Double, stacked: Bool) -> [Int] {
-    guard total > 0 else { return [] }
-    let chosen = min(max(0, chosen), total - 1)
-    if stacked { return [chosen] }
-    if total <= 2 || width >= name + column * Double(total) { return Array(0..<total) }
-    return [0, max(1, chosen)]
-  }
-
-  /// What the menu can put in the changing place, or nothing when every column already shows.
-  public static func choices(total: Int, visible: [Int], stacked: Bool) -> [Int] {
-    if visible.count == total { return [] }
-    return Array((stacked ? 0 : 1)..<total)
-  }
-}
-
 /// Where a line of facts joined by commas may break.
 public enum Wrap {
   /// Between facts and not inside a short one: "4 yd" goes to the next line whole. A long one still breaks, or large type

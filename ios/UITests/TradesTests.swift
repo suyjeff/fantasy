@@ -153,14 +153,21 @@ final class TradesTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["verdict"].firstMatch.waitForExistence(timeout: 90), "The builder didn't open")
         Thread.sleep(forTimeInterval: 2)
         keep(app.screenshot(), as: "trades-link-light")
+        // Another while the builder is up takes its place.
+        let second = follow(sent.link.string, "-then", "https://ff.sujeff.com/?league=999&reveal=9")
+        XCTAssertTrue(second.alerts["Can’t Open That Link"].waitForExistence(timeout: 90), "A link over the builder says nothing")
+        XCTAssertFalse(second.staticTexts["verdict"].exists, "The builder is still up")
+        let reveal = follow(sent.link.string, "-then", try Fixture.read("wk13", "reveal").link.string)
+        XCTAssertTrue(reveal.staticTexts["verdict"].firstMatch.waitForExistence(timeout: 90), "The builder didn't open")
+        XCTAssertTrue(reveal.buttons["skip"].firstMatch.waitForExistence(timeout: 30) || reveal.buttons["Replay"].firstMatch.exists, "The reveal didn't open over the builder")
         let other = follow("https://ff.sujeff.com/?league=999&reveal=9")
         XCTAssertTrue(other.alerts["Can’t Open That Link"].waitForExistence(timeout: 90), "Nothing says it can't")
         keep(other.screenshot(), as: "link-elsewhere-light")
     }
     /// Not `open`, which waits for what the link's screen covers.
-    @MainActor private func follow(_ link: String) -> XCUIApplication {
+    @MainActor private func follow(_ link: String, _ more: String...) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-fixture", "wk13", "-appearance", "light", "-link", link]
+        app.launchArguments = ["-fixture", "wk13", "-appearance", "light", "-link", link] + more
         app.launch()
         return app
     }

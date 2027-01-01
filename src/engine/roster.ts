@@ -41,5 +41,5 @@ export const benchIds = (team: TeamInfo): string[] => {
 }
 
 /** A row's cells for everything but its slot and name: an empty slot has no player to describe, so they stay blank. */
-export const blankEmpty = <C extends { key: string; render: (r: RosterRow) => unknown }>(cols: C[], keep = ['slot', 'player']): C[] =>
-  cols.map((c) => (keep.includes(c.key) ? c : { ...c, render: (r: RosterRow) => (r.empty ? null : c.render(r)) }))
+export const blankEmpty = <C extends { key: string; render: (r: RosterRow) => unknown }>(cols: C[]): C[] =>
+  cols.map((c) => (c.key === 'slot' || c.key === 'player' ? c : { ...c, render: (r: RosterRow) => (r.empty ? null : c.render(r)) }))

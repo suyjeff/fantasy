@@ -39,7 +39,23 @@ final class Servers: Sendable {
     return (live, Task { await live.run(landed: { landed($0) }, stuck: stuck) })
   }
   func on(_ poll: Bool = true, wake: Double? = nil, from: LiveFrom? = Servers.from) -> PollSlice {
-    PollSlice(poll: poll, wake: wake.map { Timestamp(clock.start.addingTimeInterval($0)) }, settled: false, from: from)
+    PollSlice(poll: poll, wake: wake.map { Timestamp(clock.start.addingTimeInterval($0)) }, from: from)
+  }
+
+  @Test("Scores the engine couldn't read are none, and a few rounds of them are said") func unread() async throws {
+    for name in ["board", "schedule", "stats", "matchups"] { servers.say(name, "{}") }
+    var broken = on()
+    broken.unread = true
+    await engine.say(broken)
+    var (scores, stuck) = ([Bool](), 0)
+    let (_, task) = watch({ scores.append($0) }, stuck: { stuck += 1 })
+    defer { task.cancel() }
+    for round in 1...LiveWeek.patience {
+      #expect(await soon { scores.count == round && clock.waits.count == 1 })
+      #expect(stuck == (round == LiveWeek.patience ? 1 : 0))
+      clock.advance(by: .seconds(60))
+    }
+    #expect(scores.allSatisfy { !$0 })
   }
 
   @Test("A round a minute while games are on, then asleep until it is woken") func pace() async throws {
@@ -190,7 +206,7 @@ final class Servers: Sendable {
       #expect(league.week?.at == clock.start && league.week?.current == true)
       _ = try await league.ask(.standings)
       saved.finish()
-      #expect(league.last(.standings)?.at == clock.start)
+      #expect(saved.read(.standings, of: LoadArg(username: "u", leagueId: "1"))?.at == clock.start)
 
       // With only the board they are as old as they were, and after a few rounds it says so. Points clear it.
       let then = clock.date

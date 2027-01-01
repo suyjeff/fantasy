@@ -1,3 +1,4 @@
+#if TEST_LEAGUES
 import Design
 import SwiftUI
 
@@ -47,3 +48,4 @@ struct ControlsPage: View {
         }
     }
 }
+#endif

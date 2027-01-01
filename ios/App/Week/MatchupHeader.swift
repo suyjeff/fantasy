@@ -43,6 +43,10 @@ struct MatchupHeader: View {
 }
 
 extension ScoreSide {
+    /// A side of a game that is over.
+    init(_ team: TeamRef, _ score: Slices.Figure, won: Bool) {
+        self.init(id: team.id.rawValue, name: team.name, picture: team.picture, mine: team.mine, score: score.text, kind: .final, won: won)
+    }
     init(_ side: SideScore, in row: MatchupRow) {
         let odds = !row.over && !side.win.isNone
         self.init(

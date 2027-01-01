@@ -129,7 +129,7 @@ struct Palette: Sendable {
     // A coloured word also sits on a wash of itself.
     func written(_ from: RGB) -> RGB {
       from.moved(toward: end) { color in
-        reads(color) && (look.isHigh || [page, panel].allSatisfy { color.contrast(with: color.over($0, Wash.most)) >= least })
+        reads(color) && (look.isHigh || [page, panel].allSatisfy { color.contrast(with: color.over($0, Wash.pill)) >= least })
       }
     }
     let accentFill = seed.over(panel, look.isDark ? 0.18 : 0.15)
@@ -170,7 +170,6 @@ struct Palette: Sendable {
 public enum Wash {
   /// Behind a pill, in its own colour.
   public static let pill = 0.14
-  static let most = 0.14
   /// Second lines on your side's colour.
   public static let heroDetail = 0.92
   /// A box on it, or a player's circle.

@@ -110,11 +110,11 @@ private struct GameLine: View {
             .game(game.key),
             said: Spoken.sentence([
                 WeekWords.title(game), WeekWords.when(game), players("your players", game.mine), players("your opponent’s", game.theirs),
-                swing.map { "plus or minus \(Spoken.figure($0.replacingOccurrences(of: "±", with: ""))) win odds" },
+                swing.map { "\(Spoken.figure($0)) win odds" },
             ]), press: isCard ? .tile : .row
         ) {
             if isCard {
-                lines.padding(.vertical, 18).padding(.horizontal, Card.inset).ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
+                lines.padding(.vertical, 18).padding(.horizontal, Card.inset).ground(.panel, in: Card.shape)
             } else {
                 lines.padding(.vertical, 16)
             }

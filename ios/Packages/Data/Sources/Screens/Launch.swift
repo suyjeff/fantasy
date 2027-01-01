@@ -17,6 +17,8 @@ public struct Launch: Equatable, Sendable {
   public var draft: Bool
   /// `-link <address>` opens the app from a shared link.
   public var link: URL?
+  /// `-then <address>` follows a second one in a test league, once the builder is up.
+  public var then: URL?
   /// `-theme Mauve` opens the app in that one.
   public var theme: String?
 
@@ -33,6 +35,7 @@ public struct Launch: Equatable, Sendable {
     clean = arguments.contains("-clean")
     draft = arguments.contains("-draft")
     link = value("-link").flatMap { URL(string: $0) }
+    then = value("-then").flatMap { URL(string: $0) }
     theme = value("-theme")
   }
 }
@@ -60,7 +63,7 @@ public struct Remembered: @unchecked Sendable {
 
   public var league: LoadArg? {
     get { read(Self.key) }
-    nonmutating set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.key) }
+    nonmutating set { write(newValue, Self.key) }
   }
   /// The leagues in the app. One from before there could be several is the only one.
   public var leagues: SavedLeagues {
@@ -70,12 +73,12 @@ public struct Remembered: @unchecked Sendable {
       if let league { first.open(league) }
       return first
     }
-    nonmutating set { defaults.set(newValue.all.isEmpty ? nil : try? JSONEncoder().encode(newValue), forKey: "leagues") }
+    nonmutating set { write(newValue.all.isEmpty ? nil : newValue, "leagues") }
   }
   /// A trade being built, which outlives the app being closed.
   public var draft: Draft? {
     get { read("draft") }
-    nonmutating set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "draft") }
+    nonmutating set { write(newValue, "draft") }
   }
   /// Whether the phone says when the Power Rank drops.
   public var tellsReveal: Bool {
@@ -95,8 +98,10 @@ public struct Remembered: @unchecked Sendable {
   /// The trades set side by side, in every league.
   public var compared: [Draft] {
     get { read("compared") ?? [] }
-    nonmutating set { defaults.set(newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue), forKey: "compared") }
+    nonmutating set { write(newValue.isEmpty ? nil : newValue, "compared") }
   }
+
+  private func write(_ value: (some Encodable)?, _ key: String) { defaults.set(value.flatMap { try? JSONEncoder().encode($0) }, forKey: key) }
 }
 
 /// A trade being built, and the league it is in.

@@ -35,7 +35,7 @@ private struct RecapPage: View {
                     let change = BracketWords.change(odds)
                     TeamLine(
                         team: odds.team, detail: odds.was.map { "Was \($0.text)" },
-                        said: ["\(Spoken.figure(odds.now.text)) to win the title", change.map { "\($0 > 0 ? "up" : "down") \(abs($0))" }]
+                        said: ["\(Spoken.figure(odds.now.text)) to win the title", change.map(WhatIfWords.spoken(change:))]
                     ) {
                         RowFigures(odds.now.text)
                         if let change { Text(WhatIfWords.change(change)).textRole(.smallFigure).toned(change > 0 ? .pos : .neg) }

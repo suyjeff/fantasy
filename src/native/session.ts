@@ -137,7 +137,11 @@ export const load = async (opts: LoadOptions, onProgress: OnProgress = () => {})
   const data = saved?.data ?? (await loadLeagueData(opts, onProgress, scope))
   const kept = saved && (await keptBuild(data, saved.about.build))
   const at = readWhen(data.league.league_id, scope.staleAt!) ?? Date.now()
-  if (id === loads) loaded = { opts, data, at, readAt, seen: new Map(readAt), unread: null, missed: new Set(), uses, kept }
+  if (id === loads) {
+    loaded = { opts, data, at, readAt, seen: new Map(readAt), unread: null, missed: new Set(), uses, kept }
+    // It was opened on what is in the files already.
+    if (saved && kept) written = { data, body: saved.about.body, uses: JSON.stringify(saved.about.uses), season: !!kept.season, built: kept.built, key: saved.about.build.key }
+  }
   return { data, at, saved: !!kept }
 }
 /** For a league that did not come from `load` (a test's). */
@@ -190,8 +194,8 @@ export const build = () => {
   if (kept?.season) session().worked.season = kept.season
 }
 
-/** What `save` last wrote: nothing is written twice. */
-let written: { data: LeagueData; body: string; uses: string; season: boolean } | null = null
+/** What `save` last wrote, or this league was opened on: nothing is written twice, the build (under `key`) included when only points have moved. */
+let written: { data: LeagueData; body: string; uses: string; season: boolean; built: Built; key: string } | null = null
 /**
  * Keeps the league and its build for the next visit, which then opens on them with nothing to put together. For a quiet
  * moment: it lets others have a turn, but for a league whose lines have moved on since it was drawn it builds the next one,
@@ -228,11 +232,13 @@ export const save = async (quick = false): Promise<'later' | undefined> => {
   const had = written?.data === data ? written : null
   if (had?.uses === text && had.season === !!season) return
   const body = had?.body ?? newBody()
+  const same = written?.built === built ? written : null
+  const key = same?.key ?? body
   // The build first: the league names it.
-  if (!had) await keepBuild(body, pack(built, data))
-  if (season && !had?.season) await keepPart(body, SEASON, season)
-  await saveLeague(loadKey(s.opts), { v, at: Date.now(), uses: list, build: { inputs: inputsOf(DEFAULT_MODEL), key: body }, body }, had ? body : data, null)
-  written = { data, body, uses: text, season: !!season }
+  if (!same) await keepBuild(key, pack(built, data))
+  if (season && !same?.season) await keepPart(key, SEASON, season)
+  await saveLeague(loadKey(s.opts), { v, at: Date.now(), uses: list, build: { inputs: inputsOf(DEFAULT_MODEL), key }, body }, had ? body : data, null)
+  written = { data, body, uses: text, season: !!season, built, key }
   purgeStaleCache()
 }
 

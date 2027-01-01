@@ -42,8 +42,6 @@ public enum WeekSection: String, Hashable, Sendable, CaseIterable {
 public enum WeekWords {
   public static func title(_ week: WeekSlice) -> String { week.phase == .offseason ? "\(week.season) Season" : "Week \(week.week)" }
 
-  /// Somewhere else to look than this week.
-  public static func hasPast(_ week: WeekSlice) -> Bool { !week.past.isEmpty }
   /// One of the weeks to look at. This one has no number of its own to go by.
   public struct Stop: Equatable, Sendable {
     /// Nil for this week.
@@ -94,7 +92,7 @@ public enum WeekWords {
     case .proj, .final: nil
     }
   }
-  public static func decided(_ by: String?, over _: Bool) -> String? {
+  public static func decided(_ by: String?) -> String? {
     by.flatMap { $0 == "Final" ? nil : $0 }.map { "\($0.contains(" and ") ? "Key players" : "Key player"): \($0)" }
   }
 
@@ -145,10 +143,6 @@ public enum WeekWords {
   /// "Your Playoff Odds", and in a game for a place what it is for: "Playing For".
   public static func title(_ stake: Stake) -> String { stake.label == "Playing for" ? "Playing For" : "Your \(stake.label.capitalized)" }
 
-  public static func result(_ last: LastResult) -> String {
-    [last.result?.rawValue, "\(last.mine.text)–\(last.theirs.text)"].compactMap { $0 }.joined(separator: " ")
-  }
-
   // ---------- NFL games ----------
 
   /// Those with somebody of yours or your opponent's in them, on now, still to come or over.
@@ -175,13 +169,7 @@ public enum WeekWords {
     game.hasPrefix("@ ") ? "at " + game.dropFirst(2) : game.hasPrefix("vs ") ? "against " + game.dropFirst(3) : game
   }
 
-  /// "@ NYG, Q4 8:30", "vs DAL, Mon, Dec 7", or that he's off. Nil with no schedule to say.
-  public static func game(_ side: SlotSide) -> String? {
-    guard let game = side.game else { return nil }
-    if isBye(game) { return "Bye" }
-    return [game, side.clock ?? (side.score.kind == .final ? "Final" : side.day)].compactMap { $0 }.joined(separator: ", ")
-  }
-  /// The same, said.
+  /// His game, said.
   public static func spokenGame(_ side: SlotSide) -> [String?] {
     guard let game = side.game else { return [] }
     return isBye(game) ? ["bye"] : [spoken(game: game), side.clock ?? side.day]

@@ -11,7 +11,7 @@ import type { LeagueData } from '@/data/loadLeague'
 import type { LoadedSlice, RefreshSlice, RosterSlice, WeekSlice } from '../types'
 import { everyScreen, memoryHost, type League } from './everyScreen'
 import { FIXTURES } from './openLeague'
-import { liveReplies } from './live13'
+import { liveReplies, sendLive } from './live13'
 import { summaries } from './plays13'
 
 const OUT = join(resolve(__dirname, '../../..'), 'ios/Fixtures')
@@ -126,7 +126,7 @@ describe('a league saved', () => {
       const made = summaries(data, replies)
       network(from, (url) => made[url])
       vi.setSystemTime(replies.at)
-      app.live(JSON.stringify(replies))
+      sendLive(app, replies)
     }
     await app.extras()
     await app.readPlays()
@@ -211,6 +211,36 @@ describe('a league saved', () => {
 
     it('for another version of the engine', async () => {
       expect(await again(HOUR, undefined, '2')).toMatchObject({ saved: false, before: 1, after: 1 })
+    }, 30_000)
+
+    it('and not saved again as it was opened; nor its build, when only points have moved', async () => {
+      const on = copy()
+      const set: string[] = []
+      for (const area of ['leagues', 'builds'] as const) {
+        const store = on[area]
+        on[area] = { ...store, set: (k, v) => (set.push(area), store.set(k, v)) }
+      }
+      vi.setSystemTime(from().at)
+      const app = await launch(on)
+      await open(app, at.arg)
+      app.build()
+      set.length = 0
+      await app.save()
+      expect(set).toEqual([])
+      const path = `/league/${from().leagueId}/matchups/13`
+      const rows = (JSON.parse(await text(path)) as { points: number }[]).map((m) => ({ ...m, points: m.points + 1 }))
+      vi.setSystemTime(from().at + HOUR)
+      network(from(), (url) => (url.endsWith(path) ? JSON.stringify(rows) : undefined))
+      expect(JSON.parse(await app.refresh())).toMatchObject({ change: 'figures' })
+      await app.save()
+      await settle()
+      expect(new Set(set)).toEqual(new Set(['leagues']))
+      const week = app.ask('week')
+      built.count = 0
+      const next = await launch(on)
+      expect((await open(next, at.arg)).saved).toBe(true)
+      next.build()
+      expect([built.count, next.ask('week')]).toEqual([0, week])
     }, 30_000)
 
     it('and saved whole, or not at all', async () => {

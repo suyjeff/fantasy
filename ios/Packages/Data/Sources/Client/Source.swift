@@ -3,14 +3,8 @@ import Foundation
 /// Who a request goes to, and what each of them asks of us. How long a reply stays good is not here: the engine's own cache
 /// knows (src/data/sleeper.ts), and asks only for what is due.
 enum Source: Hashable, Sendable {
-  /// Sleeper's API: public, and it asks for under a thousand calls a minute.
-  case sleeper
   /// This app's site: Sleeper's heavy payloads, already cut (src/data/snapshots.ts).
   case site
-  /// ESPN's scoreboard, news and leagues.
-  case espn
-  /// The mirror of the expert rankings, on GitHub.
-  case rankings
   /// Our worker (workers/grades), which answers only the site and the app.
   case worker
   case other
@@ -29,7 +23,7 @@ enum Source: Hashable, Sendable {
     switch self {
     case .worker: .never
     case .site where Self.hash(url) != nil: .forGood
-    case .sleeper, .site, .espn, .rankings, .other: .checked
+    case .site, .other: .checked
     }
   }
 
@@ -50,9 +44,6 @@ enum Source: Hashable, Sendable {
     switch host {
     case worker?.host(): self = .worker
     case site?.host(): self = .site
-    case "api.sleeper.app": self = .sleeper
-    case "raw.githubusercontent.com": self = .rankings
-    case _ where host.hasSuffix(".espn.com"): self = .espn
     default: self = .other
     }
   }

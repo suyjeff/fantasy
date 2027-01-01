@@ -94,7 +94,8 @@ private actor Player {
     if let player = players[feel] { return player }
     // With whatever else is playing, and under the silent switch.
     if players.isEmpty { try? AVAudioSession.sharedInstance().setCategory(.ambient) }
-    let url = Bundle.module.url(forResource: feel.rawValue, withExtension: "wav") ?? Bundle.module.url(forResource: feel.rawValue, withExtension: "m4a")
+    // The app's own, or its widgets would carry them too.
+    let url = Bundle.main.url(forResource: feel.rawValue, withExtension: "wav") ?? Bundle.main.url(forResource: feel.rawValue, withExtension: "m4a")
     guard let url, let player = try? AVAudioPlayer(contentsOf: url) else { return nil }
     player.prepareToPlay()
     players[feel] = player

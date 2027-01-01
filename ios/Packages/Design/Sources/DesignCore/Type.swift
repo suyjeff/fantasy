@@ -53,9 +53,6 @@ public enum TypeRole: CaseIterable, Sendable {
   /// 14, in the mono: a figure beside or under one of those.
   case smallFigure
 
-  /// The system text style a role grows with.
-  public enum Style: Sendable { case largeTitle, title2, body, footnote }
-
   public var face: FontFace { self == .figure || self == .smallFigure ? .mono : .text }
 
   public var weight: FontWeight { self == .body || self == .detail ? .regular : .semibold }
@@ -69,16 +66,4 @@ public enum TypeRole: CaseIterable, Sendable {
     }
   }
 
-  public var style: Style {
-    switch self {
-    case .hero: .largeTitle
-    case .large: .title2
-    case .title, .body, .figure: .body
-    case .detail, .label, .smallFigure: .footnote
-    }
-  }
-
-  /// Digits all one width, so that figures over one another line up. Not the large ones, which stand alone: Allo's even digits
-  /// have a foot on the 1 and a narrow 3, which in "Week 13" look like another typeface.
-  public var isFigure: Bool { face == .mono }
 }

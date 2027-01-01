@@ -27,14 +27,10 @@ public struct CrestPicture: View {
   public var body: some View {
     let color = CrestColor.of(id, dark: scheme == .dark)
     Picture(
-      url: url, initials: Initials.of(name), size: size, radius: Self.radius(size), fill: ground.isFilled ? on(.heroBox) : color.fill.color, words: ground.isFilled ? on(.words) : color.words.color
+      url: url, initials: Initials.of(name), size: size, radius: Self.radius(size), fill: ground.isFilled ? Ink.heroBox.color(in: theme, on: ground) : color.fill.color, words: ground.isFilled ? Ink.words.color(in: theme, on: ground) : color.words.color
     )
     .grows()
   }
-}
-
-extension CrestPicture {
-  private func on(_ ink: Ink) -> Color { ink.color(in: theme, Look(dark: scheme == .dark, high: false), on: ground) }
 }
 
 /// A player on his NFL team's colour, or a team's defense by its logo.
@@ -157,16 +153,25 @@ private struct Picture: View {
   /// Drawn whole, clear of the shape's edge.
   let isLogo: Bool
   @ScaledMetric(relativeTo: .body) private var scale = 1.0
-  @State private var image: UIImage?
+  @State private var drawn: Drawn?
+  /// A row can be given another player's address before it has his picture.
+  private struct Drawn {
+    let url: URL
+    let image: UIImage
+  }
 
   init(url: URL?, initials: String, size: CGFloat, radius: CGFloat, fill: Color, words: Color, isLogo: Bool = false) {
     (self.url, self.initials, self.size, self.radius, self.fill, self.words, self.isLogo) = (url, initials, size, radius, fill, words, isLogo)
     // One seen before is there from the first frame.
-    _image = State(initialValue: url.flatMap { Pictures.kept($0, .init(size)) ?? Pictures.kept($0, .row) })
+    _drawn = State(initialValue: Self.kept(url, size))
+  }
+  private static func kept(_ url: URL?, _ size: CGFloat) -> Drawn? {
+    url.flatMap { url in (Pictures.kept(url, .init(size)) ?? Pictures.kept(url, .row)).map { Drawn(url: url, image: $0) } }
   }
 
   var body: some View {
     let side = size * scale
+    let image = (drawn?.url == url ? drawn : Self.kept(url, size))?.image
     ZStack {
       if let image, isLogo {
         Image(uiImage: image).resizable().aspectRatio(contentMode: .fit).padding(side * 0.12).transition(.opacity)
@@ -187,17 +192,17 @@ private struct Picture: View {
     .clipShape(.rect(cornerRadius: radius * scale, style: .continuous))
     .accessibilityHidden(true)
     .task(id: url) {
-      guard let url else { return image = nil }
+      guard let url else { return drawn = nil }
       let cut = Pictures.Cut(size)
-      if let kept = Pictures.kept(url, cut) { return image = kept }
+      if let kept = Pictures.kept(url, cut) { return drawn = Drawn(url: url, image: kept) }
       // The row's, until the whole one is in.
-      let had = Pictures.kept(url, .row)
-      image = had
+      let had = Pictures.kept(url, .row).map { Drawn(url: url, image: $0) }
+      drawn = had
       let start = ContinuousClock.now
       let read = await Pictures.read(url, cut)
-      guard !Task.isCancelled, let read else { return }
+      guard !Task.isCancelled, let new = read.map({ Drawn(url: url, image: $0) }) else { return }
       // It fades in where its initials were seen. One read from the phone is there before they are.
-      if had != nil || ContinuousClock.now - start < .milliseconds(80) { image = read } else { withAnimation(.fade) { image = read } }
+      if had != nil || ContinuousClock.now - start < .milliseconds(80) { drawn = new } else { withAnimation(.fade) { drawn = new } }
     }
   }
 }

@@ -141,7 +141,7 @@ private struct Line: Decodable {
       #expect(after < before, "\(fix.player)")
     }
     // The last game is over: it waits for Monday's, a quarter of an hour ahead.
-    #expect(last?.poll == false && last?.settled == false && last?.wake != nil)
+    #expect(last?.poll == false && last?.wake != nil)
     task.cancel()
     // A round a minute, and four requests to a round.
     let rounds = asked.items.filter { $0.host == "site.api.espn.com" }.map(\.at)

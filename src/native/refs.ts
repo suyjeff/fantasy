@@ -2,7 +2,7 @@
 
 import { oddsLabel, type AcceptRead } from '@/engine/behavior'
 import type { SimTeam } from '@/engine/forecast'
-import { dropsIn, dropsLabel, type Reason } from '@/engine/recap'
+import { dropsLabel, type Reason } from '@/engine/recap'
 import { fmt, fmtSigned, odds, pct, simOdds } from '@/shared/lib/format'
 import { injuryShort, isOut } from '@/shared/lib/labels'
 import { lastName } from '@/shared/lib/names'
@@ -51,11 +51,11 @@ export const rosterId = (s: Session, id: string): number => {
   return n
 }
 
-export const say = (text: string): Part => ({ text, player: null, team: null })
-export const sayPlayer = (s: Session, id: string): Part => ({ text: playerRef(s, id).name, player: id, team: null })
+export const say = (text: string): Part => ({ text })
+export const sayPlayer = (s: Session, id: string): Part => ({ text: playerRef(s, id).name })
 export const reasonParts = (s: Session, r: Reason) => ({
   tone: r.tone,
-  parts: r.parts.map((p): Part => (typeof p === 'string' ? say(p) : { text: teamRef(s, p.team).name, player: null, team: String(p.team) })),
+  parts: r.parts.map((p): Part => (typeof p === 'string' ? say(p) : { text: teamRef(s, p.team).name })),
 })
 /** A reason the engine words for a list: plain text wherever the engine writes it. A label that says it all is the text. */
 export const line = (r: { text: unknown; label?: unknown; tone?: Tone }): ReasonLine => {
@@ -80,13 +80,13 @@ export const dayText = (date: string | null | undefined) => (date ? DAY.format(n
 export const toneOf = (t: string | null | undefined): Tone => (t === 'pos' || t === 'neg' || t === 'warn' || t === 'accent' ? t : t === 'good' ? 'pos' : t === 'bad' ? 'neg' : 'neutral')
 export const oddsRead = (index: number): OddsRead => {
   const l = oddsLabel(index)
-  return { index, label: l.label, tone: toneOf(l.tone), meter: index / 100 }
+  return { label: l.label, tone: toneOf(l.tone) }
 }
 /** A reason or a tag as a line of its own starts with a capital. */
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 export const signals = (r: AcceptRead | undefined): ReasonLine[] => (r?.signals ?? []).map((x) => ({ tone: x.tone, label: null, text: capital(x.text) }))
 
-export const holdFor = (p: { week: number; gate: Date }): Hold => ({ week: p.week, at: p.gate.getTime(), drops: dropsLabel(p.gate), in: dropsIn(p.gate, Date.now()) })
+export const holdFor = (p: { week: number; gate: Date }): Hold => ({ week: p.week, at: p.gate.getTime(), drops: dropsLabel(p.gate) })
 export const hold = (s: Session): Hold | null => {
   const p = holdOf(s)
   return p && holdFor(p)

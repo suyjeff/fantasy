@@ -179,19 +179,17 @@ public struct FigureRow: View {
 public struct WithUnit: View {
   private let value: String
   private let unit: String?
-  private let role: TypeRole
   private let tone: Tone
 
-  public init(_ value: String, _ unit: String?, role: TypeRole = .figure, tone: Tone = .neutral) {
+  public init(_ value: String, _ unit: String?, tone: Tone = .neutral) {
     self.value = value
     self.unit = unit
-    self.role = role
     self.tone = tone
   }
 
   public var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 4) {
-      Text(value).textRole(role).toned(tone).contentTransition(.numericText())
+      Text(value).textRole(.figure).toned(tone).contentTransition(.numericText())
       if let unit { Text(unit).textRole(.detail).foregroundStyle(Ink.detail) }
     }
     .lineLimit(1)

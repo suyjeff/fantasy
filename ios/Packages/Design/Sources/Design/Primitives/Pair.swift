@@ -105,14 +105,10 @@ public struct Pair<Side: View>: View {
   }
 
   private func filled(_ place: PairPlace, _ stacked: Bool) -> some View {
-    let (out, seam) = (size.outer, size.inner)
-    let first = place == .first
-    return side(place, stacked)
+    side(place, stacked)
       .ground(
         mine == place || themes != nil ? .hero : isMatchup && mine != nil ? .rival : size.ground,
-        in: UnevenRoundedRectangle(
-          topLeadingRadius: first ? out : seam, bottomLeadingRadius: first != stacked ? out : seam, bottomTrailingRadius: first ? seam : out,
-          topTrailingRadius: first == stacked ? out : seam, style: .continuous))
+        in: Joined.shape(first: place == .first, last: place == .second, stacked: stacked, outer: size.outer, inner: size.inner))
   }
 }
 
@@ -370,9 +366,7 @@ public struct WonMark: View {
       .foregroundStyle(Behind())
       .frame(width: side, height: side)
       .background(Ink.words, in: .circle)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Won")
-      .accessibilityAddTraits(.isStaticText)
+      .said("Won")
   }
 }
 

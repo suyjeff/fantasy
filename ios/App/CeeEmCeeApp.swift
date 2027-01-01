@@ -11,27 +11,25 @@ struct CeeEmCeeApp: App {
         DesignFonts.register()
         NavigationTitles.apply()
         // Here and not in a view, which can be made more than once: this opens the league.
+        #if TEST_LEAGUES
         _app = State(wrappedValue: AppModel(Gallery.launchPage == nil && !launch.timings ? launch : nil))
+        #else
+        _app = State(wrappedValue: AppModel(launch))
+        #endif
     }
 
     var body: some Scene {
         WindowGroup {
-            Group {
-                if let page = Gallery.launchPage {
-                    Gallery(page: page)
-                } else {
-                    league
-                }
-            }
+            page
             .themed(Theme(named: launch.theme) ?? app.theme)
             .launchContrast()
             .preferredColorScheme(launchAppearance)
         }
     }
 
-    @ViewBuilder private var league: some View {
+    @ViewBuilder private var page: some View {
         #if TEST_LEAGUES
-        if launch.timings { TimingsScreen() } else { root }
+        if let page = Gallery.launchPage { Gallery(page: page) } else if launch.timings { TimingsScreen() } else { root }
         #else
         root
         #endif

@@ -89,7 +89,7 @@ struct Signpost: View {
 
     /// The card, for one that is pressed whole or not at all.
     func signCard() -> some View {
-        frame(maxWidth: .infinity, minHeight: 44).padding(16).ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
+        frame(maxWidth: .infinity, minHeight: 44).padding(16).ground(.panel, in: Card.shape)
     }
 }
 
@@ -110,14 +110,13 @@ struct Face: View {
 struct TwoFaces: View {
     let front: PlayerRef
     let back: PlayerRef
-    var size: CGFloat = 40
 
-    var body: some View { Corners(front: front, back: back, size: size).grows().accessibilityHidden(true) }
+    var body: some View { Corners(front: front, back: back).grows().accessibilityHidden(true) }
 
     private struct Corners: View {
         let front: PlayerRef
         let back: PlayerRef
-        let size: CGFloat
+        private let size: CGFloat = 40
         @ScaledMetric(relativeTo: .body) private var scale = 1.0
 
         var body: some View {
@@ -251,14 +250,11 @@ struct FigureKey: View {
 
 /// Whoever won it all, on gold, with the games that did it.
 struct ChampionCard: View {
-    struct Round: Hashable {
+    struct Round {
         let name: String
         /// "+12.6", or "Bye".
         let result: String
         var opponent: TeamRef?
-
-        static func == (a: Round, b: Round) -> Bool { a.name == b.name && a.result == b.result }
-        func hash(into hasher: inout Hasher) { hasher.combine(name) }
     }
     /// The game that took it: what each scored, and whose picture stands beside the other score.
     struct Final {
@@ -335,7 +331,7 @@ struct ChampionCard: View {
 
     private var run: some View {
         Beside(spacing: Card.seam) {
-            ForEach(Array(rounds.enumerated()), id: \.offset) { index, round in
+            ForEach(rounds.enumerated(), id: \.offset) { index, round in
                 let edge = Joined.edge(index, of: rounds.count, stacked: size.isAccessibilitySize)
                 tile(index, of: rounds.count) {
                     VStack(alignment: edge, spacing: 2) {

@@ -8,14 +8,12 @@ import SwiftUI
 struct RevealScreen: View {
     let shown: RevealShown
     let league: League
-    /// Goes up once the odds before and after the week are in.
-    @State private var counted = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
 
     var body: some View {
         NavigationStack {
-            Asked(league, about: .part(.power), again: shown.week, after: counted) {
+            Asked(league, about: .part(.power), again: shown.week, betters: .revealOdds(RevealArg(week: shown.week))) {
                 try await league.ask(.reveal, RevealArg(week: shown.week))
             } content: { slice in
                 if slice.teams.isEmpty {
@@ -37,10 +35,6 @@ struct RevealScreen: View {
         }
         .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
-        .task(id: league.round) {
-            // The ranking stands without them.
-            do { for try await _ in try await league.run(.revealOdds(RevealArg(week: shown.week))) { counted += 1 } } catch {}
-        }
     }
 }
 
@@ -53,6 +47,8 @@ private struct RevealPage: View {
     private let teams: [RevealTeam]
     @State private var beat: Int
     @State private var held = false
+    /// When the finger came down.
+    @State private var pressed: ContinuousClock.Instant?
     /// What the page has to stand in, for rows that all fit while it plays.
     @State private var height: CGFloat = 0
     /// Goes up to play it again.
@@ -99,8 +95,15 @@ private struct RevealPage: View {
             // Over the rows, so a tap anywhere finishes it and a finger held down stops it.
             if !over {
                 Color.clear.contentShape(Rectangle())
-                    .onTapGesture { beat = stage.end }
-                    .onLongPressGesture(minimumDuration: 0.3, perform: {}, onPressingChanged: { held = $0 })
+                    // One let go after a while only wanted to look.
+                    .onTapGesture {
+                        if let pressed, ContinuousClock.now - pressed >= .milliseconds(300) { return }
+                        beat = stage.end
+                    }
+                    .onLongPressGesture(minimumDuration: .infinity, maximumDistance: .infinity, perform: {}) { isDown in
+                        if isDown { pressed = .now }
+                        held = isDown
+                    }
                     .accessibilityElement()
                     .accessibilityLabel("Skip to the ranking")
                     .accessibilityAddTraits(.isButton)
@@ -164,7 +167,7 @@ private struct RevealPage: View {
             }
         }
         .padding(.vertical, 8)
-        .ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
+        .ground(.panel, in: Card.shape)
     }
 
     // ---------- The week ----------
@@ -203,8 +206,8 @@ private struct RevealPage: View {
         }
         if !slice.games.isEmpty {
             GroupTitle("Results")
-            ForEach(Array(slice.games.enumerated()), id: \.offset) { _, game in
-                ScorePair(side(game.a, game.pa, game.winner), side(game.b, game.pb, game.winner), small: true, titled: true)
+            ForEach(slice.games.enumerated(), id: \.offset) { _, game in
+                ScorePair(ScoreSide(game.a, game.pa, won: game.winner == game.a.id), ScoreSide(game.b, game.pb, won: game.winner == game.b.id), small: true, titled: true)
                     .said(Spoken.sentence(["\(game.a.name) \(game.pa.text)", "\(game.b.name) \(game.pb.text)", game.winner == game.a.id ? "\(game.a.name) won" : game.winner == game.b.id ? "\(game.b.name) won" : "tied"]))
                     .onPage()
             }
@@ -221,30 +224,19 @@ private struct RevealPage: View {
         return out
     }
     private func reasons(_ mine: RevealTeam) -> [Reason] {
-        var out = mine.reasons.map { Reason(RevealWords.reason($0), $0.tone.drawn) }
+        var out = mine.reasons.map { Reason(WeekWords.text($0.parts), $0.tone.drawn) }
         if let miss = mine.miss { out.append(Reason(RevealWords.miss(miss), miss.decisive ? .neg : .warn)) }
         return out
     }
-    private func side(_ team: TeamRef, _ points: Slices.Figure, _ winner: TeamID?) -> ScoreSide {
-        ScoreSide(id: team.id.rawValue, name: team.name, picture: team.picture, mine: team.mine, score: points.text, kind: .final, won: winner == team.id)
-    }
 }
 
-/// Where the reveal grows out of, and shrinks back to.
-enum RevealSource {
-    static let id = "reveal"
-}
-
-private struct RevealSpaceKey: EnvironmentKey { static let defaultValue: Namespace.ID? = nil }
 extension EnvironmentValues {
-    var revealSpace: Namespace.ID? {
-        get { self[RevealSpaceKey.self] }
-        set { self[RevealSpaceKey.self] = newValue }
-    }
+    /// Where what opens over the tabs grows out of.
+    @Entry var zoomSpace: Namespace.ID?
 }
 
 extension View {
-    @ViewBuilder func revealSource(in space: Namespace.ID?) -> some View {
-        if let space { matchedTransitionSource(id: RevealSource.id, in: space) } else { self }
+    @ViewBuilder func zoomSource(_ id: String, in space: Namespace.ID?) -> some View {
+        if let space { matchedTransitionSource(id: id, in: space) } else { self }
     }
 }

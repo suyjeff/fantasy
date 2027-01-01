@@ -27,7 +27,7 @@ private struct Choice: Identifiable {
     var id: PlayerID { player.id }
 
     /// "vs CIN, Sun".
-    var game: String { [facts?.game, facts?.day].compactMap { $0 }.joined(separator: ", ") }
+    var game: String { CeeEmCee.facts(facts?.game, facts?.day) }
     var spoken: String {
         Spoken.sentence([
             player.spoken, picked ? "the pick" : nil, option.top.isNone ? nil : "\(Spoken.figure(option.top.text)) to score most", "projected \(option.exp.text)",
@@ -45,7 +45,7 @@ private struct StartSitPage: View {
         let choices = slice.options.compactMap { option in
             option.players.first.map { player in Choice(option: option, player: player, facts: slice.players.first { $0.player.id == player.id }, picked: option.key == slice.pick) }
         }
-        if let problem = slice.problem { Panel { Text(problem).textRole(.body).fixedSize(horizontal: false, vertical: true) } }
+        if let problem = slice.problem { Panel { Text(problem).prose() } }
         if choices.count == 2 {
             versus(choices[0], choices[1])
         } else if !choices.isEmpty {

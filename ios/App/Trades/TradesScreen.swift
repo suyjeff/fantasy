@@ -8,14 +8,17 @@ import SwiftUI
 struct TradesScreen: View {
     let league: League
     @Environment(AppModel.self) private var app
+    // What each page is set to show, here so that it stands while the other is up.
+    @State private var ideas = IdeasPart.Filter()
+    @State private var targets = TargetsPart.Filter()
 
     var body: some View {
         let part = app.trail.part(of: .trades) ?? .ideas
         PartedTab(tab: .trades, part: part) {
             Group {
                 switch part {
-                case .targets: TargetsPart(league: league)
-                default: IdeasPart(league: league)
+                case .targets: TargetsPart(league: league, filter: $targets)
+                default: IdeasPart(league: league, filter: $ideas)
                 }
             }
             .overlay(alignment: .bottomTrailing) { BuildButton(live: league.week.flatMap { WeekWords.live($0.slice) } != nil) }
@@ -38,7 +41,7 @@ private struct IdeasPart: View {
     }
 
     let league: League
-    @State private var filter = Filter()
+    @Binding var filter: Filter
     /// How often the search has had more to show.
     @State private var found = 0
     @State private var trouble: String?
@@ -73,7 +76,7 @@ private struct IdeasPart: View {
     @ViewBuilder private func page(_ slice: TradeIdeasSlice) -> some View {
         if slice.closed {
             Panel("Trading Is Closed") {
-                Text(TradeWords.closed(slice.deadline)).textRole(.body).fixedSize(horizontal: false, vertical: true)
+                Text(TradeWords.closed(slice.deadline)).prose()
                 if !looking { Button("Show Ideas") { looking = true }.contentAction(wide: true).padding(.top, 14) }
             }
         }
@@ -136,7 +139,7 @@ private struct IdeaCard: View {
                 }
                 .padding([.horizontal, .top], Card.inset)
                 .padding(.bottom, foot)
-                .ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
+                .ground(.panel, in: Card.shape)
             }
             // A button of its own over the one it is on.
             .overlay(alignment: .bottomLeading) {
@@ -171,7 +174,7 @@ private struct IdeaCard: View {
         }
     }
     private func gain(_ card: TradeCard, unit: String?) -> some View {
-        WithUnit(card.gain.text, unit, role: .figure, tone: (card.gain.n ?? 0) > 0 ? .pos : .neutral)
+        WithUnit(card.gain.text, unit, tone: (card.gain.n ?? 0) > 0 ? .pos : .neutral)
     }
 
     /// How likely it is, and the other ways to pay for them, clear of the corner the build button floats in. Laid out twice
@@ -222,9 +225,13 @@ private struct TargetsPart: View {
         case players = "Players", needs = "Team Needs"
     }
 
+    struct Filter {
+        var listing = Listing.players
+        var pos = "ALL"
+    }
+
     let league: League
-    @State private var listing = Listing.players
-    @State private var pos = "ALL"
+    @Binding var filter: Filter
 
     var body: some View {
         Asked(league, about: .part(.targets)) {
@@ -233,11 +240,11 @@ private struct TargetsPart: View {
             PartPage(league: league) {
                 PageHead {
                     FilterRow {
-                        OptionMenu("Show", selection: $listing, options: Listing.allCases.map { .init($0, $0.rawValue) })
-                        if listing == .players { OptionMenu("Position", selection: $pos, options: TradeWords.positions(slice).map { .init($0, SearchWords.position($0)) }) }
+                        OptionMenu("Show", selection: $filter.listing, options: Listing.allCases.map { .init($0, $0.rawValue) })
+                        if filter.listing == .players { OptionMenu("Position", selection: $filter.pos, options: TradeWords.positions(slice).map { .init($0, SearchWords.position($0)) }) }
                     }
                 }
-                if listing == .players { players(TradeWords.targets(slice.rows, at: pos)) } else { needs(slice.needs) }
+                if filter.listing == .players { players(TradeWords.targets(slice.rows, at: filter.pos)) } else { needs(slice.needs) }
                 UnderButton()
             }
         }
@@ -248,7 +255,7 @@ private struct TargetsPart: View {
             EmptyState("No Upgrades at This Position", icon: .nobody, detail: "No player on another team would start for you. Choose another position.").padding(.top, 60)
         } else {
             FigureKey("Player", "Pts/wk gained")
-            ForEach(Array(rows.enumerated()), id: \.element.player.id) { index, row in
+            ForEach(rows.enumerated(), id: \.element.player.id) { index, row in
                 PlayerLine(
                     row.player, detail: Self.owner(row), note: row.form.map { [$0.label, $0.text].compactMap { $0 }.joined(separator: ": ") },
                     opens: row.team == nil ? .waiver(row.player.id) : nil,
@@ -271,7 +278,7 @@ private struct TargetsPart: View {
 
     @ViewBuilder private func needs(_ rows: [NeedRow]) -> some View {
         FigureKey("Team", "Pts/wk below average")
-        ForEach(Array(rows.enumerated()), id: \.element.team.id) { index, row in
+        ForEach(rows.enumerated(), id: \.element.team.id) { index, row in
             let big = row.holes.filter(\.big)
             Opens(.team(row.team.id), said: Spoken.sentence([row.team.name, row.team.mine ? "your team" : nil, Spoken.figure(TradeWords.needs(row)), TradeWords.offers(row)])) {
                 ListRow(row.team.name, detail: TradeWords.offers(row) ?? (big.isEmpty ? "No big needs" : nil), mine: row.team.mine) {
@@ -281,7 +288,7 @@ private struct TargetsPart: View {
                         ForEach(big.prefix(3), id: \.pos) { hole in
                             VStack(spacing: 0) {
                                 Text(TradeWords.short(hole.pts)).textRole(.smallFigure)
-                                Text(hole.pos).textRole(.detail).foregroundStyle(Ink.detail)
+                                Text(hole.pos).detailed()
                             }
                             .lineLimit(1)
                             .padding(.horizontal, 8)

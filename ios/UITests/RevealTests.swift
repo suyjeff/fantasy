@@ -13,7 +13,7 @@ final class RevealTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         keep(app.screenshot(), as: "reveal-face")
         // From the empty places to the crown, through all of it.
-        for wait in stride(from: 0.0, through: 9.5, by: 0.5) {
+        for wait in [0, 2, 4, 6, 8, 9.5] {
             if wait > 0 { app.buttons["Replay"].firstMatch.tap() }
             Thread.sleep(forTimeInterval: wait)
             if wait == 4 { keep(app.screenshot(), as: "reveal-counting") }

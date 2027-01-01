@@ -40,15 +40,14 @@ import Testing
   @Test("A week that hasn't dropped has no ranking in it") func held() throws {
     let slices = try reveals("wk13")
     #expect(slices[0].teams.count == 12)
-    #expect(slices[1].teams.isEmpty && slices[1].from.isEmpty && slices[1].awards.isEmpty && slices[1].games.isEmpty)
+    #expect(slices[1].teams.isEmpty && slices[1].awards.isEmpty && slices[1].games.isEmpty)
     #expect(slices[1].note != nil)
   }
   @Test("What a team's week was") func words() throws {
     let teams = RevealStage.ranked(try reveals("wk13")[0])
     let first = teams[0]
     #expect(RevealWords.from(first) == "Held" && first.move == 0)
-    #expect(RevealWords.result(first) == "Lost to Plex Sans 118.5–126.6")
-    #expect(RevealWords.reason(first.reasons[0]) == "Upset by Plex Sans as a 64% favorite")
+    #expect(WeekWords.text(first.reasons[0].parts) == "Upset by Plex Sans as a 64% favorite")
     #expect(first.miss.map(RevealWords.miss) == "Sat Young (20.2) for Lawrence (16.4)")
     #expect(RevealWords.odds(first) == "Was 90%")
     #expect(RevealWords.line(first).hasSuffix(", L 118.5–126.6"))

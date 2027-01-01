@@ -29,7 +29,7 @@ public actor Client {
   private var out: [String: Int] = [:]
   private var queues: [String: [CheckedContinuation<Void, Never>]] = [:]
   /// Who asked to be left alone, and until when.
-  private var resting: [Source: Date] = [:]
+  private var resting: [String: Date] = [:]
 
   /// Keeps replies in `folder`; nil keeps none. `worker` is where grades and the Assistant's requests go.
   public init(
@@ -73,7 +73,7 @@ public actor Client {
     guard let worker else { throw URLError(.unsupportedURL) }
     var headers = Self.headers(for: .worker)
     headers["content-type"] = "application/json"
-    return try await sent(Outgoing(url: worker.appending(path: path), headers: headers, body: json), to: .worker)
+    return try await sent(Outgoing(url: worker.appending(path: path), headers: headers, body: json))
   }
 
   /// Lets go of replies nobody has asked for in a while.
@@ -100,7 +100,7 @@ public actor Client {
       headers["if-none-match"] = had.mark.etag
       headers["if-modified-since"] = had.mark.modified
     }
-    let reply = try await sent(Outgoing(url: request.url, headers: headers), to: source)
+    let reply = try await sent(Outgoing(url: request.url, headers: headers))
     if reply.status == 304, let had {
       await touch(name)
       return had.reply
@@ -115,17 +115,17 @@ public actor Client {
   }
 
   /// Once it is this request's turn.
-  private func sent(_ request: Outgoing, to source: Source) async throws -> FetchReply {
+  private func sent(_ request: Outgoing) async throws -> FetchReply {
     let server = request.url.host() ?? ""
     if out[server, default: 0] < Self.most { out[server, default: 0] += 1 } else { await withCheckedContinuation { queues[server, default: []].append($0) } }
     // The place goes straight to whoever is next.
     defer { if queues[server, default: []].isEmpty { out[server, default: 0] -= 1 } else { queues[server]!.removeFirst().resume() } }
     try Task.checkCancellation()
-    if let until = resting[source], until > now() { return FetchReply(status: 429) }
+    if let until = resting[server], until > now() { return FetchReply(status: 429) }
     let reply = try await send(request)
     if reply.status == 429 || reply.status == 503 {
       let asked = reply.headers.first { $0.key.lowercased() == "retry-after" }.flatMap { TimeInterval($0.value) }
-      if let wait = asked ?? (reply.status == 429 ? 30 : nil) { resting[source] = now().addingTimeInterval(min(max(wait, 1), 600)) }
+      if let wait = asked ?? (reply.status == 429 ? 30 : nil) { resting[server] = now().addingTimeInterval(min(max(wait, 1), 600)) }
     }
     return reply
   }

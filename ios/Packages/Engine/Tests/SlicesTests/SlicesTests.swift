@@ -21,7 +21,7 @@ struct AnyScreen: Sendable {
   }
 
   static let all: [AnyScreen] = [
-    .init(.week), .init(.pastWeek), .init(.matchup), .init(.game), .init(.plays), .init(.widget), .init(.lineup), .init(.startSit), .init(.waivers),
+    .init(.week), .init(.pastWeek), .init(.matchup), .init(.game), .init(.plays), .init(.lineup), .init(.startSit), .init(.waivers),
     .init(.freeAgents), .init(.streamers), .init(.waiver), .init(.roster), .init(.tradeIdeas), .init(.targets), .init(.deal),
     .init(.editDeal), .init(.dealRoster), .init(.compare), .init(.openTrade), .init(.shareTrade), .init(.power), .init(.standings), .init(.race), .init(.whatIf), .init(.playSeason), .init(.method),
     .init(.paths), .init(.bracket), .init(.roundRecap), .init(.reveal), .init(.team), .init(.players), .init(.search),
@@ -127,9 +127,8 @@ extension JSON {
       }
     }
     #expect(refused.sorted() == [
-      "action", "basis", "clinch", "graded", "horizon", "key", "kind", "leverageState", "luck", "matchup", "mode",
-      "oddsState", "own", "phase", "pick", "provider", "result", "risk", "scope", "search", "side", "sort", "state", "strength",
-      "tier", "tone", "totalFrom", "unit", "why",
+      "basis", "graded", "horizon", "key", "kind", "matchup", "own", "phase", "pick", "result", "scope", "search", "side", "sort",
+      "state", "tone", "unit", "why",
     ])
   }
 }
@@ -143,9 +142,9 @@ extension JSON {
     #expect(try json(GradeArg(trade, nil)) == JSON(#"{"partner":"3","give":["1"],"get":["2"]}"#))
   }
 
-  @Test("Live replies go in as they were sent") func live() throws {
+  @Test("Live replies go in beside what they are for") func live() throws {
     let sent = LiveArg(league: "77", week: 13, at: Timestamp(milliseconds: 5), board: Data(#"{"events":[]}"#.utf8), matchups: Data("[1]".utf8))
-    #expect(try JSON(sent.json()) == JSON(#"{"league":"77","week":13,"at":5,"board":{"events":[]},"schedule":null,"stats":null,"matchups":[1]}"#))
+    #expect(try json(sent) == JSON(#"{"league":"77","week":13,"at":5}"#))
   }
 
   /// Decodes and encodes to itself, and with any field gone doesn't decode.
@@ -160,17 +159,17 @@ extension JSON {
     let game = bracket["winners"]["rounds"].items[0]["games"].items[0]
     let title = JSON.object(["team": game["a"]["team"], "now": game["a"]["win"], "was": .null])
     try same(RoundRecapSlice.self, .object([
-      "name": .string("Semifinals"), "weeks": .array([.number(15)]), "done": .bool(true), "games": .array([game]),
+      "name": .string("Semifinals"), "done": .bool(true), "games": .array([game]),
       "title": .array([title]), "champion": .null,
     ]))
   }
 
   @Test("Loading, jobs and refreshes read as the engine writes them") func loading() throws {
-    try same(LoadedSlice.self, #"{"leagueId":"1","league":"L","season":"2026","week":13,"teams":[{"id":"4","name":"T","owner":"O"}],"me":null,"warnings":["w"],"at":1796000000000,"saved":true}"#)
+    try same(LoadedSlice.self, #"{"leagueId":"1","week":13,"teams":[{"id":"4","name":"T","owner":"O"}],"me":null,"at":1796000000000,"saved":true}"#)
     try same(RefreshSlice.self, #"{"change":"figures","unread":null,"at":1796000000000}"#)
     try same(RefreshSlice.self, #"{"change":"none","unread":1796000000000,"at":null}"#)
-    try same(PollSlice.self, #"{"poll":true,"wake":1796000000000,"settled":false,"from":{"league":"1","week":13,"board":"https://a/b?c=1","schedule":null,"stats":"https://a/s","matchups":null,"every":60000,"gap":30000}}"#)
-    try same(JobSlice.self, #"{"id":"season-1","state":"running","changed":false,"screens":["week","race"],"error":null}"#)
+    try same(PollSlice.self, #"{"poll":true,"wake":1796000000000,"from":{"league":"1","week":13,"board":"https://a/b?c=1","schedule":null,"stats":"https://a/s","matchups":null,"every":60000,"gap":30000},"unread":false}"#)
+    try same(JobSlice.self, #"{"id":"season-1","state":"running","changed":false,"error":null}"#)
     #expect(try json(LoadArg(username: "u", leagueId: "1")) == JSON(#"{"provider":"sleeper","username":"u","leagueId":"1"}"#))
     #expect(try json(Job.revealOdds(.init(week: 3)).arg) == JSON(#"{"week":3}"#))
   }

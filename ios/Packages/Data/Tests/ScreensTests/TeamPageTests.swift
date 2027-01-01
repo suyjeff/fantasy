@@ -41,8 +41,8 @@ import Testing
   @Test("Start or sit answers in the order it was asked, which is how its tray knows itself", arguments: try! Golden.leagues()) func order(_ league: String) throws {
     for asked in try Golden.cases(league, "startSit") {
       let slice = try JSONDecoder().decode(StartSitSlice.self, from: asked.out.data())
-      guard slice.mode == .players, slice.problem == nil else { continue }
       let arg = try JSONDecoder().decode(StartSitArg.self, from: asked.arg.data())
+      guard arg.mode == .players, slice.problem == nil else { continue }
       #expect(slice.options.compactMap(\.players.first?.id) == arg.players)
       #expect(slice.pick == nil || slice.options.contains { $0.key == slice.pick })
     }

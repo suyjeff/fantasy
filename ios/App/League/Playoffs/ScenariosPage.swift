@@ -11,8 +11,6 @@ struct ScenariosPage: View {
     let arg: WhatIfArg
     @Environment(AppModel.self) private var app
     @State private var odds = LeagueWords.Odds.playoffs
-    /// How often each game's worth has been worked out further.
-    @State private var weighed = 0
     /// Whose games besides yours are up. The first with any, until one is chosen.
     @State private var week: Int?
     /// All of yours, where there are more than a few.
@@ -23,7 +21,7 @@ struct ScenariosPage: View {
     var body: some View {
         // `Asked` says why.
         let _ = (odds, week, showsAll, isDown)
-        Asked(league, about: .part(.standings), again: picks, after: weighed) {
+        Asked(league, about: .part(.standings), again: picks, betters: .levers(arg)) {
             // What was up stays until these picks are played out.
             for try await _ in try await league.run(.whatIf(arg)) {}
             return try await league.ask(.whatIf, arg)
@@ -40,10 +38,6 @@ struct ScenariosPage: View {
         .background(Ink.page)
         .navigationTitle("Playoff Scenarios")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: "\(league.round) \(picks)") {
-            // Each game's worth is a help, and the picks work without it.
-            do { for try await _ in try await league.run(.levers(arg)) { weighed += 1 } } catch {}
-        }
     }
 
     private var picks: String { ((arg.picks ?? []).map { "\($0.key)=\($0.winner)" }.sorted() + [(arg.luck ?? .normal).rawValue]).joined(separator: " ") }
@@ -73,7 +67,7 @@ struct ScenariosPage: View {
             Lines(WhatIfWords.rows(slice, odds), spacing: 8) { row in
                 TeamLine(
                     team: row.line.team, detail: LeagueWords.detail(row.line.record, row.line.status),
-                    said: ["\(Spoken.figure(row.figure.text)) \(odds.verb)", row.change.map { "\($0 > 0 ? "up" : "down") \(abs($0))" }]
+                    said: ["\(Spoken.figure(row.figure.text)) \(odds.verb)", row.change.map(WhatIfWords.spoken(change:))]
                 ) {
                     RowFigures(row.figure.text)
                     if let change = row.change { Change(points: change) }
@@ -141,7 +135,7 @@ private struct Everybody: View {
             let scale = room.size.width / Fall.width
             ZStack {
                 trophy(Fall.trophy * scale).position(x: room.size.width / 2, y: room.size.height - Fall.trophy * scale / 2)
-                ForEach(Array(teams.enumerated()), id: \.element.id) { index, team in
+                ForEach(teams.enumerated(), id: \.element.id) { index, team in
                     Crest(team: team, size: fall.place(index, at: 0).size * scale)
                         .modifier(Falling(time: isDown ? fall.length : 0, index: index, fall: fall, scale: scale, room: room.size))
                 }
@@ -204,7 +198,7 @@ private struct OddsCard: View {
             if let share = mine?.figure.n { Meter(share, of: 1, ink: .hero) }
             Beside(spacing: 12) {
                 HStack(spacing: 0) {
-                    Text(count).textRole(.detail).foregroundStyle(Ink.detail).morphs(count).accessibilityHidden(true)
+                    Text(count).detailed().morphs(count).accessibilityHidden(true)
                     if !(arg.picks ?? []).isEmpty {
                         Button { app.whatIf = WhatIfArg(luck: arg.luck) } label: {
                             HStack(spacing: 3) {
@@ -230,7 +224,7 @@ private struct OddsCard: View {
         .padding(.horizontal, Card.inset)
         .padding(.top, 14)
         .padding(.bottom, 16)
-        .ground(.panel, in: RoundedRectangle(cornerRadius: Card.radius, style: .continuous))
+        .ground(.panel, in: Card.shape)
         .onPage()
         .overPage()
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -255,7 +249,7 @@ private struct OddsCard: View {
         .foregroundStyle(Ink.words)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Spoken.sentence([
-            mine.map { "\(Spoken.figure($0.figure.text)) to make the playoffs" }, mine?.change.map { "\($0 > 0 ? "up" : "down") \(abs($0))" }, count,
+            mine.map { "\(Spoken.figure($0.figure.text)) to make the playoffs" }, mine?.change.map(WhatIfWords.spoken(change:)), count,
         ]))
         .accessibilityAddTraits([.isStaticText, .updatesFrequently])
         .accessibilityIdentifier("what if")
@@ -453,7 +447,7 @@ private struct ResultTile: View {
                     case .open:
                         if tone != .neutral { Caret(up: tone == .pos).toned(tone) }
                         Text(yours?.text ?? "–").textRole(.label).toned(tone).contentTransition(.numericText())
-                        Text("if they win").textRole(.detail).foregroundStyle(Ink.detail)
+                        Text("if they win").detailed()
                     case .wins: Text("Picked to win").textRole(.detail)
                     case .loses: Text("Picked to lose").textRole(.detail)
                     }

@@ -39,7 +39,7 @@ struct SettingsTray: View {
     /// The leagues in the app, the open one with a check. Another opens with a tap.
     private var leagues: some View {
         Panel("Leagues") {
-            Lines(app.leagues.all) { saved in
+            Lines(app.leagues.all, id: { $0.id }) { saved in
                 let isOpen = saved.id == app.leagues.openID
                 HStack(spacing: 4) {
                     Button { app.openLeague.wrappedValue = saved.id } label: {

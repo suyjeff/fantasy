@@ -34,7 +34,7 @@ def cut(path: Path) -> bytes:
     # Named as the app asks for it, whatever the family calls this weight.
     for record in font['name'].names:
         if record.nameID == 6:
-            record.string = path.stem.split('MonoLisa-')[-1].join(['MonoLisa-', ''])
+            record.string = 'MonoLisa-' + path.stem.split('MonoLisa-')[-1]
     out = io.BytesIO()
     font.save(out)
     return out.getvalue()

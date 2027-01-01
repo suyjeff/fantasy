@@ -48,12 +48,6 @@ public struct RevealStage: Equatable, Sendable {
 public enum RevealWords {
   /// "Up from 6", "Down from 8", "Held".
   public static func from(_ team: RevealTeam) -> String { team.move == 0 ? "Held" : "\(team.move > 0 ? "Up" : "Down") from \(team.before)" }
-  /// "Beat Plex Sans 126.6–118.5".
-  public static func result(_ team: RevealTeam) -> String? {
-    guard let opponent = team.opponent, let result = team.result, !team.points.isNone else { return nil }
-    let word = result == .win ? "Beat" : result == .loss ? "Lost to" : "Tied"
-    return "\(word) \(opponent.name) \(team.points.text)–\(team.oppPoints.text)"
-  }
   /// "5–2, W 126.6–118.5".
   public static func line(_ team: RevealTeam) -> String {
     let game = team.result.flatMap { result in team.points.isNone ? nil : "\(result.rawValue) \(team.points.text)–\(team.oppPoints.text)" }
@@ -71,7 +65,6 @@ public enum RevealWords {
     }
   }
 
-  public static func reason(_ reason: RevealTeam.Reason) -> String { reason.parts.map(\.text).joined() }
   /// "Sat Young (20.2) for Lawrence (16.4)".
   public static func miss(_ miss: RevealTeam.Mis) -> String {
     "Sat \(miss.sat.short) (\(miss.satPts.text)) for \(miss.started.short) (\(miss.startedPts.text))" + (miss.decisive ? ", which cost the game" : "")

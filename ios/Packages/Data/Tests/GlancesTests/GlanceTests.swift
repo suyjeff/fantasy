@@ -19,7 +19,7 @@ import Testing
       guard let row = week.matchup, let mine = glance.mine, let theirs = glance.theirs else { continue }
       #expect([mine.score, theirs.score] == [row.a.score.value.text, row.b.score.value.text])
       #expect([mine.name, theirs.name] == [row.a.team.name, row.b.team.name])
-      #expect([mine.kind, theirs.kind] == [row.a.score.kind, row.b.score.kind])
+      #expect([mine.kind.rawValue, theirs.kind.rawValue] == [row.a.score.kind.rawValue, row.b.score.kind.rawValue])
       #expect(mine.win == (row.a.win.isNone ? nil : row.a.win.text) && mine.share == row.a.win.n)
     }
   }
@@ -40,7 +40,7 @@ import Testing
   }
 
   @Test("A score with a game on is old in ten minutes, and anything else in a day") func old() {
-    func glance(_ kind: ScoreKind) -> Glance { Glance(title: "Week 13", mine: .init(name: "A", kind: .final, score: "1"), theirs: .init(name: "B", kind: kind, score: "2"), at: sunday) }
+    func glance(_ kind: Glance.Kind) -> Glance { Glance(title: "Week 13", mine: .init(name: "A", kind: .final, score: "1"), theirs: .init(name: "B", kind: kind, score: "2"), at: sunday) }
     #expect(!glance(.live).isOld(sunday.addingTimeInterval(599)) && glance(.live).isOld(sunday.addingTimeInterval(600)))
     #expect(!glance(.proj).isOld(sunday.addingTimeInterval(86399)) && glance(.proj).isOld(sunday.addingTimeInterval(86400)))
     // The widget is drawn again then.

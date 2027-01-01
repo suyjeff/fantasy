@@ -3,7 +3,7 @@
 // page's work queue (searchTradesAsync); a caller that cannot wait runs what is left of it at once (searchTrades).
 
 import type { Analysis } from './analysis'
-import { DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeConfig, type TradeIdea } from './trades'
+import { DEFAULT_TRADE_CONFIG, type TradeConfig, type TradeIdea } from './trades'
 import { askEngine } from './engineClient'
 import { tradeSteps } from './tradeBase'
 import { hurry, runSteps, type Task } from './simRunner'
@@ -16,10 +16,9 @@ export type Searched = { ideas: TradeIdea[]; ms: number }
 
 /** The full effective config and its key, so callers that spell out a default share the entry. */
 const configKey = (config: Partial<TradeConfig>) => {
-  const full: TradeConfig = { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG, ...config }
+  const full: TradeConfig = { ...DEFAULT_TRADE_CONFIG, ...config }
   return { full, key: JSON.stringify(full) }
 }
-const DEFAULT_KEY = configKey({})
 
 const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
@@ -40,7 +39,7 @@ const running = new WeakMap<Record<string, number>, Map<string, Running>>()
 
 /** The search for this analysis and config: already answered, under way, or newly set up (not yet started). */
 const entryFor = (data: LeagueData, analysis: Analysis, config: Partial<TradeConfig>) => {
-  const { full, key } = Object.keys(config).length ? configKey(config) : DEFAULT_KEY
+  const { full, key } = configKey(config)
   let byConfig = cache.get(analysis.market)
   if (!byConfig) cache.set(analysis.market, (byConfig = new Map()))
   const hit = byConfig.get(key)
@@ -78,18 +77,11 @@ const advance = (e: Running, all: boolean, settle: () => void) => {
   return true
 }
 
-/**
- * The trade search for this analysis and config, run once and shared. `cachedOnly` answers only from what has been
- * run already (undefined when it has not), so a view can tell whether it must wait. Without it the search is run to
- * its end at once: what a background run has done already counts. Throws what the search threw.
- */
-export function searchTrades(data: LeagueData, analysis: Analysis, config: Partial<TradeConfig> | undefined, opts: { cachedOnly: true }): Searched | undefined
-export function searchTrades(data: LeagueData, analysis: Analysis, config?: Partial<TradeConfig>, opts?: { cachedOnly?: false }): Searched
-export function searchTrades(data: LeagueData, analysis: Analysis, config: Partial<TradeConfig> = {}, opts: { cachedOnly?: boolean } = {}): Searched | undefined {
-  if (opts.cachedOnly) {
-    const { key } = Object.keys(config).length ? configKey(config) : DEFAULT_KEY
-    return cache.get(analysis.market)?.get(key)
-  }
+/** The search's answer if it has been run already. */
+export const searchedTrades = (analysis: Analysis, config: Partial<TradeConfig> = {}): Searched | undefined => cache.get(analysis.market)?.get(configKey(config).key)
+
+/** The search run to its end at once, from wherever a background run has got to. Throws what the search threw. */
+export const searchTrades = (data: LeagueData, analysis: Analysis, config: Partial<TradeConfig> = {}): Searched => {
   const r = entryFor(data, analysis, config)
   if (r.hit) return r.hit
   const e = r.entry!

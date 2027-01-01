@@ -39,6 +39,10 @@ public final class SavedSlices: Sendable {
       do { try folder.write(Self.name(screen.name, league), head: head, body: body) } catch { AppLog.problem("A screen wasn't kept", error) }
     }
   }
+  /// Lets go of what hasn't been said again in this long: each season, forecast and weight of a league has answers of its own.
+  static let kept: TimeInterval = 30 * 24 * 3600
+  public func tidy(now: Date = Date()) { queue.async { [folder] in folder.prune(before: now.addingTimeInterval(-Self.kept)) } }
+
   /// Returns once everything given so far is on disk.
   public func finish() { queue.sync {} }
 

@@ -27,7 +27,7 @@ import { playGames, plays } from './screens/plays'
 import { player, players, search, settings } from './screens/players'
 import { freeAgents, lineup, roster, startSit, streamers, waiver, waivers } from './screens/team'
 import { compare, deal, dealRoster, editDeal, openTrade, shareTrade, targets, tradeDeal, tradeIdeas } from './screens/trades'
-import { game, matchup, pastWeek, week, widget } from './screens/week'
+import { game, matchup, pastWeek, week } from './screens/week'
 import { acceptReader, build, extras, landed, load, pricer, readNews, readPlays, refresh, save, session, setGrades, setLive, setReads, type Session } from './session'
 import type { ChampionsSlice, DealArg, EspnFound, Grade, GradeWhy, JobKind, LiveArg, LiveFrom, LoadArg, LoadedSlice, PollSlice, RefreshSlice, TradeArg } from './types'
 
@@ -44,7 +44,6 @@ const SCREENS = {
   matchup: screen(matchup, { a: '', b: '', week: null }),
   game: screen(game, { key: '' }),
   plays: screen(plays, {}),
-  widget: screen(widget, {}),
   lineup: screen(lineup, {}),
   startSit: screen(startSit, { mode: 'players', players: [], sets: [] }),
   waivers: screen(waivers, {}),
@@ -59,7 +58,7 @@ const SCREENS = {
   dealRoster: screen(dealRoster, { deal: NO_DEAL, team: '' }),
   compare: screen(compare, { deals: [] }),
   openTrade: screen(openTrade, { text: '' }),
-  shareTrade: screen(shareTrade, { deal: NO_DEAL, to: null, sign: true, note: '' }),
+  shareTrade: screen(shareTrade, { deal: NO_DEAL, to: null, sign: true }),
   power: screen(power, {}),
   standings: screen(standings, {}),
   race: screen(race, {}),
@@ -109,12 +108,9 @@ const open = async (arg: string, onProgress?: OnProgress) => {
   const id = d.me?.user_id
   const out: LoadedSlice = {
     leagueId: d.league.league_id,
-    league: d.league.name,
-    season: d.league.season,
     week: d.state.week,
     teams: d.rosters.map((r) => ({ id: String(r.roster_id), name: teamDisplayName(user.get(r.owner_id ?? ''), r.roster_id), owner: user.get(r.owner_id ?? '')?.display_name ?? 'Unowned' })),
     me: d.rosters.filter((r) => id && (r.owner_id === id || r.co_owners?.includes(id))).map((r) => String(r.roster_id))[0] ?? null,
-    warnings: d.warnings,
     at,
     saved,
   }
@@ -160,17 +156,28 @@ const poll = (): PollSlice => {
   const { poll, wake, settled } = pollFrom(s.data, s.live, now)
   // With no reply landing: kept, for good.
   if (settled && !s.live.settled) setLive({ ...s.live, settled })
-  return { poll, wake, settled, from: liveFrom(s, now) }
+  return { poll, wake, from: liveFrom(s, now), unread: false }
+}
+/** A reply, or null for one that failed or can't be read: it changes nothing, and the others still count. */
+const reply = <T>(text: string): T | null => {
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    return null
+  }
 }
 /**
- * A round of live replies, each as its server sent it, null for one that failed; answers when to ask again. Ones asked
- * for before another league or week was opened are let go.
+ * A round of live replies: ESPN's scoreboard, Sleeper's schedule, its week of stats and the league's matchups, each the text
+ * its server sent, or empty for one that failed. Answers when to ask again. Ones asked for before another league or week was
+ * opened are let go.
  */
-const live = (arg: string) => {
+const live = (arg: string, board: string, schedule: string, stats: string, matchups: string) => {
   const s = session()
-  const { league, week, at, ...r } = JSON.parse(arg) as LiveArg
-  if (league === s.data.league.league_id && week === s.data.state.week) setLive(takeReplies(s.data, s.live, r as LiveReplies, at))
-  return json(poll())
+  const { league, week, at } = JSON.parse(arg) as LiveArg
+  const scores = { stats: reply<LiveReplies['stats']>(stats), matchups: reply<LiveReplies['matchups']>(matchups) }
+  if (league === s.data.league.league_id && week === s.data.state.week)
+    setLive(takeReplies(s.data, s.live, { board: reply(board), schedule: reply(schedule), ...scores }, at))
+  return json({ ...poll(), unread: !!(stats || matchups) && !scores.stats && !scores.matchups } satisfies PollSlice)
 }
 
 // ---------- What you say ----------

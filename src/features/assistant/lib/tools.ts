@@ -19,7 +19,7 @@ import { runSim, runSteps } from '@/engine/simRunner'
 import { describeStanding } from '@/engine/currency'
 import { spanText } from '@/engine/context'
 import { pairSwaps } from '@/engine/swaps'
-import { applyTrade, findTrades, ideaKey, packageGives, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, SUGGESTED_TRADE_CONFIG, type TradeIdea } from '@/engine/trades'
+import { applyTrade, findTrades, ideaKey, packageGives, scoreTrade, scoreTrades, DEFAULT_TRADE_CONFIG, type TradeIdea } from '@/engine/trades'
 import { mostWords, waiverPlan } from '@/engine/waivers'
 import { searchTrades } from '@/engine/search'
 import { tradeBase } from '@/engine/tradeBase'
@@ -191,7 +191,7 @@ const tradeIdeas = (lg: AsgmLeague, rid: number): TradeIdea[] =>
     ? searchTrades(lg.data, lg.analysis).ideas
     : memo(lg, `ideas:${rid}`, () => {
         const others = lg.analysis.teams.filter((t) => t.rosterId !== rid).map((t) => ({ rosterId: t.rosterId, players: t.players }))
-        return findTrades({ ...tradeInput(lg, rid), others, config: { ...DEFAULT_TRADE_CONFIG, ...SUGGESTED_TRADE_CONFIG } })
+        return findTrades({ ...tradeInput(lg, rid), others, config: DEFAULT_TRADE_CONFIG })
       })
 
 const readIdea = (lg: AsgmLeague, idea: TradeIdea, me: number) => {

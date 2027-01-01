@@ -30,9 +30,8 @@ export const playGames = (s: Session): { key: string; event: string; over: boole
 const clockOf = (p: StarterPlay) => `${p.period > 4 ? 'OT' : `Q${p.period}`} ${p.clock}`.trim()
 
 export const plays = (s: Session): PlaysSlice => {
-  const { week } = weekOf(s)
   const sides = sidesOf(s)
-  if (!sides) return { week, mine: null, theirs: null, plays: [], waiting: 0 }
+  if (!sides) return { mine: null, theirs: null, plays: [], waiting: 0 }
   const games = begun(s)
   const read = games.filter((g) => s.plays[g.key])
   const all = once(s, 'plays', () =>
@@ -49,19 +48,16 @@ export const plays = (s: Session): PlaysSlice => {
     return { team: teamRef(s, x.rosterId), points: signed(round2(own.reduce((a, p) => a + p.points, 0))), scores: own.length - big, big }
   }
   return {
-    week,
     mine: total('mine', sides.mine),
     theirs: total('theirs', sides.theirs),
     plays: all.map((p) => ({
       key: p.key,
       side: p.side,
       kind: p.kind,
-      who: p.who.map((x) => ({ player: playerRef(s, x.id), points: signed(x.points) })),
+      who: p.who.map((x) => ({ player: playerRef(s, x.id) })),
       points: signed(p.points),
       what: p.what,
-      game: { key: p.game, team: p.team, score: p.score.join('-') },
       clock: clockOf(p),
-      at: p.at,
       from: p.from,
       to: p.to,
     })),

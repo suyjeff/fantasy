@@ -35,8 +35,8 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ['preseason
   await engine.extras()
   console.log(`\n${name}: script ${app.evaluated.toFixed(1)}, load ${load.toFixed(0)}, build ${build.toFixed(0)}, extras ${(performance.now() - t).toFixed(0)}`)
 
-  // Week and the widget are asked before any job has run.
-  const cold = (['week', 'widget', 'lineup'] as const).map((s) => `${s} ${timed(() => engine.ask(s))[0].toFixed(1)}`)
+  // Week is asked before any job has run.
+  const cold = (['week', 'lineup'] as const).map((s) => `${s} ${timed(() => engine.ask(s))[0].toFixed(1)}`)
   console.log(`  before any job: ${cold.join(', ')}`)
 
   const first = new Map<string, { took: number; arg: string }>()

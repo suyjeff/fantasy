@@ -340,7 +340,6 @@ type ProjectInput = {
   /** Points by week, then roster (weekPoints), for the weeks played. */
   points?: Record<number, Record<number, number>>
   sims?: number
-  seed?: number
 }
 
 type GameOdds = {
@@ -369,7 +368,7 @@ export type BracketOdds = {
  */
 export const projectBracket = (b: Bracket, p: ProjectInput): BracketOdds => {
   const sims = p.sims ?? 4000
-  const rand = normals(rng(p.seed ?? 20251215))
+  const rand = normals(rng(20251215))
   const tau = p.tau ?? 0
   const teams = Object.keys(b.seeds).map(Number)
   const nR = b.rounds.length

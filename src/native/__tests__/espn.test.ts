@@ -32,5 +32,5 @@ it('opens as the same league does from Sleeper', async () => {
   expect(ours.phase).toBe(theirs.phase)
   const said = (w: WeekSlice) => [w.matchup!.a, w.matchup!.b].map((s) => [s.team.name, s.record, s.score, s.left])
   expect(said(ours)).toEqual(said(theirs))
-  expect(JSON.parse(app.engine.ask('settings')) as SettingsSlice).toMatchObject({ provider: 'espn', league: 'Public League', seasons: ['2026', '2025', '2024'], team: { id: espn.team } })
+  expect(JSON.parse(app.engine.ask('settings')) as SettingsSlice).toMatchObject({ league: 'Public League', seasons: ['2026', '2025', '2024'], team: { id: espn.team } })
 }, 30_000)

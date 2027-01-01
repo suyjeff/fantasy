@@ -235,7 +235,7 @@ export const bestLineup = (slots: Slot[], ids: string[], players: PlayerMap, pts
 
 /**
  * Starters who cannot score: an empty slot, or a player with no projection
- * (on bye, or ruled out) who did not score either. Managers fix these before
+ * (on bye, or ruled out). Managers fix these before
  * kickoff far more often than not, so the models read them as a lineup not set
  * yet rather than as the team's real expectation.
  */
@@ -243,14 +243,13 @@ export const deadStarters = (
   slots: Slot[],
   slotted: string[] | undefined,
   proj: Record<string, number>,
-  scored: Record<string, number> = {},
 ): { slot: Slot; id: string | null }[] => {
   if (!slotted?.length) return []
   const out: { slot: Slot; id: string | null }[] = []
   slots.forEach((slot, i) => {
     const id = slotted[i]
     if (!id || id === '0') out.push({ slot, id: null })
-    else if (!((proj[id] ?? 0) > 0) && !((scored[id] ?? 0) > 0)) out.push({ slot, id })
+    else if (!((proj[id] ?? 0) > 0)) out.push({ slot, id })
   })
   return out
 }

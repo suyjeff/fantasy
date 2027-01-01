@@ -19,7 +19,7 @@ struct WeekSectionView: View {
             if let last = week.last { LastPanel(last: last, me: app.me) }
         case .matchup:
             if let row = week.matchup {
-                Opens(.matchup(row.a.team.id, row.b.team.id), said: Spoken.sentence([MatchupHeader.spoken(row), WeekWords.decided(week.decidedBy, over: row.over)]), press: .tile) {
+                Opens(.matchup(row.a.team.id, row.b.team.id), said: Spoken.sentence([MatchupHeader.spoken(row), WeekWords.decided(week.decidedBy)]), press: .tile) {
                     MatchupHeader(row: row)
                 }
                 .onPage()
@@ -43,7 +43,7 @@ struct WeekSectionView: View {
             NextMatchups(games: week.next)
         case .others:
             GroupTitle("Other Matchups")
-            ForEach(Array(week.others.enumerated()), id: \.offset) { _, row in
+            ForEach(week.others.enumerated(), id: \.offset) { _, row in
                 Opens(.matchup(row.a.team.id, row.b.team.id), said: MatchupHeader.spoken(row), press: .tile) {
                     ScorePair(ScoreSide(row.a, in: row), ScoreSide(row.b, in: row), small: true)
                 }
@@ -63,7 +63,7 @@ struct WeekSectionView: View {
 private struct RevealBanner: View {
     let reveal: WeekWords.Reveal
     @Environment(AppModel.self) private var app
-    @Environment(\.revealSpace) private var space
+    @Environment(\.zoomSpace) private var space
 
     var body: some View {
         if let week = reveal.week {
@@ -75,7 +75,7 @@ private struct RevealBanner: View {
             .buttonStyle(.tile)
             .accessibilityLabel(Spoken.sentence([reveal.title, reveal.seen ? "Replay" : reveal.detail]))
             .accessibilityIdentifier("reveal \(week)")
-            .revealSource(in: space)
+            .zoomSource("reveal", in: space)
             .onPage()
         } else {
             RevealTime(title: reveal.title, drops: reveal.detail)
@@ -102,7 +102,7 @@ private struct LastPanel: View {
                 Panel("Week \(last.week) Result") {
                     if let result { Text(result).textRole(.label).toned(tone) }
                 } content: {
-                    PastPair(side(me, last.mine, won: last.result == .win), side(opponent, last.theirs, won: last.result == .loss))
+                    PastPair(ScoreSide(me, last.mine, won: last.result == .win), ScoreSide(opponent, last.theirs, won: last.result == .loss))
                 }
             }
         } else {
@@ -110,12 +110,9 @@ private struct LastPanel: View {
         }
     }
 
-    private func side(_ team: TeamRef, _ score: Slices.Figure, won: Bool) -> ScoreSide {
-        ScoreSide(id: team.id.rawValue, name: team.name, picture: team.picture, mine: team.mine, score: score.text, kind: .final, won: won)
-    }
     private var score: String { "\(last.mine.text)–\(last.theirs.text)" }
-    private var tone: Tone { last.result == .win ? .pos : last.result == .loss ? .neg : .neutral }
-    private var result: String? { last.result.map { $0 == .win ? "You won" : $0 == .loss ? "You lost" : "You tied" } }
+    private var tone: Tone { Tone(last.result) }
+    private var result: String? { last.result.map { "You \($0.word)" } }
 }
 
 extension MoveLine {
@@ -163,7 +160,7 @@ private struct MoveRow: View {
                     RowFigures(worth.text, unit: of, tone: move.tone.drawn)
                 } else {
                     // How old it is.
-                    Text(worth.text).textRole(.detail).foregroundStyle(Ink.detail)
+                    Text(worth.text).detailed()
                 }
             }
         }
@@ -207,7 +204,7 @@ struct PlayingRow: View {
 
     var body: some View {
         PlayerLine(
-            playing.player, detail: playing.line ?? [playing.game, live ? playing.clock : nil].compactMap { $0 }.joined(separator: ", "),
+            playing.player, detail: playing.line ?? facts(playing.game, live ? playing.clock : nil),
             said: [
                 playing.score.spoken, playing.clock, live ? "projected final \(Spoken.figure(playing.expect.text))" : nil, WeekWords.spoken(game: playing.game), playing.line,
             ]
@@ -264,7 +261,7 @@ private struct PlayoffsPanel: View {
         let title = hasGame || playoffs.title.isNone ? nil : playoffs.title.text
         if playoffs.where != nil || title != nil {
             Panel(hasGame ? playoffs.sub : playoffs.heading) {
-                if let place = playoffs.where { Text(place).textRole(.body).fixedSize(horizontal: false, vertical: true) }
+                if let place = playoffs.where { Text(place).prose() }
                 if let title { FigureRow("Title odds", title) }
             }
         }

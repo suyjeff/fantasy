@@ -9,7 +9,7 @@ public enum Card {
   public static let gap: CGFloat = 12
   /// Between boxes that belong together, whose facing corners are nearly square.
   public static let seam: CGFloat = 4
-  static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
+  public static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
 }
 
 /// A section of a page: a card with its title and its content, and the space to the next one.
@@ -158,14 +158,6 @@ public struct SoftLine: View {
   public var body: some View { Rectangle().fill(Ink.words.opacity(0.1)).frame(height: 1).accessibilityHidden(true) }
 }
 
-/// The same between two groups of rows. It waves, so that it isn't taken for the edge of one.
-public struct WavyLine: View {
-  public init() {}
-  public var body: some View {
-    Wave().stroke(Ink.words.opacity(0.16), style: StrokeStyle(lineWidth: 1.8, lineCap: .round)).frame(height: 3.5).padding(.horizontal, 1).accessibilityHidden(true)
-  }
-}
-
 extension View {
   /// A row of a list too long to be one card: each draws its share of it, so only those on screen are made.
   public func cardRow(first: Bool, last: Bool) -> some View {
@@ -179,10 +171,13 @@ extension View {
       .padding(.bottom, last ? Card.gap : 0)
   }
 
+  /// Reads as one thing, said this way.
+  public func said(_ words: String) -> some View { accessibilityElement(children: .ignore).accessibilityLabel(words).accessibilityAddTraits(.isStaticText) }
+
   /// A box of its own on a card.
-  public func boxed(radius: CGFloat = 16) -> some View {
+  public func boxed() -> some View {
     padding(12)
       .frame(maxWidth: .infinity, alignment: .topLeading)
-      .ground(.box, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+      .ground(.box, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
   }
 }

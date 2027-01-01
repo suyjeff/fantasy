@@ -32,20 +32,17 @@ struct ShareTrade: View {
     @State private var picked: Reader?
     @State private var signs = true
     @State private var note = ""
-    @State private var played = 0
     /// As the web's note is (`NOTE_MAX`).
     private static let longest = 90
 
     var body: some View {
+        // `Asked` says why.
+        let _ = note
         let to = reader
-        Asked(league, about: about, again: [AnyHashable(DraftKey(deal)), AnyHashable(to), AnyHashable(signs), AnyHashable(note)], after: played) {
-            try await league.ask(.shareTrade, ShareTradeArg(deal, to: team(to), sign: signs, note: note))
+        Asked(league, about: about, again: [AnyHashable(DraftKey(deal)), AnyHashable(to), AnyHashable(signs)], betters: .leverage(DealsArg([deal]))) {
+            try await league.ask(.shareTrade, ShareTradeArg(deal, to: team(to), sign: signs))
         } content: { slice in
             TrayPage("Share Trade", shows: about) { page(slice) }
-        }
-        .task(id: league.round) {
-            // It stands without what it does to their playoffs.
-            do { for try await _ in try await league.run(.leverage(DealsArg([deal]))) { played += 1 } } catch {}
         }
     }
 
@@ -57,7 +54,7 @@ struct ShareTrade: View {
     private func team(_ reader: Reader) -> TeamID? { if case .team(let id) = reader { id } else { nil } }
 
     @ViewBuilder private func page(_ slice: ShareTradeSlice) -> some View {
-        Sent(slice: slice)
+        Sent(slice: slice, note: TradeWords.note(note))
         Panel {
             VStack(alignment: .leading, spacing: 8) {
                 Beside {
@@ -76,7 +73,7 @@ struct ShareTrade: View {
             }
         }
         PageHead {
-            let message = TradeWords.message(slice)
+            let message = TradeWords.message(slice, note: note)
             if let link = slice.link.flatMap({ URL(string: $0) }) {
                 ShareLink(item: link, message: Text(message)) { Text("Share Link") }.contentAction(main: true, wide: true)
             } else {
@@ -95,20 +92,21 @@ struct ShareTrade: View {
 /// What is sent, as it stands: your note, who gets whom, and what comes of it.
 private struct Sent: View {
     let slice: ShareTradeSlice
+    let note: String?
 
     var body: some View {
         Panel(slice.to.map { "Trade Idea for \($0.name)" } ?? "Trade Idea") {
             VStack(alignment: .leading, spacing: 10) {
                 if let from = slice.from { Text("From \(from)").detailed() }
-                if let note = slice.note { Text("“\(note)”").textRole(.body).fixedSize(horizontal: false, vertical: true) }
+                if let note { Text("“\(note)”").prose() }
                 if slice.sides.count == 2 {
                     TradePair(first: half(slice.sides[0]), second: half(slice.sides[1]))
                 } else {
-                    ForEach(Array(slice.sides.enumerated()), id: \.offset) { _, side in
+                    ForEach(slice.sides.enumerated(), id: \.offset) { _, side in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(side.head).textRole(.label)
                             ForEach(side.players, id: \.player.id) { one in
-                                ListRow(one.player.full, detail: [one.player.pos, one.from.map { "from \($0)" }].compactMap { $0 }.joined(separator: ", ")) {
+                                ListRow(one.player.full, detail: facts(one.player.pos, one.from.map { "from \($0)" })) {
                                     Face(player: one.player, size: 34)
                                 } figures: {
                                     if !one.perWeek.isNone { RowFigures(one.perWeek.text, unit: "pts/wk") }
@@ -127,7 +125,7 @@ private struct Sent: View {
                 }
             }
         }
-        .said(TradeWords.message(slice).replacing("\n", with: ". "))
+        .said(TradeWords.message(slice, note: note ?? "").replacing("\n", with: ". "))
         .accessibilityIdentifier("card")
     }
 

@@ -307,11 +307,14 @@ export const getState = (scope?: Scope) => cachedGet<SleeperState>('/state/nfl',
 export const getUserLeagues = (userId: string, season: string, scope?: Scope) =>
   cachedGet<SleeperLeague[]>(`/user/${userId}/leagues/nfl/${season}`, 30 * MINUTE, { scope })
 
-export const getLeague = (leagueId: string, scope?: Scope) =>
-  cachedGet<SleeperLeague>(`/league/${leagueId}`, 30 * MINUTE, { scope })
+/** A season that is over can't change. Short of the age at which every copy goes (purgeStaleCache). */
+export const PAST_SEASON = 7 * DAY
 
-export const getRosters = (leagueId: string, scope?: Scope) =>
-  cachedGet<SleeperRoster[]>(`/league/${leagueId}/rosters`, 10 * MINUTE, { scope })
+export const getLeague = (leagueId: string, scope?: Scope, ttl = 30 * MINUTE) =>
+  cachedGet<SleeperLeague>(`/league/${leagueId}`, ttl, { scope })
+
+export const getRosters = (leagueId: string, scope?: Scope, ttl = 10 * MINUTE) =>
+  cachedGet<SleeperRoster[]>(`/league/${leagueId}/rosters`, ttl, { scope })
 
 export const getLeagueUsers = (leagueId: string, scope?: Scope) =>
   cachedGet<SleeperUser[]>(`/league/${leagueId}/users`, 30 * MINUTE, { scope })
@@ -327,9 +330,9 @@ const finalKey = (key: string, final: boolean) => (final ? `${key}:final` : key)
 export const asRuled = (ms: SleeperMatchup[]) => (Array.isArray(ms) && ms.some((m) => m.custom_points != null) ? ms.map((m) => (m.custom_points == null ? m : { ...m, points: Math.round(m.custom_points * 100) / 100 })) : ms)
 
 /** Past weeks are immutable so they cache for a day; the live week refreshes often. */
-export const getMatchups = (leagueId: string, week: number, isPast: boolean, scope?: Scope) => {
+export const getMatchups = (leagueId: string, week: number, isPast: boolean, scope?: Scope, ttl = isPast ? DAY : 5 * MINUTE) => {
   const path = `/league/${leagueId}/matchups/${week}`
-  return cachedGet<SleeperMatchup[]>(path, isPast ? 24 * HOUR : 5 * MINUTE, { key: finalKey(BASE + path, isPast), scope }).then(asRuled)
+  return cachedGet<SleeperMatchup[]>(path, ttl, { key: finalKey(BASE + path, isPast), scope }).then(asRuled)
 }
 
 /**
@@ -556,8 +559,8 @@ type RawTransaction = {
  * One week's transactions: trades, waiver claims, free-agent pickups. Small,
  * and a finished week never changes, so past weeks cache for a day.
  */
-export const getTransactions = (leagueId: string, week: number, isPast: boolean, scope?: Scope) =>
-  cachedGet<RawTransaction[], SleeperTransaction[]>(`/league/${leagueId}/transactions/${week}`, isPast ? 24 * HOUR : 10 * MINUTE, {
+export const getTransactions = (leagueId: string, week: number, isPast: boolean, scope?: Scope, ttl = isPast ? DAY : 10 * MINUTE) =>
+  cachedGet<RawTransaction[], SleeperTransaction[]>(`/league/${leagueId}/transactions/${week}`, ttl, {
     scope,
     key: finalKey(`tx3:${leagueId}:${week}`, isPast),
     transform: (raw) =>

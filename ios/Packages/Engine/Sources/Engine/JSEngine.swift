@@ -83,9 +83,11 @@ public actor JSEngine {
   /// The league's champions, from every season Sleeper still links to this one.
   public func champions() async throws -> ChampionsSlice { try Self.read(await later("champions")) }
 
-  /// Takes in a round of live replies; answers when to ask again.
+  /// Takes in a round of live replies, each as it was sent and empty for one that failed; answers when to ask again.
   public func live(_ replies: LiveArg) throws -> PollSlice {
-    try Self.read(opened().ask("live", .text(String(decoding: replies.json(), as: UTF8.self))))
+    let text = { (reply: Data?) in Script.Value.text(String(decoding: reply ?? Data(), as: UTF8.self)) }
+    return try Self.read(
+      opened().ask("live", .text(Self.json(replies)), text(replies.board), text(replies.schedule), text(replies.stats), text(replies.matchups)))
   }
   public func poll() throws -> PollSlice { try Self.read(opened().ask("poll")) }
 

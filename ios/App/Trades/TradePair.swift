@@ -170,7 +170,7 @@ struct Drops: View {
             Panel(title) {
                 HStack(spacing: 12) {
                     Overlapped(Array(players.prefix(3))) { Face(player: $0, size: 30, marked: false) }
-                    Text(TradeWords.names(players)).textRole(.body).fixedSize(horizontal: false, vertical: true)
+                    Text(TradeWords.names(players)).prose()
                 }
                 .said(TradeWords.names(players))
             }

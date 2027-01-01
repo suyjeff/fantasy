@@ -13,11 +13,12 @@ extension Font {
   /// For the few places that take a font and not a view. They read `legibilityWeight` themselves.
   public static func role(_ role: TypeRole, quiet: Bool = false, bold: Bool) -> Font {
     let weight = quiet ? .regular : role.weight
-    let bought = role.face == .mono && DesignFonts.hasFigures
-    let name = (role.face == .mono && !bought ? .text : role.face).postScriptName(bold ? weight.heavier : weight)
+    let face = role.face == .mono && !DesignFonts.hasFigures ? .text : role.face
+    let name = face.postScriptName(bold ? weight.heavier : weight)
     // MonoLisa's digits are a little smaller than Allo's at one size, and much wider.
-    let font = Font.custom(name, size: bought ? role.size * 0.97 : role.size, relativeTo: role.style.system)
-    return role.isFigure && !bought ? font.monospacedDigit() : font
+    let font = Font.custom(name, size: face == .mono ? role.size * 0.97 : role.size, relativeTo: role.style)
+    // Allo's even digits, only where figures stand over one another: a foot on the 1 looks like another typeface in "Week 13".
+    return role.face != face ? font.monospacedDigit() : font
   }
 }
 
@@ -31,13 +32,14 @@ private struct RoleFont: ViewModifier {
   }
 }
 
-extension TypeRole.Style {
-  var system: Font.TextStyle {
+extension TypeRole {
+  /// The system text style it grows with.
+  var style: Font.TextStyle {
     switch self {
-    case .largeTitle: .largeTitle
-    case .title2: .title2
-    case .body: .body
-    case .footnote: .footnote
+    case .hero: .largeTitle
+    case .large: .title2
+    case .title, .body, .figure: .body
+    case .detail, .label, .smallFigure: .footnote
     }
   }
 }

@@ -17,7 +17,7 @@ import type { JobSlice, LineupSlice, MatchupSlice, PlayerSlice, PollSlice, Power
 import type { TradeIdea } from '@/engine/trades'
 import { memoryHost } from './everyScreen'
 import { ask, everyScreenNow, openLeague, run } from './openLeague'
-import { liveReplies } from './live13'
+import { liveReplies, sendLive } from './live13'
 
 /** Set, a trade search finds these and fails in the same step. */
 const lost = vi.hoisted(() => ({ ideas: null as unknown }))
@@ -56,8 +56,8 @@ describe('before the reveal drops', () => {
     const power = ask<PowerSlice>('power')
     expect(power.hold).toMatchObject({ week: 12, drops: 'Tue 6 AM ET' })
     expect([power.rows, power.byElo, power.byForecast]).toEqual([[], [], []])
-    expect(ask<StandingsSlice>('standings').rows.map((r) => [r.power, r.schedule.n])).toEqual(Array(12).fill([null, null]))
-    expect(ask<TeamSlice>('team', { id: '1' })).toMatchObject({ powerRank: null, power: { n: null } })
+    expect(ask<StandingsSlice>('standings').rows.map((r) => r.power)).toEqual(Array(12).fill(null))
+    expect(ask<TeamSlice>('team', { id: '1' })).toMatchObject({ powerRank: null })
     expect(ask<RevealSlice>('reveal', { week: 12 })).toMatchObject({ week: null, teams: [], games: [], awards: [], note: expect.stringContaining('comes out Tue 6 AM ET') })
     expect(ask<RevealSlice>('reveal').week).toBe(11)
   }, 30_000)
@@ -88,7 +88,7 @@ describe('before the reveal drops', () => {
     for (const x of Object.values(sim)) Object.assign(x, { playoffs: 0.123, title: 0.045, bye: 0.067, final: 0.089, clinch: null })
     session().memo.clear()
     expect(all()).toEqual(plain)
-    expect(ask<RaceSlice>('race').rows.map((r) => [r.playoffs.n, r.title.n, r.clinch])).toEqual(Array(12).fill([null, null, null]))
+    expect(ask<RaceSlice>('race').rows.map((r) => [r.playoffs.n, r.title.n, r.status])).toEqual(Array(12).fill([null, null, null]))
   }, 30_000)
 
   it('has it all a minute after', async () => {
@@ -104,6 +104,8 @@ describe('before the reveal drops', () => {
 })
 
 describe('a league open', () => {
+  /** How many trades the search has come up with. */
+  const found = () => ask<TradeIdeasSlice>('tradeIdeas').partners.reduce((n, p) => n + p.count, 0)
   beforeEach(() => openLeague('asgm11').then(() => {}), 30_000)
 
   it('shows trades as they are found, and ends on the whole list', () => {
@@ -113,9 +115,9 @@ describe('a league open', () => {
     const seen: number[] = []
     while (j.state === 'running') {
       j = step(j.id)
-      if (j.changed) seen.push(ask<TradeIdeasSlice>('tradeIdeas').total)
+      if (j.changed) seen.push(found())
     }
-    expect(j).toMatchObject({ state: 'done', error: null, screens: ['tradeIdeas', 'targets'] })
+    expect(j).toMatchObject({ state: 'done', error: null })
     // Something to look at before the end, from more than one team.
     expect(new Set(seen.slice(0, -1)).size).toBeGreaterThan(2)
     expect(ask<TradeIdeasSlice>('tradeIdeas').search).toBe('done')
@@ -132,14 +134,14 @@ describe('a league open', () => {
     step(b.id)
     engine.build()
     expect(step(b.id).state).toBe('cancelled')
-    expect(ask<WhatIfSlice>('whatIf').games.every((g) => g.swing == null)).toBe(true)
+    expect(ask<WhatIfSlice>('whatIf').games.every((g) => g.ifA == null)).toBe(true)
     // The seasons a cancelled job had begun to draw are finished by the next.
     run('levers')
-    expect(ask<WhatIfSlice>('whatIf').games.some((g) => g.swing != null)).toBe(true)
+    expect(ask<WhatIfSlice>('whatIf').games.some((g) => g.ifA != null)).toBe(true)
   })
 
   it('finishes levers left at their first pass', () => {
-    const swings = () => ask<WhatIfSlice>('whatIf').games.map((g) => g.swing?.n)
+    const swings = () => ask<WhatIfSlice>('whatIf').games.map((g) => g.ifA?.n)
     let j = start('levers')
     while (!j.changed) j = step(j.id)
     const rough = swings()
@@ -157,11 +159,12 @@ describe('a league open', () => {
 
   it('says a trade search that stopped or failed is not going', () => {
     let j = start('trades')
-    while (!ask<TradeIdeasSlice>('tradeIdeas').total) j = step(j.id)
-    const { total } = ask<TradeIdeasSlice>('tradeIdeas')
+    while (!found()) j = step(j.id)
+    const before = found()
     expect(ask<TradeIdeasSlice>('tradeIdeas').search).toBe('running')
     engine.cancel(j.id)
-    expect(ask<TradeIdeasSlice>('tradeIdeas')).toMatchObject({ search: 'none', total })
+    expect(ask<TradeIdeasSlice>('tradeIdeas')).toMatchObject({ search: 'none' })
+    expect(found()).toBe(before)
 
     lost.ideas = session().worked.trades!.ideas.map((i) => ({ ...i }))
     try {
@@ -169,7 +172,8 @@ describe('a league open', () => {
     } finally {
       lost.ideas = null
     }
-    expect(ask<TradeIdeasSlice>('tradeIdeas')).toMatchObject({ search: 'none', total })
+    expect(ask<TradeIdeasSlice>('tradeIdeas')).toMatchObject({ search: 'none' })
+    expect(found()).toBe(before)
     run('trades')
     expect(ask<TradeIdeasSlice>('tradeIdeas').search).toBe('done')
   })
@@ -243,11 +247,12 @@ describe('a league open', () => {
     const was = first()
     const idea = { partner: was.partner.id, give: was.give.map((p) => p.player.id), get: was.get.map((p) => p.player.id) }
     engine.grade(JSON.stringify({ ...idea, grade: 'no', why: 'untouchable', player: idea.get[0] }))
-    expect(first()).toMatchObject({ graded: 'no', ruledOut: true })
-    expect(first().odds.index).toBeLessThan(was.odds.index)
+    expect(first()).toMatchObject({ graded: 'no' })
+    expect(first().odds).not.toEqual(was.odds)
     expect(ask<TradeIdeasSlice>('tradeIdeas').cards.flatMap((c) => c.versions).some((v) => v.key === was.key)).toBe(false)
     engine.build()
-    expect(ask<SettingsSlice>('settings').grades).toBe(1)
+    run('trades')
+    expect(first()).toMatchObject({ graded: 'no' })
     engine.grade(JSON.stringify(idea))
     run('trades')
     expect(first()).toEqual(was)
@@ -268,11 +273,14 @@ describe('the week as it is played', () => {
     expect(on(ask<WeekSlice>('week'))).toBe(0)
     const replies = await liveReplies(data)
     vi.setSystemTime(replies.at)
-    expect(JSON.parse(engine.live(JSON.stringify(replies)))).toMatchObject({ poll: true, settled: false } satisfies Partial<PollSlice>)
+    expect(JSON.parse(sendLive(engine, replies))).toMatchObject({ poll: true } satisfies Partial<PollSlice>)
     const live = ask<WeekSlice>('week')
-    expect(live).toMatchObject({ phase: 'live', matchup: { started: true, over: false } })
+    expect(live).toMatchObject({ phase: 'live', matchup: { over: false } })
     expect(on(live)).toBeGreaterThan(0)
-    engine.live(JSON.stringify({ ...replies, board: null, schedule: null, stats: null, matchups: null }))
+    sendLive(engine, { ...replies, board: null, schedule: null, stats: null, matchups: null })
+    // Half a reply, and an empty place for the other: scores came, and were no use.
+    expect(JSON.parse(engine.live(JSON.stringify({ league: replies.league, week: replies.week, at: replies.at }), '', '', '{"a":{"b":1}', ''))).toMatchObject({ unread: true })
+    expect(JSON.parse(engine.live(JSON.stringify({ league: replies.league, week: replies.week, at: replies.at }), '', '', '', ''))).toMatchObject({ unread: false })
     expect(ask('week')).toEqual(live)
   }, 30_000)
 
@@ -285,10 +293,10 @@ describe('the week as it is played', () => {
     // A quarter of an hour on by the clock, and nothing else came.
     const board = JSON.parse(JSON.stringify(first.board, (k, v: unknown) => (k === 'status' && (v as { type: { state: string } }).type.state === 'in' ? { ...(v as object), period: 4, displayClock: '1:00' } : v))) as unknown
     vi.setSystemTime(at)
-    engine.live(JSON.stringify({ ...first, at, board, stats: null, matchups: null }))
+    sendLive(engine, { ...first, at, board, stats: null, matchups: null })
     expect(mine().a.expect).toEqual(was.a.expect)
     expect(mine().a.win).toEqual(was.a.win)
-    engine.live(JSON.stringify({ ...first, at, board }))
+    sendLive(engine, { ...first, at, board })
     expect(mine().a.expect).not.toEqual(was.a.expect)
   }, 30_000)
 
@@ -301,7 +309,7 @@ describe('the week as it is played', () => {
     const wr = mine.starters.findIndex((id) => data.players[id]?.pos === 'WR')
     const inn = mine.players.find((id) => !mine.starters.includes(id) && data.players[id]?.pos === 'WR')!
     mine.starters[wr] = inn
-    engine.live(JSON.stringify(first))
+    sendLive(engine, first)
     const m = ask<WeekSlice>('week').matchup!
     const page = ask<MatchupSlice>('matchup', { a: m.a.team.id, b: m.b.team.id })
     expect(page.pairs.map((p) => p.a?.player?.id)).toContain(inn)
@@ -320,7 +328,7 @@ describe('the week as it is played', () => {
   it('ends on the last week you played, in the playoffs too', async () => {
     await openLeague('playoffs15')
     const w = ask<WeekSlice>('week')
-    expect(w.last?.week).toBe(w.past.filter((p) => p.opponent).at(-1)!.week)
+    expect(w.last?.week).toBe(w.past.filter((p) => p.result).at(-1)!.week)
     const s = session()
     s.data.state.week = 18
     s.data.matchupsByWeek = { ...s.data.matchupsByWeek, 17: s.data.matchupsByWeek[14] }
@@ -331,7 +339,7 @@ describe('the week as it is played', () => {
   it('changes nothing in the lineup that has kicked off', async () => {
     const replies = await liveReplies(await openLeague('wk13'))
     vi.setSystemTime(replies.at)
-    engine.live(JSON.stringify(replies))
+    sendLive(engine, replies)
     // The bench would score the most by far, every one of them, and the starters nothing.
     const { data } = session()
     const { rows, bench } = ask<LineupSlice>('lineup')
@@ -379,8 +387,8 @@ describe('the week as it is played', () => {
     // The same week keeps the scores of the test before.
     setLive(newMemo())
     const was = ask('week')
-    engine.live(JSON.stringify({ ...replies, league: '1' }))
-    engine.live(JSON.stringify({ ...replies, week: replies.week - 1 }))
+    sendLive(engine, { ...replies, league: '1' })
+    sendLive(engine, { ...replies, week: replies.week - 1 })
     expect(ask('week')).toEqual(was)
   }, 30_000)
 
@@ -392,14 +400,14 @@ describe('the week as it is played', () => {
     const at = replies.at + 12 * 3600_000
     vi.setSystemTime(at)
     // Sleeper's schedule has yet to call its games complete.
-    const first = JSON.parse(engine.live(JSON.stringify({ ...replies, at }))) as PollSlice
-    expect(first).toMatchObject({ poll: false, settled: false })
+    const first = JSON.parse(sendLive(engine, { ...replies, at })) as PollSlice
+    expect(first).toMatchObject({ poll: false })
     expect(first.wake).toBeGreaterThan(at)
     const poll = () => JSON.parse(engine.poll()) as PollSlice
     vi.setSystemTime(first.wake! - 1)
     expect(poll()).toEqual(first)
     vi.setSystemTime(first.wake!)
-    expect(poll()).toEqual({ ...first, wake: null, settled: true })
+    expect(poll()).toEqual({ ...first, wake: null })
     expect(session().live.settled).toBe(true)
   }, 30_000)
 

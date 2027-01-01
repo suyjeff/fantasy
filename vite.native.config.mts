@@ -13,6 +13,8 @@ export default defineConfig({
   // its grades nowhere (src/yours/grades.ts), so it needs no grades address.
   envPrefix: 'FF_NATIVE_',
   mode: 'production',
+  // JavaScriptCore has none of these: what the page does with them is cut out.
+  define: { indexedDB: 'undefined', window: 'undefined', document: 'undefined' },
   resolve: { alias: { '@': at('./src') } },
   build: {
     outDir: at('./ios/Packages/Engine/Sources/Engine/Resources'),

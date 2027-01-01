@@ -18,10 +18,8 @@ public struct ScoringPlay: Codable, Equatable, Sendable, Identifiable {
   public var points: Figure
   /// "40-yd TD catch".
   public var what: String
-  public var game: Game
   /// "Q2 11:27".
   public var clock: String
-  @Nullable public var at: Timestamp?
   /// Where the ball was snapped, or kicked from, and where the play ended: a touchdown ends past 100.
   public var from: FieldSpot
   public var to: FieldSpot
@@ -34,19 +32,11 @@ public struct ScoringPlay: Codable, Equatable, Sendable, Identifiable {
   }
   public struct Who: Codable, Equatable, Sendable {
     public var player: PlayerRef
-    public var points: Figure
-  }
-  public struct Game: Codable, Equatable, Sendable {
-    public var key: GameID
-    /// The scorer's team, and the score after the play with his team first.
-    public var team: String
-    public var score: String
   }
 }
 
 /// The week's scores and big plays by the starters of your matchup, from the games `readPlays` has read.
 public struct PlaysSlice: Codable, Equatable, Sendable {
-  public var week: Int
   /// Nil when you have no matchup this week.
   @Nullable public var mine: Side?
   @Nullable public var theirs: Side?

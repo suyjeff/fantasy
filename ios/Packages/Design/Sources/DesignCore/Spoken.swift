@@ -7,7 +7,7 @@ public enum Spoken {
     let text = shown.trimmingCharacters(in: .whitespaces)
     if text.isEmpty || text == "–" || text == "—" || text == "…" { return "no figure" }
     var out = text
-    for (sign, word) in [("−", "minus "), ("+", "plus "), (">", "over "), ("<", "under "), ("→", "heading for ")] where out.hasPrefix(sign) {
+    for (sign, word) in [("−", "minus "), ("+", "plus "), (">", "over "), ("<", "under "), ("→", "heading for "), ("±", "plus or minus ")] where out.hasPrefix(sign) {
       out = word + out.dropFirst(sign.count).trimmingCharacters(in: .whitespaces)
       break
     }
