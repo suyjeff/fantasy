@@ -1,0 +1,4 @@
+Xcode 27.2
+Build version 27B52
+iPhone 17, iOS 27.2
+Only WeekTests/testStates WeekTests/testSuperflex WeekTests/testThursday WeekTests/testTwentyTaps WeekTests/testWhole WeekTests/testYourRead

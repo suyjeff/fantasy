@@ -1,0 +1,342 @@
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Tokens/Motion.swift:66:14: warning: capture of non-Sendable type 'ID.Type' in an isolated closure [#SendableMetatypes]
+   |              `- warning: capture of non-Sendable type 'ID.Type' in an isolated closure [#SendableMetatypes]
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/PlayField.swift:136:65: warning: main actor-isolated static property 'radius' can not be referenced from a nonisolated context
+    |                                                                 `- warning: main actor-isolated static property 'radius' can not be referenced from a nonisolated context
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/PlayField.swift:136:84: warning: main actor-isolated static property 'verge' can not be referenced from a nonisolated context
+    |                                                                                    `- warning: main actor-isolated static property 'verge' can not be referenced from a nonisolated context
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/Caret.swift:13:63: warning: main actor-isolated property 'scale' can not be referenced from a Sendable closure
+   |                                                               `- warning: main actor-isolated property 'scale' can not be referenced from a Sendable closure
+/Users/runner/work/fantasy/fantasy/ios/Packages/Data/Sources/TestLeagues/TestLeague.swift:33:82: warning: converting non-Sendable function value to '@Sendable (URL, FetchReply) -> FetchReply' may introduce data races
+   |                                                                                  `- warning: converting non-Sendable function value to '@Sendable (URL, FetchReply) -> FetchReply' may introduce data races
+/Users/runner/work/fantasy/fantasy/ios/App/Gallery/TypePage.swift:18:121: warning: 'appendInterpolation' is deprecated: Localized string interpolation produces an unlocalized, debug description for this type of value. Use a type supported by LocalizedStringKey.StringInterpolation or initialize a LocalizedStringResource instead with an interpolated value that conforms to CustomLocalizedStringResourceConvertible. [#DeprecatedDeclaration]
+   |                                                                                                                         `- warning: 'appendInterpolation' is deprecated: Localized string interpolation produces an unlocalized, debug description for this type of value. Use a type supported by LocalizedStringKey.StringInterpolation or initialize a LocalizedStringResource instead with an interpolated value that conforms to CustomLocalizedStringResourceConvertible. [#DeprecatedDeclaration]
+2027-01-01 21:29:35.810 appintentsmetadataprocessor[12667:40775] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+** TEST BUILD SUCCEEDED **
+Test Case '-[UITests.WeekTests testStates]' started.
+<unknown>:0: warning: -[UITests.WeekTests testStates] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testStates] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testStates]' passed (121.362 seconds).
+Test Case '-[UITests.WeekTests testSuperflex]' started.
+<unknown>:0: warning: -[UITests.WeekTests testSuperflex] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testSuperflex] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testSuperflex]' passed (31.313 seconds).
+Test Case '-[UITests.WeekTests testThursday]' started.
+<unknown>:0: warning: -[UITests.WeekTests testThursday] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testThursday] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testThursday]' passed (25.004 seconds).
+Test Case '-[UITests.WeekTests testTwentyTaps]' started.
+<unknown>:0: warning: -[UITests.WeekTests testTwentyTaps] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testTwentyTaps] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testTwentyTaps]' passed (143.286 seconds).
+Test Case '-[UITests.WeekTests testWhole]' started.
+<unknown>:0: warning: -[UITests.WeekTests testWhole] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testWhole] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testWhole]' passed (236.403 seconds).
+Test Case '-[UITests.WeekTests testYourRead]' started.
+<unknown>:0: warning: -[UITests.WeekTests testYourRead] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testYourRead] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testYourRead]' passed (89.355 seconds).
+** TEST EXECUTE SUCCEEDED **
+
+Copy /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/Widgets.appex (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -remove-static-executable /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/Widgets.appex /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns
+/Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -D -S -no_atom_info /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/Widgets.appex/__preview.dylib -o /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex/__preview.dylib/Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -D -S -no_atom_info /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/Widgets.appex/Widgets.debug.dylib -o /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex/Widgets.debug.dylib/Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -D -S -no_atom_info /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/Widgets.appex/Widgets -o /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex/Widgets
+ProcessInfoPlistFile /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Info.plist /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/empty-CeeEmCee.plist (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-infoPlistUtility /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/empty-CeeEmCee.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/assetcatalog_generated_info.plist -scanforprivacyfile /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Design_Design.bundle -scanforprivacyfile /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Engine_Engine.bundle -scanforprivacyfile /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex -o /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Info.plist
+
+ExtractAppIntentsMetadata (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.38Bdhm/Metal.xctoolchain --module-name CeeEmCee --sdk-root /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk --xcode-version 27B52 --platform-family iOS --deployment-target 27.0 --bundle-identifier com.sujeff.ceeemcee --output /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app --target-triple arm64-apple-ios27.0-simulator --binary-file /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/CeeEmCee --dependency-file /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/Objects-normal/arm64/CeeEmCee_dependency_info.dat --stringsdata-file /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/Objects-normal/arm64/CeeEmCee.SwiftFileList --metadata-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/CeeEmCee.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/CeeEmCee.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/Objects-normal/arm64/CeeEmCee.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2027-01-01 21:27:38.023 appintentsmetadataprocessor[11837:37582] Starting App Intents metadata extraction
+2027-01-01 21:27:38.311 appintentsmetadataprocessor[11837:37582] Extracted no relevant App Intents symbols, skipping writing output
+
+CopySwiftLibs /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/CeeEmCee.debug.dylib --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Frameworks --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/SystemExtensions --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.38Bdhm/Metal.xctoolchain --toolchain /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ValidateEmbeddedBinary /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/usr/bin/embeddedBinaryValidationUtility /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/PlugIns/Widgets.appex -info-plist-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Info.plist
+
+AppIntentsSSUTraining (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Info.plist --temp-dir-path /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/ssu --bundle-id com.sujeff.ceeemcee --product-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app --extracted-metadata-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Metadata.appintents --metadata-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/CeeEmCee.DependencyMetadataFileList --source-file /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Info.plist --archive-ssu-assets
+2027-01-01 21:27:38.439 appintentsnltrainingprocessor[11846:37607] Parsing options for appintentsnltrainingprocessor
+2027-01-01 21:27:38.440 appintentsnltrainingprocessor[11846:37607] Starting AppIntents SSU YAML Generation
+2027-01-01 21:27:38.441 appintentsnltrainingprocessor[11846:37607] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app
+
+Validate /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-validationUtility /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /usr/bin/touch -c /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app
+
+ProcessInfoPlistFile /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Info.plist /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/empty-UITests.plist (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-infoPlistUtility /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/empty-UITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Info.plist
+
+Ld /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/UITests normal (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios27.0-simulator -bundle -isysroot /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -O0 -Xlinker -no_warn_duplicate_libraries -L/Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks -filelist /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.LinkFileList -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.swiftmodule -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -o /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/UITests
+
+ExtractAppIntentsMetadata (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.38Bdhm/Metal.xctoolchain --module-name UITests --sdk-root /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk --xcode-version 27B52 --platform-family iOS --deployment-target 27.0 --bundle-identifier com.sujeff.ceeemcee.uitests --output /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest --target-triple arm64-apple-ios27.0-simulator --binary-file /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/UITests --dependency-file /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests_dependency_info.dat --stringsdata-file /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.SwiftFileList --metadata-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/UITests.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/UITests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2027-01-01 21:29:35.653 appintentsmetadataprocessor[12667:40775] Starting App Intents metadata extraction
+2027-01-01 21:29:35.810 appintentsmetadataprocessor[12667:40775] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+CopySwiftLibs /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/UITests --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Frameworks --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/PlugIns --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/SystemExtensions --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.38Bdhm/Metal.xctoolchain --toolchain /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Info.plist --temp-dir-path /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/ssu --bundle-id com.sujeff.ceeemcee.uitests --product-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest --extracted-metadata-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Metadata.appintents --metadata-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/UITests.DependencyMetadataFileList --source-file /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Info.plist --archive-ssu-assets
+2027-01-01 21:29:37.001 appintentsnltrainingprocessor[12858:41379] Parsing options for appintentsnltrainingprocessor
+2027-01-01 21:29:37.004 appintentsnltrainingprocessor[12858:41379] Starting AppIntents SSU YAML Generation
+2027-01-01 21:29:37.061 appintentsnltrainingprocessor[12858:41379] No AppShortcuts found - Skipping.
+
+MkDir /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /bin/mkdir -p /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app
+
+CopyPlistFile /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/Info.plist /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-copyPlist --validate --convert xml1 --macro-expansion WRAPPEDPRODUCTNAME UITests-Runner --macro-expansion WRAPPEDPRODUCTBUNDLEIDENTIFIER com.sujeff.ceeemcee.uitests.xctrunner --macro-expansion TESTPRODUCTNAME UITests --macro-expansion TESTPRODUCTBUNDLEIDENTIFIER com.sujeff.ceeemcee.uitests --copy-value UIDeviceFamily /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Info.plist --outdir /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app -- /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist
+
+CopyAndPreserveArchs /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/UITests-Runner (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/XCTRunner -output /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/UITests-Runner -extract arm64
+
+Copy /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PkgInfo /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app
+
+RegisterExecutionPolicyException /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest
+
+Touch /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /usr/bin/touch -c /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest
+
+PruneExplicitPrecompiledModules /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/fantasy/fantasy/build/SDKExplicitPrecompiledModules
+
+** TEST BUILD SUCCEEDED **
+
+
+    t =    38.77s Find the "model" Any
+    t =    40.02s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    40.50s Added attachment named 'player-read-light'
+    t =    40.50s Find the "shows player/4034" StaticText
+    t =    40.76s Find the "shows player/4034" StaticText
+    t =    41.02s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    41.45s Added attachment named 'player-read-light-full'
+    t =    41.45s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    41.70s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    48.90s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788908864.599)
+    t =    49.08s Find the "your-read" Slider
+    t =    49.28s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788908864.599)
+    t =    49.45s Find the "your-read" Slider
+    t =    49.63s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793473600.596)
+    t =    49.81s Find the "Your Projection" StaticText
+    t =    50.02s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793473600.596)
+    t =    50.21s Find the "Your Projection" StaticText
+    t =    50.40s Find the "Your Projection" StaticText
+    t =    50.59s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793470720.586)
+    t =    50.79s Find the "Points by Week" StaticText
+    t =    50.98s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793470720.586)
+    t =    51.15s Find the "Points by Week" StaticText
+    t =    51.32s Find the "Points by Week" StaticText
+    t =    51.51s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788903264.574)
+    t =    51.71s Find the "shows player/4034" StaticText
+    t =    51.87s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793467840.589)
+    t =    52.06s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    52.22s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793467840.589)
+    t =    52.42s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    52.59s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793467840.589)
+    t =    52.77s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    52.93s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793467840.589)
+    t =    53.13s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    53.30s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793467840.589)
+    t =    53.50s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    53.69s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    53.85s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    54.02s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    54.21s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    54.39s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    54.55s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    54.75s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    54.92s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    55.07s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    55.26s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    55.44s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    55.63s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    55.81s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    55.97s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    56.14s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    56.32s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    56.49s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    56.69s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    56.86s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    57.04s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    57.22s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    57.41s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    57.61s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    57.78s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    57.94s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.11s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.30s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.49s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.69s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.88s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    59.06s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    59.24s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    59.41s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    59.60s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    59.86s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788908864.599)
+    t =    60.08s Find the "your-read" Slider
+    t =    60.26s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788908864.599)
+    t =    60.43s Find the "your-read" Slider
+    t =    60.65s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788908864.599)
+    t =    60.84s Find the "your-read" Slider
+    t =    61.00s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788908864.599)
+    t =    61.22s Find the "your-read" Slider
+    t =    61.47s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788908864.599)
+    t =    61.67s Find the "your-read" Slider
+    t =    61.89s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788908864.599)
+    t =    62.08s Find the "your-read" Slider
+    t =    62.26s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788908864.599)
+    t =    62.48s Find the "your-read" Slider
+    t =    62.71s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793472320.607)
+    t =    62.88s Find the "19.6" StaticText
+    t =    63.08s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793471840.609)
+    t =    63.27s Find the "18.6" StaticText
+    t =    63.51s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5793471200.611)
+    t =    63.71s Find the "RB4" StaticText
+    t =    63.92s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788898144.648)
+    t =    64.15s Find the "Yours, −25%" StaticText
+    t =    64.37s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788898144.648)
+    t =    64.61s Find the "Yours, −25%" StaticText
+    t =    64.76s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788898144.648)
+    t =    64.96s Find the "Yours, −25%" StaticText
+    t =    65.14s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788898144.648)
+    t =    65.38s Find the "Yours, −25%" StaticText
+    t =    65.57s Find the Any (Descendant with identity binding to AX element pid: 32623, elementOrHash.elementID: 5788898144.648)
+    t =    65.76s Find the "Yours, −25%" StaticText
+    t =    65.97s Find the "Yours, −25%" StaticText
+    t =    66.17s Find the "Yours, −25%" StaticText
+    t =    66.39s Find the "Yours, −25%" StaticText
+    t =    66.62s Find the "Yours, −25%" StaticText
+    t =    66.82s Find the "Yours, −25%" StaticText
+    t =    67.04s Find the "Yours, −25%" StaticText
+    t =    67.32s Find the "Yours, −25%" StaticText
+    t =    67.60s Find the "Yours, −25%" StaticText
+    t =    67.81s Find the "Yours, −25%" StaticText
+    t =    68.02s Find the "Yours, −25%" StaticText
+    t =    68.21s Find the "Yours, −25%" StaticText
+    t =    68.40s Find the "Yours, −25%" StaticText
+    t =    68.58s Find the "Yours, −25%" StaticText
+    t =    68.78s Find the "Yours, −25%" StaticText
+    t =    68.98s Find the "Yours, −25%" StaticText
+    t =    69.16s Find the "Yours, −25%" StaticText
+    t =    69.32s Find the "Yours, −25%" StaticText
+    t =    69.51s Find the "Yours, −25%" StaticText
+    t =    69.76s Find the "Yours, −25%" StaticText
+    t =    69.96s Find the "Yours, −25%" StaticText
+    t =    70.16s Find the "Yours, −25%" StaticText
+    t =    70.33s Find the "Yours, −25%" StaticText
+    t =    70.52s Find the "Yours, −25%" StaticText
+    t =    70.71s Find the "Yours, −25%" StaticText
+    t =    70.89s Find the "Yours, −25%" StaticText
+    t =    71.06s Find the "Yours, −25%" StaticText
+    t =    71.24s Find the "Yours, −25%" StaticText
+    t =    71.42s Find the "Yours, −25%" StaticText
+    t =    71.61s Find the "Yours, −25%" StaticText
+    t =    71.78s Find the "Yours, −25%" StaticText
+    t =    71.95s Find the "Yours, −25%" StaticText
+    t =    72.15s Find the "Yours, −25%" StaticText
+    t =    72.39s Find the "Yours, −25%" StaticText
+    t =    72.58s Find the "Yours, −25%" StaticText
+    t =    72.76s Find the "Yours, −25%" StaticText
+    t =    72.94s Find the "Yours, −25%" StaticText
+    t =    73.14s Find the "Yours, −25%" StaticText
+    t =    73.41s Find the "Yours, −25%" StaticText
+    t =    73.73s Find the "Yours, −25%" StaticText
+    t =    73.92s Find the "Yours, −25%" StaticText
+    t =    74.14s Find the "Yours, −25%" StaticText
+    t =    74.35s Find the "Yours, −25%" StaticText
+    t =    74.53s Find the "Yours, −25%" StaticText
+    t =    74.72s Find the "Yours, −25%" StaticText
+    t =    74.91s Find the "Yours, −25%" StaticText
+    t =    75.08s Find the "Yours, −25%" StaticText
+    t =    75.25s Find the "Yours, −25%" StaticText
+    t =    75.42s Find the "Yours, −25%" StaticText
+    t =    75.61s Find the "Yours, −25%" StaticText
+    t =    75.80s Find the "Yours, −25%" StaticText
+    t =    76.00s Find the "Yours, −25%" StaticText
+    t =    76.18s Find the "Yours, −25%" StaticText
+    t =    76.36s Find the "Yours, −25%" StaticText
+    t =    76.53s Find the "Yours, −25%" StaticText
+    t =    76.69s Find the "Yours, −25%" StaticText
+    t =    76.86s Find the "Yours, −25%" StaticText
+    t =    77.03s Find the "Yours, −25%" StaticText
+    t =    77.21s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    77.42s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    77.57s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    77.82s Get all elements bound by index for: Descendants matching type TextField
+    t =    78.05s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    80.75s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    81.22s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    82.18s Tap "route player/4034" Button
+    t =    82.18s     Wait for com.sujeff.ceeemcee to idle
+    t =    82.19s     Find the "route player/4034" Button
+    t =    82.58s     Check for interrupting elements affecting "route player/4034" Button
+    t =    82.79s     Synthesize event
+    t =    83.14s     Wait for com.sujeff.ceeemcee to idle
+    t =    84.42s Get number of matches for: Elements matching predicate '"open player/4034" IN identifiers'
+    t =    84.98s Find the "open player/4034" Button
+    t =    85.51s Find the "open player/4034" Button
+    t =    86.05s Tap "open player/4034" Button
+    t =    86.05s     Wait for com.sujeff.ceeemcee to idle
+    t =    86.06s     Find the "open player/4034" Button
+    t =    86.63s     Check for interrupting elements affecting "open player/4034" Button
+    t =    86.91s     Synthesize event
+    t =    87.24s     Wait for com.sujeff.ceeemcee to idle
+    t =    87.26s Waiting 10.0s for "yours" StaticText to exist
+    t =    88.28s     Checking `Expect predicate `existsNoRetry == 1` for object "yours" StaticText`
+    t =    88.28s         Checking existence of `"yours" StaticText`
+    t =    88.63s Find the "yours" StaticText
+    t =    89.06s Tear Down
+Test Case '-[UITests.WeekTests testYourRead]' passed (89.355 seconds).
+Test Suite 'WeekTests' passed at 2027-01-01 21:42:15.950.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 646.721 (646.751) seconds
+Test Suite 'UITests.xctest' passed at 2027-01-01 21:42:15.956.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 646.721 (646.756) seconds
+Test Suite 'Selected tests' passed at 2027-01-01 21:42:15.956.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 646.721 (646.763) seconds
+2027-01-01 21:42:17.960 xcodebuild[13454:43495] [MT] IDETestOperationsObserverDebug: 682.584 elapsed -- Testing started completed.
+2027-01-01 21:42:17.960 xcodebuild[13454:43495] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 21:42:17.960 xcodebuild[13454:43495] [MT] IDETestOperationsObserverDebug: 682.584 sec, +682.584 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/fantasy/fantasy/result-1.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
+
