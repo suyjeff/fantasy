@@ -38,6 +38,8 @@ jobs:
     # One job, so one Mac: there is seldom a second one free, and GitHub drops a job that has waited fifteen minutes for one.
     runs-on: xcode-27
     timeout-minutes: 180
+    outputs:
+      uploaded: ${{ steps.upload.outcome }}
     # The runner's default is 27.1, where the tests crashed once, hung once and passed once, slowly. On 27.2 they take two minutes.
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -188,15 +190,17 @@ jobs:
           PY
 
       - uses: actions/upload-artifact@v4
+        id: upload
         if: always()
         with:
           name: ios-results
           path: results
           retention-days: 7
 
+  # Nothing to put there when no Mac was free, or another push stopped it.
   publish:
     needs: simulator
-    if: always() && needs.simulator.result != 'skipped' && needs.simulator.result != 'cancelled' && github.event.pull_request.head.repo.full_name == github.repository
+    if: always() && needs.simulator.outputs.uploaded == 'success' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
