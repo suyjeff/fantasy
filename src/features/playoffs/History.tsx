@@ -1,14 +1,16 @@
 // The league's champions, season by season (src/data/champions.ts), read when the list is first shown.
 
 import { useEffect, useState } from 'react'
-import { readTitles, titlesBySeed, titlesWon, type Title } from '@/data/champions'
+import { missedText, readTitles, titlesBySeed, titlesWon, type Title } from '@/data/champions'
 import { useFantasy } from '@/shared/store/fantasy'
 import { Crown } from '@/shared/ui/RevealBanner'
-import { Avatar, Panel, cx, fmt } from '@/shared/ds'
+import { Avatar, Panel, TextButton, cx, fmt } from '@/shared/ds'
 
 const useChampions = () => {
   const { data, analysis } = useFantasy('data', 'analysis')
-  const [state, setState] = useState<{ key: string; titles: Title[]; done: boolean } | null>(null)
+  const [state, setState] = useState<{ key: string; titles: Title[]; done: boolean; missed: string | null } | null>(null)
+  /** Goes up to read them again. */
+  const [tries, setTries] = useState(0)
   const key = `${data.league.league_id}`
   useEffect(() => {
     if (state?.key === key) return
@@ -16,24 +18,29 @@ const useChampions = () => {
     const nowOf = (owner: string | null) => analysis.teams.find((t) => t.userId === owner)?.rosterId ?? null
     ;(async () => {
       const out: Title[] = []
-      for await (const t of readTitles(data.league, nowOf)) {
+      const missed: string[] = []
+      for await (const t of readTitles(data.league, nowOf, (what) => missed.push(what))) {
         if (!live) return
         out.push(t)
-        setState({ key, titles: [...out], done: false })
+        setState({ key, titles: [...out], done: false, missed: null })
       }
-      if (live) setState({ key, titles: out, done: true })
+      if (live) setState({ key, titles: out, done: true, missed: missedText(missed) })
     })()
     return () => {
       live = false
     }
-  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
-  return state?.key === key ? state : null
+  }, [key, tries]) // eslint-disable-line react-hooks/exhaustive-deps
+  const again = () => {
+    setState(null)
+    setTries((n) => n + 1)
+  }
+  return { read: state?.key === key ? state : null, again }
 }
 
 /** Every champion the league has had, newest first. */
 export const History = () => {
   const { analysis, openTeam } = useFantasy('analysis', 'openTeam')
-  const s = useChampions()
+  const { read: s, again } = useChampions()
   const me = analysis.myRosterId
   const titles = s?.titles ?? []
   const counts = titlesWon(titles)
@@ -53,7 +60,7 @@ export const History = () => {
           ))}
         </dl>
       )}
-      {titles.length === 0 && s?.done ? (
+      {titles.length === 0 && s?.missed ? null : titles.length === 0 && s?.done ? (
         <p className="px-3 py-4 text-12.5 text-ff-muted">No champion yet. The first one is crowned after this season&apos;s final.</p>
       ) : (
         <ol className="rule-y rule-ff-line/60">
@@ -89,6 +96,13 @@ export const History = () => {
           })}
         </ol>
       )}
+      <p role="status" className={cx(s?.missed && 'flex flex-wrap items-baseline gap-x-2 px-3 py-2.5 text-12.5 text-ff-text2', s?.missed && titles.length > 0 && 'border-t border-ff-line')}>
+        {s?.missed && (
+          <>
+            {s.missed}.<TextButton onClick={again}>Try again</TextButton>
+          </>
+        )}
+      </p>
     </Panel>
   )
 }

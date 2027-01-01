@@ -24,7 +24,7 @@ const players: PlayerMap = {
   faDef: p('faDef', 'DEF', 'MMM'),
   faQb: p('faQb', 'QB', 'NNN'),
   cuff: p('cuff', 'RB', 'BBB', { depth: 2 }),
-  cuffOut: p('cuffOut', 'RB', 'CCC', { depth: 2, injury: 'Out' }),
+  cuffOut: p('cuffOut', 'RB', 'CCC', { depth: 2, injury: 'NA' }),
   cuff3: p('cuff3', 'RB', 'CCC', { depth: 3 }),
   stashA: p('stashA', 'WR', 'OOO'),
   stashB: p('stashB', 'TE', 'PPP'),

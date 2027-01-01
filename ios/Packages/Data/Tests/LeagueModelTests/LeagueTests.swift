@@ -73,6 +73,14 @@ import Testing
       #expect(await soon { league.settings != nil })
       league.open(Self.other)
       #expect(league.settings?.seasons == ["2026", "2025", "2024"])
+      // But the last one's number and team aren't this one's.
+      #expect(league.own == nil)
+      #expect(await soon { league.own != nil })
+      // Nor are they, as another team in the same league.
+      var them = Self.other
+      them.teamId = "7"
+      league.open(them)
+      #expect(league.settings != nil && league.own == nil)
       league.open(LoadArg(username: "someone else", leagueId: "1"))
       #expect(league.settings == nil)
       let found = try await league.findEspn("9")
@@ -132,6 +140,28 @@ import Testing
       #expect(await done(.model) == ["refresh", "build", "season", "week", "widget", "extras", "week", "widget"])
       try await league.setRead(ReadArg("1", pct: 0.1))
       #expect(league.round == 7)
+    }
+  }
+
+  @Test("Asked for, everything is read again, after what is under way, and is as old as the engine says") func pulled() async throws {
+    try await withFolder { folder in
+      let (engine, clock) = (StandIn(), HandClock())
+      let league = League(engine: engine, saved: SavedSlices(folder), clock: clock, now: { clock.date })
+      league.open(Self.mine)
+      #expect(await soon { league.round == 2 })
+      await engine.hold("refresh")
+      let first = Task { await league.refresh() }
+      #expect(await soon { await engine.calls.contains("refresh") })
+      let pull = Task { await league.retry() }
+      try await Task.sleep(for: .milliseconds(20))
+      #expect(await !engine.calls.contains("refreshNow"))
+      let at = clock.date.addingTimeInterval(-9)
+      await engine.next(.none)
+      await engine.next(.none, at: at)
+      await engine.go()
+      _ = await (first.value, pull.value)
+      #expect(await engine.calls.filter { $0.hasPrefix("refresh") } == ["refresh", "refreshNow"])
+      #expect(league.week?.at == at && league.week?.current == true)
     }
   }
 

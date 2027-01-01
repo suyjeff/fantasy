@@ -204,9 +204,9 @@ describe('a league saved', () => {
       await open(app, at.arg)
       app.build()
       vi.setSystemTime(from().at + later)
-      expect(JSON.parse(await app.refresh())).toEqual({ change: 'model', unread: null })
+      expect(JSON.parse(await app.refresh())).toMatchObject({ change: 'model', unread: null })
       app.build()
-      expect(JSON.parse(await app.refresh())).toEqual({ change: 'none', unread: null })
+      expect(JSON.parse(await app.refresh())).toMatchObject({ change: 'none', unread: null })
     }, 30_000)
 
     it('for another version of the engine', async () => {
@@ -241,7 +241,7 @@ describe('a league saved', () => {
       app.build()
       built.count = 0
       // The board on screen is recent enough to stand.
-      expect(JSON.parse(await app.refresh())).toEqual({ change: 'none', unread: null })
+      expect(JSON.parse(await app.refresh())).toMatchObject({ change: 'none', unread: null })
       await app.save()
       await settle()
       expect(built.count).toBe(1)

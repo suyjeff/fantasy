@@ -10,7 +10,7 @@ const INJURY: Record<string, { full: string; short: string; out: boolean }> = {
   pup: { full: 'PUP list', short: 'PUP', out: true },
   sus: { full: 'Suspended', short: 'SUS', out: true },
   na: { full: 'Not active', short: 'NA', out: true },
-  dnr: { full: 'Did not report', short: 'DNR', out: false },
+  dnr: { full: 'Did not report', short: 'DNR', out: true },
   cov: { full: 'COVID list', short: 'COV', out: false },
 }
 const OUT_KEYS = Object.keys(INJURY).filter((k) => INJURY[k].out)

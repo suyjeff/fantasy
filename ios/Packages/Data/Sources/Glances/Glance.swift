@@ -41,11 +41,15 @@ public struct Glance: Codable, Equatable, Sendable {
     if days <= 0 { return at.formatted(style.hour().minute()) }
     return at.formatted(days < 7 ? style.weekday(.abbreviated).hour().minute() : style.month(.abbreviated).day())
   }
-  /// When `age` starts to say something else: the next midnight, and the one a week after it was.
+  /// Whether it has to say its age: after ten minutes with a game on, when the score has moved, and otherwise after a day.
+  public func isOld(_ now: Date) -> Bool { now >= lasts }
+  private var lasts: Date { at.addingTimeInterval([mine?.kind, theirs?.kind].contains(.live) ? 600 : 86400) }
+  /// When it reads differently though nothing new came: once it is old, at the next midnight, and a week after it was.
   public func turns(after now: Date, zone: TimeZone = .current) -> [Date] {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = zone
-    return [1, 7].compactMap { calendar.date(byAdding: .day, value: $0, to: calendar.startOfDay(for: at)) }.filter { $0 > now }
+    let days = [1, 7].compactMap { calendar.date(byAdding: .day, value: $0, to: calendar.startOfDay(for: at)) }
+    return ([lasts] + days).filter { $0 > now }.sorted()
   }
 
   // ---------- Where it is kept ----------

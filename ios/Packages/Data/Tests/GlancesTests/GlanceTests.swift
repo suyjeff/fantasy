@@ -32,11 +32,19 @@ import Testing
     #expect(age(24 * 8) == "Dec 6")
     // Each turn is the first moment it reads differently.
     let turns = glance.turns(after: sunday, zone: zone)
-    #expect(turns.count == 2)
-    for turn in turns {
+    #expect(turns.count == 3)
+    for turn in turns where turn != sunday.addingTimeInterval(86400) {
       #expect(glance.age(turn.addingTimeInterval(-1), zone: zone, locale: locale) != glance.age(turn, zone: zone, locale: locale))
     }
     #expect(glance.turns(after: sunday.addingTimeInterval(30 * 86400), zone: zone).isEmpty)
+  }
+
+  @Test("A score with a game on is old in ten minutes, and anything else in a day") func old() {
+    func glance(_ kind: ScoreKind) -> Glance { Glance(title: "Week 13", mine: .init(name: "A", kind: .final, score: "1"), theirs: .init(name: "B", kind: kind, score: "2"), at: sunday) }
+    #expect(!glance(.live).isOld(sunday.addingTimeInterval(599)) && glance(.live).isOld(sunday.addingTimeInterval(600)))
+    #expect(!glance(.proj).isOld(sunday.addingTimeInterval(86399)) && glance(.proj).isOld(sunday.addingTimeInterval(86400)))
+    // The widget is drawn again then.
+    #expect(glance(.live).turns(after: sunday, zone: zone).first == sunday.addingTimeInterval(600))
   }
 
   @Test("It is read back as it was written, until it is cleared") func kept() throws {

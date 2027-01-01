@@ -137,7 +137,8 @@ final class Script {
       let value = Self.string(name) { JSObjectGetProperty(context, object, $0, nil) }
       return value.flatMap { JSValueIsString(context, $0) ? Self.text($0, in: context) : nil }
     }
-    return ScriptError(field("message") ?? Self.text(thrown, in: context), stack: field("stack"))
+    let said = (try? object(thrown)).map { object in Self.string("said") { JSValueToBoolean(context, JSObjectGetProperty(context, object, $0, nil)) } }
+    return ScriptError(field("message") ?? Self.text(thrown, in: context), stack: field("stack"), isForPeople: said ?? false)
   }
 
   private static func string<T>(_ text: String, _ use: (JSStringRef?) throws -> T) rethrows -> T {

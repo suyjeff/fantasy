@@ -38,6 +38,7 @@ import { readJson, writeStored } from '@/shared/lib/storage'
 import { applyLessons, learn, loadGrades, tradeReader, type Grades, type Lessons } from '@/yours/grades'
 import { liveAdjustments, loadAdjustments, type Adjustments } from '@/yours/reads'
 import { yourReader } from '@/yours/tradeRead'
+import type { RefreshSlice } from './types'
 
 /** What jobs have worked out for this build; gone with it. */
 export type Worked = {
@@ -235,21 +236,33 @@ export const save = async (quick = false): Promise<'later' | undefined> => {
   purgeStaleCache()
 }
 
+/** What somebody pulling the page down wants read: the calendar, and this league's settings, rosters, managers, and games and moves this week. */
+const ownOf = (d: LeagueData) => {
+  const [id, w] = [d.league.league_id.replace('espn:', ''), d.state.week]
+  return new RegExp(`/state/nfl$|/league/${id}(/(rosters|users|matchups/${w}))?$|^tx3:${id}:${w}$|^espn:league:${id}:|^espn:week:${id}:\\d+:${w}$`)
+}
+/** Those of them that change through a week. */
+const MOVES = /\/rosters$|\/matchups\/|^tx3:|^espn:/
+/** Read this lately, it stands for one read now: two pulls in a row, or a page pulled down as a refresh ends. */
+const JUST_READ = 15_000
+
 /**
  * Reads what is due again. A change no model reads is on screen when this returns; one a model does read waits for
- * `build`, with the old league still on screen until then. `unread` as RefreshSlice has it.
+ * `build`, with the old league still on screen until then. `unread` and `at` as RefreshSlice has them. With `asked` somebody is
+ * waiting to see what has changed, so the league's own is due however lately it was read.
  */
-export const refresh = async (): Promise<{ change: 'none' | 'figures' | 'model'; unread: number | null }> => {
+export const refresh = async (asked = false): Promise<RefreshSlice> => {
   const s = session()
   const from = loaded
   // Something newer than the screen waits for `build`: this league read again, or another one.
-  if (!from || modelKey(from.data) !== modelKey(s.data)) return { change: from?.data.league.league_id === s.data.league.league_id ? 'model' : 'none', unread: from?.unread ?? null }
-  const at = loads
+  if (!from || modelKey(from.data) !== modelKey(s.data)) return { change: from?.data.league.league_id === s.data.league.league_id ? 'model' : 'none', unread: from?.unread ?? null, at: null }
+  const load = loads
   beginSnapshots()
   const changedKeys = new Set(from.missed)
   // A game has kicked off since: the models read that, and no response says it.
   if (clockMoved(s.data)) changedKeys.add('clock')
   const readAt = new Map<string, number>()
+  const own = ownOf(s.data)
   const uses: Uses = new Map(from.uses)
   const failed = new Set<string>()
   // The cache has these now, so the next refresh won't find them changed.
@@ -259,15 +272,15 @@ export const refresh = async (): Promise<{ change: 'none' | 'figures' | 'model';
   }
   let r: Awaited<ReturnType<typeof refreshLeague>>
   try {
-    r = await refreshLeague(s.opts, s.data, { usedStale: false, changed: changedKeys.size > 0, changedKeys, readAt, uses, failed }, from.readAt)
+    r = await refreshLeague(s.opts, s.data, { usedStale: false, changed: changedKeys.size > 0, changedKeys, readAt, uses, failed, ...(asked && { within: (key: string) => (own.test(key) ? JUST_READ : Infinity) }) }, from.readAt)
   } catch (e) {
     missed()
     throw e
   }
   // Another league was asked for, or this one built again, while it was being read.
-  if (current !== s || loaded !== from || loads !== at) {
+  if (current !== s || loaded !== from || loads !== load) {
     missed()
-    return { change: 'none', unread: null }
+    return { change: 'none', unread: null, at: null }
   }
   for (const [k, t] of readAt) from.seen.set(k, t)
   // A week not read on opening either has been missing since then. (Other things may not be there yet, as a bracket in week 5.)
@@ -275,12 +288,15 @@ export const refresh = async (): Promise<{ change: 'none' | 'figures' | 'model';
   const unread = (from.unread = readWhen(s.data.league.league_id, from.seen, failed))
   from.missed = new Set(r.behind ? [...changedKeys].filter(isLines) : [])
   from.uses = uses
-  if (!r.data) return { change: 'none', unread }
+  // The calendar, the league's settings and its managers are left out: they seldom change, and are read half as often.
+  const times = [...readAt].filter(([k]) => own.test(k) && MOVES.test(k)).map(([, t]) => t)
+  const at = times.length ? Math.min(...times) : null
+  if (!r.data) return { change: 'none', unread, at }
   const rebuilt = modelKey(r.data) !== modelKey(s.data)
   loaded = { opts: s.opts, data: r.data, at: from.at, readAt: rebuilt ? readAt : from.readAt, seen: from.seen, unread, missed: from.missed, uses, kept: null }
-  if (rebuilt) return { change: 'model', unread }
+  if (rebuilt) return { change: 'model', unread, at }
   open(s.opts, r.data, s.built)
-  return { change: 'figures', unread }
+  return { change: 'figures', unread, at }
 }
 
 /** The league and week of `s` as they are now: a refresh may have put them on screen again since. Null once they are gone. */
@@ -349,7 +365,7 @@ export const weekOf = (s: Session) => {
     const w = weekFrom(data, analysis, models, s.live, { statLines: s.statLines, stakes, now })
     const proj = weekProj(data)
     const played = weekNow({ slate: w.slate, proj, players: data.players, casts: s.live.casts, actuals: s.live.live.actuals?.data ?? null, now })
-    const read = matchupReader({ data, analysis, slate: w.slate, week: data.state.week, proj, now: played })
+    const read = matchupReader({ data: { ...data, matchupsByWeek: { ...data.matchupsByWeek, [data.state.week]: w.matchups } }, analysis, slate: w.slate, week: data.state.week, proj, now: played })
     return { ...w, week: data.state.week, on: inSeason(data), proj, now: played, read }
   })
 }

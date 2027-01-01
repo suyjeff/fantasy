@@ -33,17 +33,15 @@ public struct ScriptError: LocalizedError, Equatable, Sendable {
   public var message: String
   /// Where, by engine.js's own short names.
   public var stack: String?
+  /// It was written for whoever reads it (src/data/said.ts). Anything else is an address, a status or a slip of ours.
+  public var isForPeople: Bool
 
-  public init(_ message: String, stack: String? = nil) {
+  public init(_ message: String, stack: String? = nil, isForPeople: Bool = false) {
     self.message = message
     self.stack = stack
+    self.isForPeople = isForPeople
   }
   public var errorDescription: String? { message }
-
-  /// What the engine throws for whoever reads it. Anything else is an address, a status or a slip of ours.
-  fileprivate var isForPeople: Bool {
-    ["No ESPN league ", "Sleeper user ", "No NFL leagues found"].contains(where: message.hasPrefix) || message.contains(" is private. ") || message.contains(" is probably private. ") || message.contains(" has no teams yet")
-  }
 }
 
 extension Error {

@@ -10,7 +10,7 @@ import type { Deal, DealFaab, DealMove, DealRead, DealSide } from './deal'
 import { acceptOf, headline, tradeSides } from './dealRead'
 import type { Leverage, TradeSides } from './forecast'
 import { formText } from './momentum'
-import { bestOdds, bestOf, slotLetter, staleFaab, staleMoves, verdictText, type CompareItem } from './tradeCompare'
+import { bestOdds, bestOf, mostAdded, slotLetter, staleFaab, staleMoves, verdictText, type CompareItem } from './tradeCompare'
 import { isWaiverFill, makeLineupEval } from './trades'
 
 export type StarterChange = {
@@ -132,8 +132,8 @@ export const consensusOf = (col: CompareCol) => {
 /** Your gain with your own reads, the model's where they leave it alone. */
 export const yoursOf = (col: CompareCol) => (usable(col) ? (col.yours ?? lineupOf(col)) : null)
 
-/** Which columns are best at each row, and the verdict in a sentence. `seasonOver`: no weeks left to price a deal on. */
-export const compareMarks = (cols: CompareCol[], seasonOver: boolean) => {
+/** Which columns are best at each row, and the verdict in a sentence, `bare` of the points it adds (`gain`). `seasonOver`: no weeks left to price a deal on. */
+export const compareMarks = (cols: CompareCol[], seasonOver: boolean, bare = false) => {
   // The same with your own reads: a row of its own, and a word in the verdict where they change which is best.
   const anyYours = cols.some((col) => usable(col) && col.yours != null)
   const best = {
@@ -145,19 +145,17 @@ export const compareMarks = (cols: CompareCol[], seasonOver: boolean) => {
     consensus: bestOf(cols.map(consensusOf), 0.1),
     odds: bestOdds(cols.map((col) => (usable(col) ? col.odds : null))),
   }
-  const verdict = verdictText(
-    cols.map((col) => ({
-      label: `Trade ${col.letter}`,
-      lineup: lineupOf(col),
-      odds: usable(col) ? col.odds : null,
-      playoffs: usable(col) && col.lev ? col.lev.me.playoffs : null,
-      out: col.out,
-      // Priced at once when it can be: a trade with no figure has none to come.
-      yours: anyYours ? yoursOf(col) : null,
-      unpriced: col.out || col.mine ? undefined : seasonOver ? 'season' : 'yours',
-    })),
-  )
-  return { anyYours, best, verdict }
+  const said = cols.map((col) => ({
+    label: `Trade ${col.letter}`,
+    lineup: lineupOf(col),
+    odds: usable(col) ? col.odds : null,
+    playoffs: usable(col) && col.lev ? col.lev.me.playoffs : null,
+    out: col.out,
+    // Priced at once when it can be: a trade with no figure has none to come.
+    yours: anyYours ? yoursOf(col) : null,
+    unpriced: col.out || col.mine ? undefined : seasonOver ? 'season' as const : 'yours' as const,
+  }))
+  return { anyYours, best, verdict: verdictText(said, bare), gain: mostAdded(said) }
 }
 
 /** What to know of a trade's players at a glance: injuries coming in, form, who you would drop, and what the league won't allow. */

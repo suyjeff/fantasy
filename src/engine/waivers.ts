@@ -9,6 +9,7 @@ import type { MarketWeek } from '@/data/lines'
 import type { PlayerMap, TrendingEntry, WeekStats } from '@/data/types'
 import type { LeagueData } from '@/data/loadLeague'
 import { compact, ordinal } from '@/shared/lib/format'
+import { isOut } from '@/shared/lib/labels'
 import { mean, phi } from '@/shared/lib/num'
 
 export type StreamPos = 'QB' | 'RB' | 'WR' | 'TE' | 'K' | 'DEF'
@@ -318,8 +319,6 @@ export const streamReasons = (r: StreamRow, pos: StreamPos, teamCount = 32): Str
 
 /** Positions streamed week to week: the matchup moves them more than the player does. */
 export const WEEKLY_STREAM: StreamPos[] = ['QB', 'TE', 'K', 'DEF']
-/** Injury statuses that keep a player off the field: IR, Out, PUP, suspended. */
-const OUT = /^(IR|Out|PUP|Sus)/i
 
 export type PlanTarget = { id: string; add: number; slot: string | null }
 /** The least a free agent must add to your lineup, pts/wk, to count as one who would start for you. */
@@ -439,7 +438,7 @@ export const planWaivers = (input: {
     const team = players[s].team
     const backup = Object.values(players)
       // A backup who is out himself insures nothing.
-      .filter((p) => p.pos === 'RB' && p.team === team && p.id !== s && rosteredBy[p.id] == null && !used.has(p.id) && (perWeek[p.id] ?? 0) > 0 && !OUT.test(p.injury ?? ''))
+      .filter((p) => p.pos === 'RB' && p.team === team && p.id !== s && rosteredBy[p.id] == null && !used.has(p.id) && (perWeek[p.id] ?? 0) > 0 && !isOut(p.injury))
       .sort((a, b) => (a.depth ?? 99) - (b.depth ?? 99) || (perWeek[b.id] ?? 0) - (perWeek[a.id] ?? 0))[0]
     if (!backup) continue
     used.add(backup.id)

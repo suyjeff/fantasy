@@ -12,7 +12,7 @@ struct TradeTray: View {
     @State private var played = 0
 
     var body: some View {
-        if let me = league.settings?.team?.id, let deal = TradeArg(key: key)?.deal(from: me) {
+        if let me = league.own?.team?.id, let deal = TradeArg(key: key)?.deal(from: me) {
             Asked(league, about: .trade(key), after: played) {
                 try await league.ask(.deal, PriceArg(deal))
             } content: { slice in

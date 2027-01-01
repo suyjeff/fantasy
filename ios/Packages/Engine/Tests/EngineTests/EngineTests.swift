@@ -110,6 +110,7 @@ import Testing
     // One that answers later but throws at once.
     let early = await #expect(throws: ScriptError.self) { try await engine.refresh() }
     #expect(early?.message == closed?.message)
+    #expect([closed, unbuilt, early].allSatisfy { $0?.isForPeople == false })
 
     // Nobody waits on a timer, so what it throws is reported.
     _ = try await engine.evaluate("clearTimeout(setTimeout(() => { throw new Error('never') }, 1)); setTimeout((x) => { throw new Error(x) }, 5, 'late')")
@@ -126,6 +127,11 @@ import Testing
     let gone = Recordings.engine("superflex9") { _ in FetchReply(status: 503) }
     let error = await #expect(throws: ScriptError.self) { try await gone.load(Recordings.arg("superflex9")) }
     #expect(error?.message.contains("503") == true)
+    #expect(error?.said(or: "Check your connection.") == "Check your connection.")
+    // What it says to people goes through as it is, by the engine's word for it.
+    let nobody = Recordings.engine("superflex9") { _ in FetchReply(status: 200, body: Data("null".utf8)) }
+    let unknown = await #expect(throws: ScriptError.self) { try await nobody.load(LoadArg(username: "nobody", leagueId: "1")) }
+    #expect(unknown?.isForPeople == true && unknown?.said(or: "") == unknown?.message)
   }
 
   @Test("The site's snapshots are asked for afresh, and trusted by their digest") func snapshots() async throws {

@@ -173,7 +173,7 @@ final class AppModel {
         Feel.discard.play()
     }
     /// The open one as it was read, once it has been. Nil in an earlier season, which goes by another number.
-    var readLeague: SettingsSlice? { league?.stage == .ready && league?.asked?.season == nil ? league?.settings : nil }
+    var readLeague: SettingsSlice? { league?.stage == .ready && league?.asked?.season == nil ? league?.own : nil }
     func nameLeague() {
         guard let readLeague else { return }
         leagues.read(readLeague)
@@ -230,18 +230,23 @@ final class AppModel {
 
     /// Nil without one in this league.
     var deal: DealArg? {
-        guard let draft, let settings = league?.settings, draft.belongs(to: settings) else { return nil }
+        guard let draft, let settings = league?.own, draft.belongs(to: settings) else { return nil }
         return draft.deal
     }
     /// Your side alone, to pick a partner for.
     var emptyDeal: DealArg? { me.map { DealArg(teams: [$0.id]) } }
     func edit(_ deal: DealArg) {
-        guard let settings = league?.settings else { return }
-        (draft, discarded) = (Draft(deal, in: settings), nil)
+        guard let settings = league?.own else { return }
+        draft = Draft(deal, in: settings)
     }
-    /// Opens the builder on this trade, or on the one there is.
+    /// Opens the builder on this trade, or on the one there is. Another that was being built there can be had back.
     func build(_ deal: DealArg? = nil) {
         guard let deal = deal ?? self.deal ?? emptyDeal else { return }
+        if let had = self.deal, had.terms != deal.terms, !had.terms.isEmpty {
+            discarded = had
+        } else if discarded?.terms == deal.terms {
+            discarded = nil
+        }
         edit(deal)
         if hasTray {
             opensBuilder = true
@@ -252,7 +257,9 @@ final class AppModel {
     }
     func trayLeft() { if opensBuilder { (opensBuilder, isBuilding) = (false, true) } }
     func discard() {
-        (discarded, draft, isBuilding) = (deal, nil, false)
+        // One with nothing in it isn't worth having back, and may have taken the place of one that is.
+        if let deal, !deal.terms.isEmpty { discarded = deal }
+        (draft, isBuilding) = (nil, false)
         Feel.discard.play()
     }
 
@@ -265,12 +272,12 @@ final class AppModel {
     }
     /// Changes when there is something to do about the link: it has come, or a league is ready for it.
     var linkStep: LinkStep? {
-        guard let link, let league, let settings = league.settings, league.stage == .ready else { return nil }
-        return LinkStep(link: link, league: settings.leagueId)
+        guard let link, let league, let settings = league.own, league.stage == .ready else { return nil }
+        return LinkStep(link: link, league: settings.leagueId, season: settings.season)
     }
     /// Opens the link in its league, by way of that league when it is another of yours.
     func openLink() async {
-        guard let link, let league, let asked = league.asked, let settings = league.settings, linkStep != nil else { return }
+        guard let link, let league, let asked = league.asked, let settings = league.own, linkStep != nil else { return }
         switch link.way(from: asked, settings, saved: leagues) {
         case .open(let other):
             choose(other)
@@ -286,7 +293,7 @@ final class AppModel {
                 guard let slice = try? await league.ask(.openTrade, OpenTradeArg(text)) else { return }
                 if let deal = slice.deal, me != nil {
                     // It opens once the note has been read.
-                    if let note = slice.note { linkNote = LinkNote(title: "The Trade Has Changed", text: note, deal: deal) } else { open(shared: deal) }
+                    if let note = slice.note { linkNote = LinkNote(title: "The Trade Has Changed", text: note, deal: deal) } else { build(deal) }
                 } else {
                     linkNote = LinkNote(title: "Can’t Open That Link", text: slice.note ?? "You have no team in that league.")
                 }
@@ -294,18 +301,12 @@ final class AppModel {
         }
         self.link = nil
     }
-    /// In the builder. The one being built there can be had back.
-    func open(shared deal: DealArg) {
-        let had = self.deal
-        build(deal)
-        if let had, had.terms != deal.terms, !had.terms.isEmpty { discarded = had }
-    }
 
     // ---------- The Tuesday notification ----------
 
     /// Nil when it isn't wanted, or nothing is on its way.
     var notice: RevealNotice? {
-        guard tellsReveal, let slice = league?.week?.slice, let settings = league?.settings else { return nil }
+        guard tellsReveal, let slice = league?.week?.slice, let settings = league?.own else { return nil }
         return RevealNotice(slice, settings, now: now())
     }
     func setNotice() { if let notice { notices?.set(notice) } }
@@ -318,21 +319,32 @@ final class AppModel {
 
     // ---------- The widgets ----------
 
-    /// What they are to show: the week, as old as its newest score.
-    var glance: Glance? {
-        guard let league, let week = league.week else { return nil }
-        return Glance(week.slice, at: max(week.at, league.scored ?? .distantPast))
+    /// What they are to show: the week of the league that is open, as old as its newest score. An earlier season has nothing for
+    /// them, and leaves what they have.
+    var glance: GlanceStep? {
+        guard let league, let asked = league.asked, asked.season == nil else { return nil }
+        return GlanceStep(league: asked.place, glance: league.week.map { Glance($0.slice, at: max($0.at, league.scored ?? .distantPast)) })
     }
+    /// Whose week the widgets have.
+    @ObservationIgnored private var glanced: String?
     /// The last one written, or on its way.
     @ObservationIgnored private var writing: Task<Void, Never>?
     /// Redrawing them is free while the app is open.
     func setGlance() {
-        guard let glance, let shared else { return }
+        guard let step = glance, let shared else { return }
+        // Until another league has a week to show, or if it never opens, the last one's must not pass for it.
+        if step.glance == nil, glanced == nil || glanced == step.league { return }
+        glanced = step.glance == nil ? nil : step.league
         // One after another, so that an older one never lands last.
         let before = writing
         writing = Task.detached(priority: .utility) {
             await before?.value
-            guard !Task.isCancelled, (try? glance.write(in: shared)) != nil else { return }
+            guard !Task.isCancelled else { return }
+            if let glance = step.glance {
+                do { try glance.write(in: shared) } catch { return AppLog.problem("The widgets weren't updated", error) }
+            } else {
+                Glance.clear(in: shared)
+            }
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -341,13 +353,13 @@ final class AppModel {
 
     /// This league's, in the order they were added.
     var compared: [DealArg] {
-        guard let settings = league?.settings else { return [] }
+        guard let settings = league?.own else { return [] }
         return shelf.filter { $0.belongs(to: settings) }.map(\.deal)
     }
     func isCompared(_ deal: DealArg) -> Bool { compared.contains { $0.terms == deal.terms } }
     /// Puts a trade with the others, or takes it out.
     func compare(_ deal: DealArg) {
-        guard let settings = league?.settings else { return }
+        guard let settings = league?.own else { return }
         let one = Draft(deal, in: settings)
         if isCompared(deal) { shelf.removeAll { $0.isSame(as: one) } } else if compared.count < CompareWords.most { shelf.append(one) }
     }
@@ -389,7 +401,7 @@ final class AppModel {
         league?.inFront = inFront
     }
 
-    var me: TeamRef? { league?.settings?.team }
+    var me: TeamRef? { league?.own?.team }
 }
 
 extension Trail {
@@ -404,6 +416,13 @@ extension Trail {
 struct LinkStep: Equatable {
     let link: SharedLink
     let league: LeagueID
+    let season: String
+}
+
+/// What the widgets are to show, and of which league. Nil in a league with no week yet.
+struct GlanceStep: Equatable {
+    let league: String
+    let glance: Glance?
 }
 
 /// What to say about a shared link.

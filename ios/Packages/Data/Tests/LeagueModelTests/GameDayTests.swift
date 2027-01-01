@@ -51,7 +51,12 @@ private struct Line: Decodable {
     var landed = 0
     var last: PollSlice?
     func run() -> Task<Void, Never> {
-      Task { await live.run { (landed, last) = (landed + 1, $0) } }
+      Task {
+        await live.run { _ in
+          last = try? await engine.poll()
+          landed += 1
+        }
+      }
     }
 
     // What each frame's stats come to, and what the engine makes of them.
