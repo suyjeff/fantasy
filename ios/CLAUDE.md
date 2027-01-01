@@ -102,7 +102,7 @@ The fixtures are the golden leagues' 76 runs, and written twice they are the sam
 
 ## On a real iPhone
 
-`ios/scripts/phone.sh` on Jeff's Mac builds the app as the Timings configuration and puts it on the iPhone that is plugged in. A free Apple Account is enough: its copy opens for 7 days. It has an identifier of its own, from the project's `APP_ID`, which the widgets, the tests and the App Group follow. `Mac-Tests: LaunchTests Phone` checks that both phone builds compile.
+`ios/scripts/phone.sh` on Jeff's Mac builds the app as the Timings configuration and puts it on the iPhone that is plugged in. A free Apple Account is enough: its copy opens for 7 days. Where Apple's profile has no App Group in it, the script builds without one, and only the widgets stay empty. It has an identifier of its own, from the project's `APP_ID`, which the widgets, the tests and the App Group follow. `Mac-Tests: LaunchTests Phone` checks that both phone builds compile.
 
 ## The speed test
 
