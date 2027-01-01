@@ -257,7 +257,9 @@ final class AppModel {
     }
     func trayLeft() { if opensBuilder { (opensBuilder, isBuilding) = (false, true) } }
     func discard() {
-        (discarded, draft, isBuilding) = (deal, nil, false)
+        // One with nothing in it isn't worth having back, and may have taken the place of one that is.
+        if let deal, !deal.terms.isEmpty { discarded = deal }
+        (draft, isBuilding) = (nil, false)
         Feel.discard.play()
     }
 

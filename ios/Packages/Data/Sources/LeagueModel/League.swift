@@ -43,6 +43,8 @@ public final class League {
 
   /// When the scores were last read since the league was opened. They come apart from the rest of it, whose age `week` has.
   public private(set) var scored: Date?
+  /// Goes up with every round of live replies, scores among them or not.
+  public private(set) var rounds = 0
   /// That they have stopped coming, apart from `trouble`: the rest of the league is as it should be.
   public private(set) var scoresTrouble: String?
 
@@ -142,8 +144,10 @@ public final class League {
     a?.provider == b.provider && a?.username == b.username && (b.provider == .sleeper || a?.leagueId == b.leagueId)
   }
 
-  /// One league in one season, however each is priced.
-  private static func isSame(_ a: LoadArg, _ b: LoadArg?) -> Bool { a.provider == b?.provider && a.leagueId == b?.leagueId && a.season == b?.season }
+  /// One league in one season and the same you in it, however each is priced.
+  private static func isSame(_ a: LoadArg, _ b: LoadArg?) -> Bool {
+    a.provider == b?.provider && a.leagueId == b?.leagueId && a.season == b?.season && a.username == b?.username && a.teamId == b?.teamId
+  }
 
   /// Shuts the league: whatever is under way lands nowhere, and nothing more is read or saved.
   public func close() {
@@ -219,7 +223,7 @@ public final class League {
     _ = try await built()
     try await engine.readNews(players)
   }
-  /// The plays of your matchup's games, for `.plays`, which asks again after. On `scored`, so that each round of scores brings
+  /// The plays of your matchup's games, for `.plays`, which asks again after. On `rounds`, so that each live round brings
   /// them up to date; never on `round`, which this moves.
   public func readPlays() async throws {
     let turn = try await built()
@@ -401,6 +405,7 @@ public final class League {
     watch = Task { [weak self] in
       await live.run { scores in
         guard let self, turn == self.turn else { return }
+        self.rounds += 1
         if scores { (self.scored, self.scoresTrouble) = (self.now(), nil) }
         await self.show(turn)
       } stuck: {

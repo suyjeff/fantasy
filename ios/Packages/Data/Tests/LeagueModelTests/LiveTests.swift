@@ -96,6 +96,20 @@ final class Servers: Sendable {
     #expect(await soon { scores == [false, false, false, false, true] })
   }
 
+  @Test("After a round with no scores, trying again asks at once") func again() async throws {
+    servers.say("board", "{}")
+    await engine.say(on())
+    let live = LiveWeek(engine: engine, get: servers.get, clock: clock, now: { [clock] in clock.date })
+    for round in 1...2 {
+      let task = Task { await live.run { _ in } }
+      #expect(await soon { clock.waits.count == 1 })
+      #expect(servers.asked.count == round * 4)
+      task.cancel()
+      await task.value
+      clock.advance(by: .seconds(5))
+    }
+  }
+
   @Test("With no network there is nothing to say, and it tries again in a minute though no game is on") func offline() async throws {
     await engine.say(on(false))
     var landed = 0
@@ -129,7 +143,7 @@ final class Servers: Sendable {
   }
 
   @Test("Stopped, nothing more goes out or in; back within the gap, the last round stands") func stopping() async throws {
-    servers.say("board", "{}")
+    for name in ["board", "stats"] { servers.say(name, "{}") }
     await engine.say(on())
     let live = LiveWeek(engine: engine, get: servers.get, clock: clock, now: { [clock] in clock.date })
     func run() -> Task<Void, Never> { Task { await live.run { _ in } } }

@@ -24,7 +24,7 @@ public final class LiveWeek {
   private let get: Get
   private let clock: any Clock<Duration>
   private let now: @Sendable () -> Date
-  /// When the last round that landed went out: it stands for the next one when the app is back within `gap` of it.
+  /// When the last round that brought scores went out: it stands for the next one when the app is back within `gap` of it.
   private var last: (league: LeagueID, week: Int, at: Date)?
 
   public init(engine: any LiveEngine, get: @escaping Get, clock: any Clock<Duration> = ContinuousClock(), now: @escaping @Sendable () -> Date = { Date() }) {
@@ -61,7 +61,7 @@ public final class LiveWeek {
             let start = now()
             if let reply = try await round(from) {
               next = reply.next
-              if reply.scores { missed = 0 } else { miss() }
+              if reply.scores { missed = 0 } else if Self.hasScores(from) { miss() }
               await landed(reply.scores)
             } else {
               // Nothing came back: again in a minute, though no game is on.
@@ -95,6 +95,9 @@ public final class LiveWeek {
     return now().timeIntervalSince(last.at) * 1000
   }
 
+  /// Whether there are scores to ask for at all.
+  private static func hasScores(_ from: LiveFrom) -> Bool { from.stats != nil || from.matchups != nil }
+
   /// Nil when nothing came back. The board and the schedule alone bring no points.
   private func round(_ from: LiveFrom) async throws -> (next: PollSlice, scores: Bool)? {
     let began = now()
@@ -107,8 +110,10 @@ public final class LiveWeek {
     guard a != nil || b != nil || c != nil || d != nil else { return nil }
     // As of when they are all in: a game over by then settles on points no older.
     let next = try await engine.live(LiveArg(league: from.league, week: from.week, at: Timestamp(now()), board: a, schedule: b, stats: c, matchups: d))
-    last = (from.league, from.week, began)
-    return (next, c != nil || d != nil)
+    let scores = c != nil || d != nil
+    // One that brought no scores doesn't stand for the next: whoever tries again has them asked for.
+    if scores || !Self.hasScores(from) { last = (from.league, from.week, began) }
+    return (next, scores)
   }
 
   /// The body, when it is a JSON object or array: it goes into the engine's argument as it is, and anything else would spoil

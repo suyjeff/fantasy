@@ -5,7 +5,7 @@ import { seedsFrom } from '@/engine/bracket'
 import { divisionsOf } from '@/engine/forecast'
 import { listAnd } from '@/shared/lib/format'
 import { fantasyPlayoffRounds } from './loadLeague'
-import { getBracket, getLeague, getLeagueUsers, getMatchups, getRosters } from './sleeper'
+import { getBracket, getLeague, getLeagueUsers, getMatchups, getRosters, SleeperError } from './sleeper'
 import type { SleeperLeague, SleeperRoster, SleeperUser } from './types'
 
 export type Finalist = { name: string; owner: string; avatar: string | null; points: number | null; /** This season's team with the same manager. */ now: number | null; /** Its playoff seed that season, from the final standings. */ seed: number | null }
@@ -28,7 +28,7 @@ const finalist = (roster: SleeperRoster | undefined, users: SleeperUser[], point
 /** One finished season's title game, or null when it has none. */
 const titleOf = async (league: SleeperLeague, nowOf: (owner: string | null) => number | null): Promise<Title | null> => {
   const [bracket, rosters, users] = await Promise.all([getBracket(league.league_id, 'winners', true), getRosters(league.league_id), getLeagueUsers(league.league_id)])
-  const final = bracket.find((g) => g.p === 1 && g.w != null)
+  const final = bracket?.find((g) => g.p === 1 && g.w != null)
   if (!final) return null
   const weeks = fantasyPlayoffRounds(league).at(-1) ?? []
   const ms = await Promise.all(weeks.map((w) => getMatchups(league.league_id, w, true).catch(() => null)))
@@ -61,12 +61,17 @@ export async function* readTitles(from: SleeperLeague, nowOf: (owner: string | n
   // ESPN has no bracket or earlier season to read here.
   if (from.league_id.startsWith('espn:')) return
   let league: SleeperLeague | null = from
+  // What Sleeper has nothing for (a bracket not drawn yet, a league since deleted) didn't fail, and trying again won't bring it.
+  const failed = (what: string) => (e: unknown) => {
+    if (!(e instanceof SleeperError && e.status === 404)) missed(what)
+    return null
+  }
   for (let i = 0; league && i < MAX_SEASONS; i++) {
     const { season }: SleeperLeague = league
-    const t = await titleOf(league, nowOf).catch(() => void missed(season))
+    const t = await titleOf(league, nowOf).catch(failed(season))
     if (t) yield t
     const prev: string | null | undefined = league.previous_league_id
-    league = prev && prev !== '0' ? await getLeague(prev).catch(() => (missed(`seasons before ${season}`), null)) : null
+    league = prev && prev !== '0' ? await getLeague(prev).catch(failed(`seasons before ${season}`)) : null
   }
 }
 /** "2025 didn’t load", "2025 and seasons before 2024 didn’t load"; null when all of it did. */

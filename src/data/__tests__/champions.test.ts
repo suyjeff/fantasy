@@ -39,13 +39,20 @@ const read = async (down: string[] = []) => {
       : path.endsWith('/users')
         ? [{ user_id: 'x', display_name: 'ex' }, { user_id: 'y', display_name: 'why', metadata: { team_name: 'Dot Grid' } }]
         : replies[path]
-    return { ok: body != null, status: body == null ? 404 : 200, statusText: '', json: async () => body, text: async () => JSON.stringify(body) }
+    return { ok: body != null, status: down.includes(path) ? 503 : body == null ? 404 : 200, statusText: '', json: async () => body, text: async () => JSON.stringify(body) }
   })
   const titles: Title[] = []
   const missed: string[] = []
   for await (const t of readTitles(league('c', '2026', 'b'), (owner) => (owner === 'x' ? 7 : null), (what) => missed.push(what))) titles.push(t)
   return { titles, missed: missedText(missed) }
 }
+
+it('says nothing of a bracket that isn’t drawn yet, or a league that is gone', async () => {
+  vi.stubGlobal('fetch', async () => ({ ok: false, status: 404, statusText: '', json: async () => null, text: async () => 'null' }))
+  const missed: string[] = []
+  for await (const _ of readTitles(league('c', '2026', 'b'), () => null, (what) => missed.push(what))) throw new Error('There is no title')
+  expect(missed).toEqual([])
+})
 
 it('goes back season by season, past one with no final', async () => {
   const { titles, missed } = await read()

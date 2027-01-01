@@ -76,6 +76,11 @@ import Testing
       // But the last one's number and team aren't this one's.
       #expect(league.own == nil)
       #expect(await soon { league.own != nil })
+      // Nor are they, as another team in the same league.
+      var them = Self.other
+      them.teamId = "7"
+      league.open(them)
+      #expect(league.settings != nil && league.own == nil)
       league.open(LoadArg(username: "someone else", leagueId: "1"))
       #expect(league.settings == nil)
       let found = try await league.findEspn("9")
