@@ -13,7 +13,7 @@ import {
   slotLetter,
   staleFaab,
   staleMoves,
-  verdictText,
+  mostAdded, verdictText,
   bestOdds,
   type CompareSet,
 } from '../tradeCompare'
@@ -206,6 +206,18 @@ describe('the verdict', () => {
     expect(verdictText([col('A', 1.2, 0.08), col('B', 3.1, 0.01)])).toBe('Trade B adds the most, 3.1 points a week.')
     expect(bestOdds([0.08, 0.01])).toEqual([])
     expect(bestOdds([0.02, 0.01])).toEqual([])
+  })
+
+  it('leaves the points out for a caller that shows them apart, ties and all', () => {
+    const tie = [col('A', 2.0, 0.5), col('B', 2.0, 0.5)]
+    expect(verdictText(tie)).toMatch(/^Trades A and B add about the same, 2.0 points a week/)
+    expect(verdictText(tie, true)).toMatch(/^Trades A and B add about the same[,.]/)
+    expect(mostAdded(tie)).toBe(2)
+    expect(verdictText([col('A', 1.2, 0.41), col('B', 3.1, 0.48)], true)).toBe('Trade B adds the most.')
+    expect(mostAdded([col('A', 1.2, 0.41), { ...col('B', 3.1, 0.48), out: true }])).toBe(1.2)
+    // Said in the sentence, or nothing to say.
+    expect(mostAdded([col('A', 2, 0.5)])).toBeNull()
+    expect(mostAdded([col('A', -1, 0.5), col('B', -2, 0.5)])).toBeNull()
   })
 
   it('reads one trade on its own, and asks for another', () => {

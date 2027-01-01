@@ -7,7 +7,7 @@ public protocol LeagueEngine: LiveEngine {
   func readAhead(_ league: LoadArg?) async throws
   func findEspn(_ id: LeagueID) async throws -> EspnFound
   func build() async throws
-  func refresh() async throws -> RefreshSlice
+  func refresh(pulled: Bool) async throws -> RefreshSlice
   func extras() async throws
   func readNews(_ players: [PlayerID]) async throws
   func readPlays() async throws

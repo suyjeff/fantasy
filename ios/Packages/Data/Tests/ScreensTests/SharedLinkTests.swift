@@ -35,6 +35,22 @@ import Testing
     // From an earlier season of it, this one's.
     #expect(try way("1", from: LoadArg(username: "someone", leagueId: "7", season: "2025")) == .open(open))
   }
+  @Test("An ESPN league has one number for every season, so the link's says which") func seasons() throws {
+    let open = LoadArg(provider: .espn, leagueId: "44", teamId: "3")
+    var then = open
+    then.season = "2025"
+    var settings = try JSONDecoder().decode(SettingsSlice.self, from: Golden.cases("wk13", "settings")[0].out.data())
+    (settings.leagueId, settings.seasons) = ("espn:44", ["2026", "2025", "2024"])
+    func way(_ season: String, in shown: String, from asked: LoadArg) throws -> SharedLink.Way? {
+      settings.season = shown
+      return try link("https://ff.sujeff.com/?league=espn:44&season=\(season)&reveal=9")?.way(from: asked, settings, saved: SavedLeagues())
+    }
+    #expect(try way("2026", in: "2026", from: open) == .here && way("2025", in: "2025", from: then) == .here)
+    #expect(try way("2025", in: "2026", from: open) == .open(then) && way("2026", in: "2025", from: then) == .open(open))
+    #expect(try way("2019", in: "2026", from: open) == .nowhere)
+    // It was asked for, and another came: not for ever.
+    #expect(try way("2025", in: "2024", from: then) == .nowhere)
+  }
   @Test("Every other address is the browser's", arguments: ["https://ff.sujeff.com/", "https://ff.sujeff.com/#trades", "https://ff.sujeff.com/?league=123", "https://example.com/?reveal=9", "http://ff.sujeff.com/?reveal=9", "https://ff.sujeff.com/data/x?reveal=9"])
   func others(_ address: String) throws { #expect(try link(address) == nil) }
 }

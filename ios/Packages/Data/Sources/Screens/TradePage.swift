@@ -157,15 +157,12 @@ public enum CompareWords {
       row("Expert value", .consensus) { $0.experts.text },
     ].compactMap { $0 }
   }
-  /// Which is best at what. One sentence by itself ends as every other banner does, without a full stop, and one about points
-  /// has them for its figure: "Trade A adds the most", "+2.0".
+  /// Which is best at what, and what the one that adds the most adds: "Trade A adds the most", "+2.0". One sentence by itself
+  /// ends as every other banner does, without a full stop.
   public static func verdict(_ slice: CompareSlice) -> (text: String, perWeek: String?) {
     let text = slice.verdict.hasPrefix("There are no weeks left to project") ? "No games left this season." : slice.verdict
-    guard text.hasSuffix("."), !text.dropLast().contains(". ") else { return (text, nil) }
-    if let points = text.wholeMatch(of: /(.+), ([0-9.]+) points a week\./) { return (String(points.output.1), "+\(points.output.2)") }
-    // With more to say of the same trade, the points go to the figure all the same.
-    if let points = text.wholeMatch(of: /(.+ adds? the most), ([0-9.]+) points a week, (and (?:is|are) .+)\./) { return ("\(points.output.1) \(points.output.3)", "+\(points.output.2)") }
-    return (String(text.dropLast()), nil)
+    let isOne = text.hasSuffix(".") && !text.dropLast().contains(". ")
+    return (isOne ? String(text.dropLast()) : text, slice.gain?.text)
   }
   /// "Compare 2 Trades".
   public static func open(_ count: Int) -> String { count == 1 ? "Compare 1 Trade" : "Compare \(count) Trades" }

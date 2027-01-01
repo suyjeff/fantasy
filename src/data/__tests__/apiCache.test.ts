@@ -56,6 +56,17 @@ describe('the API cache', () => {
     expect(calls).toHaveLength(2)
   })
 
+  it('reads a score the commissioner set as the score, for a load and for the live week', async () => {
+    body = [
+      { roster_id: 1, matchup_id: 1, points: 109.02, custom_points: 98.12000274658203 },
+      { roster_id: 2, matchup_id: 1, points: 80, custom_points: 0 },
+      { roster_id: 3, matchup_id: 2, points: 70, custom_points: null },
+    ]
+    const points = async (get: Promise<{ points: number }[]>) => (await get).map((m) => m.points)
+    expect(await points(mod.getMatchups('L', 14, true))).toEqual([98.12, 0, 70])
+    expect(await points(mod.getLiveMatchups('L', 14))).toEqual([98.12, 0, 70])
+  })
+
   it('serves the final score, not the points of a copy fetched mid-game', async () => {
     vi.setSystemTime(new Date('2026-12-15T02:30:00Z'))
     body = [{ roster_id: 1, matchup_id: 1, points: 61.2 }]

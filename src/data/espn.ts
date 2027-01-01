@@ -13,6 +13,7 @@
 //    in words a manager can act on.
 
 import { normName } from '@/shared/lib/names'
+import { SaidError } from './said'
 import { cached, draftBoard, getState, type CacheScope } from './sleeper'
 import type {
   DraftBoard,
@@ -41,10 +42,11 @@ export const espnUserId = (teamId: number) => `espn-team:${teamId}`
 
 type EspnErrorKind = 'not-found' | 'private' | 'blocked' | 'http'
 
-export class EspnError extends Error {
+export class EspnError extends SaidError {
   kind: EspnErrorKind
   constructor(kind: EspnErrorKind, message: string) {
-    super(message)
+    // Outside a browser nothing blocks a request but the network, so "blocked" guesses at a private league for nothing there.
+    super(message, kind !== 'blocked')
     this.kind = kind
   }
 }

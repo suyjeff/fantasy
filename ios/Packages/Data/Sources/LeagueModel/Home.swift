@@ -31,7 +31,7 @@ import Synchronization
 
   /// Lets go of every file. The league that is open has to be closed first, and opened again after.
   public func clearFiles() {
-    try? FileManager.default.removeItem(at: root)
+    do { try FileManager.default.removeItem(at: root) } catch CocoaError.fileNoSuchFile { /* Nothing was kept yet. */ } catch { AppLog.problem("The league's files weren't erased", error) }
     folder = Self.fresh(in: root)
   }
   /// As it was before the app was first opened.

@@ -33,14 +33,14 @@ const AdjustControl = ({ id, className }: { id: string; className?: string }) =>
   const cur = adjust.all[id]
   const pct = cur?.pct ?? 0
   const scope = cur?.scope ?? 'week'
-  const proj = data.projectionsByWeek[week]?.[id] ?? data.horizon.find((h) => h.week === week)?.pts[id] ?? 0
+  const proj = data.projectionsByWeek[week]?.[id] ?? data.horizon.find((h) => h.week === week)?.pts[id] ?? null
   return (
     <div className={cx('space-y-1.5', className)}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="ff-label">your read</span>
         <span className="num text-10.5 text-ff-muted">
           wk {week} proj {fmt(proj)}
-          {pct ? <span className="text-ff-accent"> → {fmt(proj * readFactor(adjust.all, id, week))}</span> : null}
+          {pct && proj != null ? <span className="text-ff-accent"> → {fmt(proj * readFactor(adjust.all, id, week))}</span> : null}
         </span>
       </div>
       <Segmented<string>

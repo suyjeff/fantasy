@@ -80,14 +80,14 @@ const nameRound = (kind: Bracket['kind'], toilet: boolean, size: number, r: numb
  */
 export const bowlName = (b: Pick<Bracket, 'toilet'> | null | undefined) => (b && !b.toilet ? 'Consolation' : 'Toilet bowl')
 
-/** Each team's points in each week, from the week's matchups (custom points where the commissioner set them). */
+/** Each team's points in each week, from the week's matchups. */
 export const weekPoints = (matchupsByWeek: Record<number, SleeperMatchup[]>, weeks: number[]) => {
   const out: Record<number, Record<number, number>> = {}
   for (const w of weeks) {
     const ms = matchupsByWeek[w]
     if (!ms) continue
     out[w] = {}
-    for (const m of ms) out[w][m.roster_id] = m.custom_points ?? m.points ?? 0
+    for (const m of ms) out[w][m.roster_id] = m.points ?? 0
   }
   return out
 }

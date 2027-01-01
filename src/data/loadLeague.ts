@@ -72,6 +72,7 @@ import { listAnd } from '@/shared/lib/format'
 import { mergeLeague, patchLeague, pointsOnly } from './leagueMerge'
 import { withBracketPairs } from '@/engine/playoffMode'
 import { hasScores } from '@/engine/power'
+import { SaidError } from './said'
 
 type PointsSource = 'stats' | 'matchups' | 'proxy-stats' | 'proxy-matchups' | 'none'
 
@@ -305,7 +306,7 @@ const loadEspn = async (
   const [found, players] = await Promise.all([findEspnLeague(id, opts.season, seasons, scope), getPlayers(scope)])
   const { league: raw, season } = found
   if (found.fallback) warnings.push(`ESPN league ${id} has not started its ${state.league_season ?? state.season} season yet; showing ${season}.`)
-  if (!raw.teams.length) throw new Error(`ESPN league ${id} has no teams yet.`)
+  if (!raw.teams.length) throw new SaidError(`ESPN league ${id} has no teams yet.`)
 
   // The league payload has every week's team scores; lineups and player points come a week at a time,
   // alongside last season's league (team scores only, for the rating model's prior).
@@ -536,7 +537,7 @@ export const loadLeagueData = async (
       : null
     const [st, user] = await Promise.all([early.state, early.user])
     state = st
-    if (!user?.user_id) throw new Error(`Sleeper user "${opts.username}" not found`)
+    if (!user?.user_id) throw new SaidError(`Sleeper user "${opts.username}" not found`)
     me = user
 
     const currentSeason = state.league_season ?? state.season
@@ -549,7 +550,7 @@ export const loadLeagueData = async (
       leagues = await getUserLeagues(me.user_id, last, scope)
       if (leagues?.length) warnings.push(`No ${season} leagues yet; showing ${last}.`)
     }
-    if (!leagues?.length) throw new Error(`No NFL leagues found for ${me.display_name ?? opts.username} in ${season}`)
+    if (!leagues?.length) throw new SaidError(`No NFL leagues found for ${me.display_name ?? opts.username} in ${season}`)
 
     // The league picked, or its new season's: renewing gives a league a new id, and links it to the last one.
     const chosen = leagues.find((l) => l.league_id === guess) ?? (guess ? leagues.find((l) => l.previous_league_id === guess) : undefined) ?? leagues[0]

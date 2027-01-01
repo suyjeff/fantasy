@@ -1,4 +1,5 @@
 import Client
+import Engine
 import Foundation
 import Slices
 
@@ -35,7 +36,7 @@ public final class SavedSlices: Sendable {
     queue.async { [folder] in
       guard let head = try? JSONEncoder().encode(Timestamp(at)), let body = try? JSONEncoder().encode(slice) else { return }
       // Failed, the one before stays, with its own age.
-      try? folder.write(Self.name(screen.name, league), head: head, body: body)
+      do { try folder.write(Self.name(screen.name, league), head: head, body: body) } catch { AppLog.problem("A screen wasn't kept", error) }
     }
   }
   /// Returns once everything given so far is on disk.

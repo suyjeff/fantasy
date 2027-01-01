@@ -25,6 +25,27 @@ import Testing
     kept.league = nil
     #expect(kept.league == nil)
   }
+  @Test("What was kept as it is now reads, and what doesn't is put aside before anything is written over it") func unread() throws {
+    let name = "remembered-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    let kept = Remembered(defaults)
+    defer { UserDefaults().removePersistentDomain(forName: name) }
+    // As the app writes them today: a change that can't read these loses what people have.
+    let deal = #"{"teams":["1","2"],"moves":[{"player":"4034","from":"1","to":"2"}],"faab":[{"from":"2","to":"1","dollars":20}]}"#
+    defaults.set(Data(#"{"provider":"sleeper","username":"someone","leagueId":"12"}"#.utf8), forKey: "opened")
+    defaults.set(Data(#"{"all":[{"arg":{"provider":"espn","leagueId":"44","teamId":"3"},"name":"L"}],"openID":"espn:44"}"#.utf8), forKey: "leagues")
+    defaults.set(Data(#"{"league":"12","team":"1","deal":\#(deal)}"#.utf8), forKey: "draft")
+    defaults.set(Data(#"[{"league":"12","team":"1","deal":\#(deal)}]"#.utf8), forKey: "compared")
+    #expect(kept.league == LoadArg(username: "someone", leagueId: "12"))
+    #expect(kept.leagues.open?.name == "L")
+    #expect(kept.draft?.deal.faab.first?.dollars == 20 && kept.compared.count == 1)
+
+    let odd = Data(#"{"league":12}"#.utf8)
+    defaults.set(odd, forKey: "draft")
+    #expect(kept.draft == nil)
+    kept.draft = nil
+    #expect(defaults.data(forKey: "draft") == nil && defaults.data(forKey: "draft.unread") == odd)
+  }
   @Test("Of twenty runs the nineteenth is the 95th percentile") func timing() {
     let twenty = Timing(league: "Week 1", job: "Build", budget: 20, runs: (1...20).map(Double.init).reversed())
     #expect(twenty.median == 10.5)

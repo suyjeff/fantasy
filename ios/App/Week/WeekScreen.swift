@@ -63,7 +63,7 @@ struct WeekScreen: View {
 
     private func page(_ shown: Shown<WeekSlice>) -> some View {
         let fresh = Freshness(
-            stage: league.stage, at: shown.at, current: shown.current, scored: league.scored, refreshing: league.refreshing, trouble: league.trouble, now: app.now())
+            stage: league.stage, at: shown.at, current: shown.current, scored: league.scored, refreshing: league.refreshing, trouble: league.trouble ?? league.scoresTrouble, now: app.now())
         return PullPage { await league.pulled() } content: {
             VStack(spacing: 0) {
                 // What is wrong or out of date comes before what it is about. Otherwise it is only good to know.

@@ -100,7 +100,7 @@ const TeamSheet = ({ rosterId }: { rosterId: number }) => {
                   <span className="flex min-w-0 flex-1">
                     <TeamName id={opp} size={18} />
                   </span>
-                  <span className="num text-ff-text">{winText({ started: !!now?.started }, p)}</span>
+                  <span className="num text-ff-text">{winText(now ?? { started: false }, p)}</span>
                   <span className="text-11.5 text-ff-muted">to win</span>
                 </div>
               </SheetSection>

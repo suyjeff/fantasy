@@ -74,8 +74,8 @@ struct PlaysPanel: View {
 }
 
 extension View {
-    /// Reads the plays of the games your starters are in, and again with each round of scores. Never on `round`, which this moves.
-    fileprivate func reads(_ league: League) -> some View { task(id: league.scored) { try? await league.readPlays() } }
+    /// Reads the plays of the games your starters are in, and again with each live round: they come from ESPN, whatever became of the scores. Never on `round`, which this moves.
+    fileprivate func reads(_ league: League) -> some View { task(id: league.rounds) { try? await league.readPlays() } }
 }
 
 /// The field with what is on it, and under it the play that is picked: the newest until you pick another.

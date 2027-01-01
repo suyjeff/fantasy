@@ -193,7 +193,7 @@ export const unmeasured = (deal: Deal, me: number, weeksLeft: number): string | 
  * The comparison in a sentence: "Trade B adds the most, 3.1 points a week. Trade A is the most likely to be
  * accepted."
  */
-export const verdictText = (cols: VerdictCol[]): string => {
+export const verdictText = (cols: VerdictCol[], /** Leave out what the best adds, for a caller that shows it apart (`mostAdded`). */ bare = false): string => {
   const live = cols.map((c, i) => [c, i] as const).filter(([c]) => !c.out)
   if (!cols.length) return ''
   if (!live.length) return cols.length === 1 ? `${cols[0].label} is out of date: open it to fix it, or remove it.` : 'Every trade here is out of date: open one to fix it, or remove them.'
@@ -220,14 +220,15 @@ export const verdictText = (cols: VerdictCol[]): string => {
   const yes = { idx: yesIdx, top: yesIdx.length ? oddsVals[yesIdx[0]]! : null }
   const po = nearTop(vals((c) => c.playoffs), (v, top) => top - v <= 0.0025)
   const parts: string[] = []
+  const adds = bare || gain.top == null ? '' : `, ${fmt(gain.top)} points a week`
   // The trades the measures compare: those that can be made and priced.
   const all = live.filter(([c]) => !c.unpriced).length
   if (gain.top != null && gain.top <= 0.05) parts.push(`None of these makes your lineup better. ${names(cols, gain.idx)} ${verb(gain.idx, 'costs', 'cost')} it least, ${fmt(Math.abs(gain.top))} points a week`)
   else if (gain.top != null)
     parts.push(
       gain.idx.length === all && all > 1
-        ? `${names(cols, gain.idx)} add about the same, ${fmt(gain.top)} points a week`
-        : `${names(cols, gain.idx)} ${verb(gain.idx, 'adds', 'add')} the most, ${fmt(gain.top)} points a week`,
+        ? `${names(cols, gain.idx)} add about the same${adds}`
+        : `${names(cols, gain.idx)} ${verb(gain.idx, 'adds', 'add')} the most${adds}`,
     )
   const sameAs = (a: number[], b: number[]) => a.length === b.length && a.every((i) => b.includes(i))
   if (yes.top != null) {
@@ -241,4 +242,10 @@ export const verdictText = (cols: VerdictCol[]): string => {
   const mine = nearTop(vals((c) => c.yours), (v, top) => top - v <= 0.1)
   const swap = mine.top != null && !mine.idx.some((i) => gain.idx.includes(i)) ? ` With your projections, ${names(cols, mine.idx)} ${verb(mine.idx, 'does', 'do')} more for your lineup, ${fmtSigned(mine.top)} points a week.` : ''
   return `${parts.join('. ')}.${swap}`
+}
+
+/** Points a week the best of several trades adds to your lineup, where the verdict opens with that; else null. */
+export const mostAdded = (cols: VerdictCol[]): number | null => {
+  const top = cols.length > 1 ? Math.max(...cols.map((c) => (c.out || c.unpriced ? null : c.lineup) ?? -Infinity)) : 0
+  return top > 0.05 ? top : null
 }

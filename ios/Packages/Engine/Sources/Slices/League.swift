@@ -281,6 +281,8 @@ public struct MethodSlice: Codable, Equatable, Sendable {
 public struct ChampionsSlice: Codable, Equatable, Sendable {
   public var titles: [Title]
   public var seeds: [Seed]
+  /// "2025 didn’t load": the seasons that aren't here because they couldn't be read. Nil when all were.
+  @Nullable public var missed: String?
 
   public struct Title: Codable, Equatable, Sendable {
     public var season: String

@@ -60,15 +60,18 @@ import Testing
   }
   @Test("What a trade adds is the banner's figure, whatever else is said of it") func compared() throws {
     var slice = try #require(try Golden.cases("wk13", "compare").first.map { try JSONDecoder().decode(CompareSlice.self, from: $0.out.data()) })
-    for (said, text, points) in [
-      ("Trade A adds the most, 2.0 points a week.", "Trade A adds the most", "+2.0"),
-      ("Trade A adds the most, 2.0 points a week, and is the most likely to be accepted.", "Trade A adds the most and is the most likely to be accepted", "+2.0"),
-      ("Trade B is the most likely to be accepted.", "Trade B is the most likely to be accepted", nil as String?),
+    // As the engine says it: the points aren't in the sentence too.
+    let real = CompareWords.verdict(slice)
+    #expect(real.perWeek == "+2.0" && !real.text.contains("2.0") && !real.text.hasSuffix("."))
+    for (said, text) in [
+      ("Trade A adds the most.", "Trade A adds the most"),
+      ("Trade A adds the most. Trade B is the most likely to be accepted.", "Trade A adds the most. Trade B is the most likely to be accepted."),
     ] {
       slice.verdict = said
-      let banner = CompareWords.verdict(slice)
-      #expect(banner.text == text && banner.perWeek == points)
+      #expect(CompareWords.verdict(slice) == (text, "+2.0"))
     }
+    (slice.verdict, slice.gain) = ("Trade B is the most likely to be accepted.", nil)
+    #expect(CompareWords.verdict(slice) == ("Trade B is the most likely to be accepted", nil))
   }
   @Test("Trades side by side say which leads, and only what any of them has", arguments: try! Golden.leagues()) func compare(_ league: String) throws {
     for slice in try read(league, "compare", CompareSlice.self) {

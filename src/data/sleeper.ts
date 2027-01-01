@@ -40,7 +40,8 @@ const memory = new Map<string, Entry>()
  * that time for every response read, fresh ones too. `failed`, when given,
  * collects the keys of the requests that failed. `uses`, when given, collects every response read, for a league saved
  * whole (src/data/savedLeague). `skip` picks the keys whose payload the
- * reader does not want: a fresh copy of one is left in the database, and answered with undefined.
+ * reader does not want: a fresh copy of one is left in the database, and answered with undefined. `within` is the oldest a copy
+ * may be to count as fresh, where that is less than its time.
  */
 export type CacheScope = {
   stale?: boolean
@@ -52,6 +53,7 @@ export type CacheScope = {
   failed?: Set<string>
   uses?: Uses
   skip?: (key: string) => boolean
+  within?: (key: string) => number
 }
 /** Responses read, by cache key: the fingerprint (null when the request failed, undefined when it has none) and the time to live. */
 export type Uses = Map<string, { f: string | null | undefined; ttl: number }>
@@ -216,7 +218,7 @@ const pending = new Map<string, Promise<{ data: unknown; changed: boolean }>>()
  */
 export const cached = async <R>(key: string, ttl: number, load: () => Promise<R | Fetched<R>>, persist = true, s?: Scope): Promise<R> => {
   const meta = await known(key)
-  const fresh = !!meta && Date.now() - meta.t < ttl
+  const fresh = !!meta && Date.now() - meta.t < Math.min(ttl, s?.within?.(key) ?? ttl)
   if (fresh && s?.skip?.(key)) {
     used(s, key, meta, ttl)
     return undefined as R
@@ -317,10 +319,17 @@ export const getLeagueUsers = (leagueId: string, scope?: Scope) =>
 /** A finished week keeps for a day, under its own key: a copy fetched mid-game never stands in for the result. */
 const finalKey = (key: string, final: boolean) => (final ? `${key}:final` : key)
 
+/**
+ * A week's matchups with `points` as the commissioner left them (`custom_points`), so that a corrected score counts in every
+ * record, seed and rating, and not only where somebody remembers to look for it. Sleeper sends those with a float's tail.
+ * Over the cache, which keeps what was sent: a copy from before this was here reads the same.
+ */
+export const asRuled = (ms: SleeperMatchup[]) => (Array.isArray(ms) && ms.some((m) => m.custom_points != null) ? ms.map((m) => (m.custom_points == null ? m : { ...m, points: Math.round(m.custom_points * 100) / 100 })) : ms)
+
 /** Past weeks are immutable so they cache for a day; the live week refreshes often. */
 export const getMatchups = (leagueId: string, week: number, isPast: boolean, scope?: Scope) => {
   const path = `/league/${leagueId}/matchups/${week}`
-  return cachedGet<SleeperMatchup[]>(path, isPast ? 24 * HOUR : 5 * MINUTE, { key: finalKey(BASE + path, isPast), scope })
+  return cachedGet<SleeperMatchup[]>(path, isPast ? 24 * HOUR : 5 * MINUTE, { key: finalKey(BASE + path, isPast), scope }).then(asRuled)
 }
 
 /**
@@ -328,7 +337,7 @@ export const getMatchups = (leagueId: string, week: number, isPast: boolean, sco
  * than the poll's gap, so each poll reads them new and their read time is when they were fetched.
  */
 export const getLiveMatchups = (leagueId: string, week: number) =>
-  cachedGet<SleeperMatchup[]>(`/league/${leagueId}/matchups/${week}`, 25_000, { key: `live-matchups:${leagueId}:${week}`, persist: false })
+  cachedGet<SleeperMatchup[]>(`/league/${leagueId}/matchups/${week}`, 25_000, { key: `live-matchups:${leagueId}:${week}`, persist: false }).then(asRuled)
 
 /**
  * The league's playoff brackets. Sleeper fills them in as the playoffs go (and lays out the field from the standings

@@ -10,7 +10,7 @@ struct ShareTray: View {
     let league: League
 
     var body: some View {
-        if let me = league.settings?.team?.id, let trade = TradeArg(key: key) {
+        if let me = league.own?.team?.id, let trade = TradeArg(key: key) {
             ShareTrade(deal: trade.deal(from: me), about: .share(key), league: league)
         } else {
             EmptyState(Route.share(key).gone, icon: .warning)
@@ -51,7 +51,7 @@ struct ShareTrade: View {
 
     private var reader: Reader {
         if let picked { return picked }
-        let mine = league.settings?.team?.id
+        let mine = league.own?.team?.id
         return deal.teams.first { $0 != mine }.map { .team($0) } ?? .league
     }
     private func team(_ reader: Reader) -> TeamID? { if case .team(let id) = reader { id } else { nil } }
