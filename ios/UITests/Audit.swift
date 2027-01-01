@@ -61,6 +61,12 @@ extension XCTestCase {
                 abs(stood.minY - frame.minY) > 1 || start.contains(where: { $0.type == .button && $0.frame == stood }),
                 self.contrast(in: stood, of: picture, scale: CGFloat(picture.width) / app.frame.width) >= 4.5
             { return true }
+            // Words that stand in the fade under the scenarios' odds, which stay over the page: it takes the fade for what is behind them.
+            if issue.auditType == .contrast, let words = issue.element, words.elementType == .staticText, let picture,
+                first(.button, "Clear Picks")?.insetBy(dx: -app.frame.width, dy: -24).intersects(frame) == true,
+                start.contains(where: { $0.label == UITests.said(words.label) && abs($0.frame.minY - frame.minY) < 1 && abs($0.frame.minX - frame.minX) < 1 }),
+                self.contrast(in: frame, of: picture, scale: CGFloat(picture.width) / app.frame.width) >= 4.5
+            { return true }
             // A slider has no words. ContrastTests holds its thumb, or the filled part that ends at it, to 3:1.
             if issue.auditType == .contrast, issue.element?.elementType == .slider { return true }
             // One without an element, or past the screen's ends, can't be found to be looked at. ContrastTests has every pair.
