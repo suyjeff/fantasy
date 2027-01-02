@@ -1,0 +1,632 @@
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Tokens/Motion.swift:66:14: warning: capture of non-Sendable type 'ID.Type' in an isolated closure [#SendableMetatypes]
+   |              `- warning: capture of non-Sendable type 'ID.Type' in an isolated closure [#SendableMetatypes]
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/Caret.swift:13:63: warning: main actor-isolated property 'scale' can not be referenced from a Sendable closure
+   |                                                               `- warning: main actor-isolated property 'scale' can not be referenced from a Sendable closure
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/PlayField.swift:134:65: warning: main actor-isolated static property 'radius' can not be referenced from a nonisolated context
+    |                                                                 `- warning: main actor-isolated static property 'radius' can not be referenced from a nonisolated context
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/PlayField.swift:134:84: warning: main actor-isolated static property 'verge' can not be referenced from a nonisolated context
+    |                                                                                    `- warning: main actor-isolated static property 'verge' can not be referenced from a nonisolated context
+/Users/runner/work/fantasy/fantasy/ios/Packages/Data/Sources/TestLeagues/TestLeague.swift:31:82: warning: converting non-Sendable function value to '@Sendable (URL, FetchReply) -> FetchReply' may introduce data races
+   |                                                                                  `- warning: converting non-Sendable function value to '@Sendable (URL, FetchReply) -> FetchReply' may introduce data races
+/Users/runner/work/fantasy/fantasy/ios/App/Gallery/TypePage.swift:19:121: warning: 'appendInterpolation' is deprecated: Localized string interpolation produces an unlocalized, debug description for this type of value. Use a type supported by LocalizedStringKey.StringInterpolation or initialize a LocalizedStringResource instead with an interpolated value that conforms to CustomLocalizedStringResourceConvertible. [#DeprecatedDeclaration]
+   |                                                                                                                         `- warning: 'appendInterpolation' is deprecated: Localized string interpolation produces an unlocalized, debug description for this type of value. Use a type supported by LocalizedStringKey.StringInterpolation or initialize a LocalizedStringResource instead with an interpolated value that conforms to CustomLocalizedStringResourceConvertible. [#DeprecatedDeclaration]
+/Users/runner/work/fantasy/fantasy/ios/App/Model/AppModel.swift:127:17: warning: unstructured throwing task created by 'init(name:priority:operation:)' is not used, which may accidentally ignore errors thrown inside the task [#NoUseUnstructuredThrowingTask]
+    |                 |- warning: unstructured throwing task created by 'init(name:priority:operation:)' is not used, which may accidentally ignore errors thrown inside the task [#NoUseUnstructuredThrowingTask]
+2027-01-01 22:46:37.918 appintentsmetadataprocessor[10887:35466] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+** TEST BUILD SUCCEEDED **
+Test Case '-[UITests.GalleryTests testContrast]' started.
+<unknown>:0: warning: -[UITests.GalleryTests testContrast] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.GalleryTests testContrast] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.GalleryTests testContrast]' passed (174.719 seconds).
+Test Case '-[UITests.GalleryTests testContrastLargest]' started.
+<unknown>:0: warning: -[UITests.GalleryTests testContrastLargest] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.GalleryTests testContrastLargest] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.GalleryTests testContrastLargest]' passed (113.711 seconds).
+Test Case '-[UITests.GalleryTests testDark]' started.
+<unknown>:0: warning: -[UITests.GalleryTests testDark] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.GalleryTests testDark] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.GalleryTests testDark]' passed (172.310 seconds).
+Test Case '-[UITests.GalleryTests testDarkLargest]' started.
+<unknown>:0: warning: -[UITests.GalleryTests testDarkLargest] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.GalleryTests testDarkLargest] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.GalleryTests testDarkLargest]' passed (101.644 seconds).
+Test Case '-[UITests.GalleryTests testLight]' started.
+<unknown>:0: warning: -[UITests.GalleryTests testLight] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.GalleryTests testLight] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.GalleryTests testLight]' passed (225.488 seconds).
+Test Case '-[UITests.GalleryTests testLightLargest]' started.
+<unknown>:0: warning: -[UITests.GalleryTests testLightLargest] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.GalleryTests testLightLargest] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.GalleryTests testLightLargest]' passed (89.666 seconds).
+Test Case '-[UITests.LaunchTests testEveryTabOpens]' started.
+<unknown>:0: warning: -[UITests.LaunchTests testEveryTabOpens] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.LaunchTests testEveryTabOpens] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.LaunchTests testEveryTabOpens]' passed (55.632 seconds).
+** TEST EXECUTE SUCCEEDED **
+Test Case '-[UITests.LeagueTests testLargest]' started.
+<unknown>:0: warning: -[UITests.LeagueTests testLargest] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.LeagueTests testLargest] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.LeagueTests testLargest]' passed (68.525 seconds).
+Test Case '-[UITests.LeagueTests testPaths]' started.
+<unknown>:0: warning: -[UITests.LeagueTests testPaths] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.LeagueTests testPaths] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.LeagueTests testPaths]' passed (49.630 seconds).
+Test Case '-[UITests.LeagueTests testPlayoffs]' started.
+<unknown>:0: warning: -[UITests.LeagueTests testPlayoffs] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.LeagueTests testPlayoffs] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.LeagueTests testPlayoffs]' passed (68.837 seconds).
+Test Case '-[UITests.LeagueTests testPower]' started.
+<unknown>:0: warning: -[UITests.LeagueTests testPower] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.LeagueTests testPower] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.LeagueTests testPower]' passed (50.735 seconds).
+Test Case '-[UITests.LeagueTests testScenarios]' started.
+<unknown>:0: warning: -[UITests.LeagueTests testScenarios] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.LeagueTests testScenarios] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.LeagueTests testScenarios]' passed (87.816 seconds).
+Test Case '-[UITests.LeagueTests testSeason]' started.
+<unknown>:0: warning: -[UITests.LeagueTests testSeason] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.LeagueTests testSeason] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.LeagueTests testSeason]' passed (49.998 seconds).
+Test Case '-[UITests.LeagueTests testStandings]' started.
+<unknown>:0: warning: -[UITests.LeagueTests testStandings] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.LeagueTests testStandings] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.LeagueTests testStandings]' passed (38.899 seconds).
+Test Case '-[UITests.NamesTests testPages]' started.
+<unknown>:0: warning: -[UITests.NamesTests testPages] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.NamesTests testPages] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.NamesTests testPages]' passed (115.640 seconds).
+Test Case '-[UITests.NamesTests testTrays]' started.
+<unknown>:0: warning: -[UITests.NamesTests testTrays] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.NamesTests testTrays] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.NamesTests testTrays]' passed (28.456 seconds).
+Test Case '-[UITests.RevealTests testLargest]' started.
+<unknown>:0: warning: -[UITests.RevealTests testLargest] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.RevealTests testLargest] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.RevealTests testLargest]' passed (22.421 seconds).
+Test Case '-[UITests.RevealTests testSkips]' started.
+<unknown>:0: warning: -[UITests.RevealTests testSkips] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.RevealTests testSkips] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.RevealTests testSkips]' passed (110.623 seconds).
+Test Case '-[UITests.SearchTests testFound]' started.
+<unknown>:0: warning: -[UITests.SearchTests testFound] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.SearchTests testFound] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.SearchTests testFound]' passed (61.374 seconds).
+Test Case '-[UITests.SearchTests testLargest]' started.
+<unknown>:0: warning: -[UITests.SearchTests testLargest] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.SearchTests testLargest] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.SearchTests testLargest]' passed (27.211 seconds).
+Test Case '-[UITests.SearchTests testRankings]' started.
+<unknown>:0: warning: -[UITests.SearchTests testRankings] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.SearchTests testRankings] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.SearchTests testRankings]' passed (52.383 seconds).
+Test Case '-[UITests.SetupTests testEraseEverything]' started.
+<unknown>:0: warning: -[UITests.SetupTests testEraseEverything] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.SetupTests testEraseEverything] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.SetupTests testEraseEverything]' passed (85.401 seconds).
+Test Case '-[UITests.SetupTests testEspn]' started.
+<unknown>:0: warning: -[UITests.SetupTests testEspn] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.SetupTests testEspn] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.SetupTests testEspn]' passed (38.264 seconds).
+Test Case '-[UITests.SetupTests testNone]' started.
+<unknown>:0: warning: -[UITests.SetupTests testNone] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.SetupTests testNone] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.SetupTests testNone]' passed (29.416 seconds).
+Test Case '-[UITests.SetupTests testOneLeague]' started.
+<unknown>:0: warning: -[UITests.SetupTests testOneLeague] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.SetupTests testOneLeague] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.SetupTests testOneLeague]' passed (59.934 seconds).
+Test Case '-[UITests.SetupTests testSettings]' started.
+<unknown>:0: warning: -[UITests.SetupTests testSettings] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.SetupTests testSettings] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.SetupTests testSettings]' passed (73.436 seconds).
+Test Case '-[UITests.SetupTests testSeveralLeagues]' started.
+<unknown>:0: warning: -[UITests.SetupTests testSeveralLeagues] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.SetupTests testSeveralLeagues] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.SetupTests testSeveralLeagues]' passed (106.948 seconds).
+** TEST EXECUTE SUCCEEDED **
+Test Case '-[UITests.TeamTests testFreeAgents]' started.
+<unknown>:0: warning: -[UITests.TeamTests testFreeAgents] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.TeamTests testFreeAgents] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.TeamTests testFreeAgents]' passed (80.644 seconds).
+Test Case '-[UITests.TeamTests testLargest]' started.
+<unknown>:0: warning: -[UITests.TeamTests testLargest] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.TeamTests testLargest] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.TeamTests testLargest]' passed (65.185 seconds).
+Test Case '-[UITests.TeamTests testLineup]' started.
+<unknown>:0: warning: -[UITests.TeamTests testLineup] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.TeamTests testLineup] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.TeamTests testLineup]' passed (50.849 seconds).
+Test Case '-[UITests.TeamTests testRoster]' started.
+<unknown>:0: warning: -[UITests.TeamTests testRoster] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.TeamTests testRoster] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.TeamTests testRoster]' passed (58.938 seconds).
+Test Case '-[UITests.TeamTests testWaivers]' started.
+<unknown>:0: warning: -[UITests.TeamTests testWaivers] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.TeamTests testWaivers] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.TeamTests testWaivers]' passed (46.917 seconds).
+Test Case '-[UITests.TimingsTests testTimings]' started.
+Test Case '-[UITests.TimingsTests testTimings]' passed (50.914 seconds).
+Test Case '-[UITests.TradesTests testBuilder]' started.
+<unknown>:0: warning: -[UITests.TradesTests testBuilder] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.TradesTests testBuilder] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.TradesTests testBuilder]' passed (113.737 seconds).
+Test Case '-[UITests.TradesTests testClosed]' started.
+<unknown>:0: warning: -[UITests.TradesTests testClosed] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.TradesTests testClosed] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.TradesTests testClosed]' passed (24.041 seconds).
+Test Case '-[UITests.TradesTests testDraft]' started.
+<unknown>:0: warning: -[UITests.TradesTests testDraft] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.TradesTests testDraft] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.TradesTests testDraft]' passed (38.253 seconds).
+Test Case '-[UITests.TradesTests testIdeas]' started.
+<unknown>:0: warning: -[UITests.TradesTests testIdeas] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.TradesTests testIdeas] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.TradesTests testIdeas]' passed (129.463 seconds).
+Test Case '-[UITests.TradesTests testLinks]' started.
+<unknown>:0: warning: -[UITests.TradesTests testLinks] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.TradesTests testLinks] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.TradesTests testLinks]' passed (74.977 seconds).
+Test Case '-[UITests.TradesTests testTargets]' started.
+<unknown>:0: warning: -[UITests.TradesTests testTargets] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.TradesTests testTargets] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.TradesTests testTargets]' passed (46.240 seconds).
+Test Case '-[UITests.WeekTests testEarlierWeek]' started.
+<unknown>:0: warning: -[UITests.WeekTests testEarlierWeek] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testEarlierWeek] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testEarlierWeek]' passed (40.090 seconds).
+Test Case '-[UITests.WeekTests testLargest]' started.
+<unknown>:0: warning: -[UITests.WeekTests testLargest] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testLargest] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testLargest]' passed (19.568 seconds).
+Test Case '-[UITests.WeekTests testLiveDark]' started.
+<unknown>:0: warning: -[UITests.WeekTests testLiveDark] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testLiveDark] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testLiveDark]' passed (80.544 seconds).
+Test Case '-[UITests.WeekTests testLiveLight]' started.
+<unknown>:0: warning: -[UITests.WeekTests testLiveLight] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testLiveLight] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testLiveLight]' passed (200.405 seconds).
+Test Case '-[UITests.WeekTests testNoProjections]' started.
+<unknown>:0: warning: -[UITests.WeekTests testNoProjections] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testNoProjections] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testNoProjections]' passed (25.132 seconds).
+Test Case '-[UITests.WeekTests testPlayoffs]' started.
+<unknown>:0: warning: -[UITests.WeekTests testPlayoffs] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testPlayoffs] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testPlayoffs]' passed (23.651 seconds).
+Test Case '-[UITests.WeekTests testPreseason]' started.
+<unknown>:0: warning: -[UITests.WeekTests testPreseason] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testPreseason] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testPreseason]' passed (25.301 seconds).
+Test Case '-[UITests.WeekTests testPull]' started.
+<unknown>:0: warning: -[UITests.WeekTests testPull] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testPull] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testPull]' passed (65.013 seconds).
+Test Case '-[UITests.WeekTests testStates]' started.
+<unknown>:0: warning: -[UITests.WeekTests testStates] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testStates] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testStates]' passed (86.424 seconds).
+Test Case '-[UITests.WeekTests testSuperflex]' started.
+<unknown>:0: warning: -[UITests.WeekTests testSuperflex] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testSuperflex] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testSuperflex]' passed (27.495 seconds).
+Test Case '-[UITests.WeekTests testThursday]' started.
+<unknown>:0: warning: -[UITests.WeekTests testThursday] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testThursday] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testThursday]' passed (24.680 seconds).
+Test Case '-[UITests.WeekTests testTwentyTaps]' started.
+<unknown>:0: warning: -[UITests.WeekTests testTwentyTaps] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testTwentyTaps] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testTwentyTaps]' passed (129.782 seconds).
+Test Case '-[UITests.WeekTests testYourRead]' started.
+<unknown>:0: warning: -[UITests.WeekTests testYourRead] : Accessing Environment<DynamicTypeSize>'s value outside of being installed on a View. This will always read the default value and will not update.
+<unknown>:0: warning: -[UITests.WeekTests testYourRead] : Accessing Environment<CGFloat>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[UITests.WeekTests testYourRead]' passed (88.778 seconds).
+** TEST EXECUTE SUCCEEDED **
+2027-01-01 23:56:09.476 appintentsmetadataprocessor[81247:445150] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+2027-01-01 23:56:15.415 appintentsmetadataprocessor[81730:446209] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+2027-01-01 23:56:19.549 appintentsmetadataprocessor[82155:447090] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+** TEST SUCCEEDED **
+/Users/runner/work/fantasy/fantasy/ios/Packages/Data/Tests/LeagueModelTests/HomeTests.swift:33:7: warning: expression of type '((), ())' is unused [#NoUsage]
+   |       `- warning: expression of type '((), ())' is unused [#NoUsage]
+/Users/runner/work/fantasy/fantasy/ios/Packages/Data/Tests/LeagueModelTests/HomeTests.swift:43:7: warning: expression of type '((), ())' is unused [#NoUsage]
+   |       `- warning: expression of type '((), ())' is unused [#NoUsage]
+/Users/runner/work/fantasy/fantasy/ios/Packages/Data/Sources/TestLeagues/TestLeague.swift:31:82: warning: converting non-Sendable function value to '@Sendable (URL, FetchReply) -> FetchReply' may introduce data races
+   |                                                                                  `- warning: converting non-Sendable function value to '@Sendable (URL, FetchReply) -> FetchReply' may introduce data races
+2027-01-02 00:00:43.977 appintentsmetadataprocessor[92484:471138] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+2027-01-02 00:00:45.237 appintentsmetadataprocessor[92606:471372] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+2027-01-02 00:00:45.749 appintentsmetadataprocessor[92646:471465] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+2027-01-02 00:00:46.231 appintentsmetadataprocessor[92651:471495] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+** TEST SUCCEEDED **
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/Caret.swift:13:63: warning: main actor-isolated property 'scale' can not be referenced from a Sendable closure
+   |                                                               `- warning: main actor-isolated property 'scale' can not be referenced from a Sendable closure
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/PlayField.swift:134:65: warning: main actor-isolated static property 'radius' can not be referenced from a nonisolated context
+    |                                                                 `- warning: main actor-isolated static property 'radius' can not be referenced from a nonisolated context
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/PlayField.swift:134:84: warning: main actor-isolated static property 'verge' can not be referenced from a nonisolated context
+    |                                                                                    `- warning: main actor-isolated static property 'verge' can not be referenced from a nonisolated context
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Tokens/Motion.swift:66:14: warning: capture of non-Sendable type 'ID.Type' in an isolated closure [#SendableMetatypes]
+   |              `- warning: capture of non-Sendable type 'ID.Type' in an isolated closure [#SendableMetatypes]
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/Caret.swift:13:63: warning: main actor-isolated property 'scale' can not be referenced from a Sendable closure
+   |                                                               `- warning: main actor-isolated property 'scale' can not be referenced from a Sendable closure
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/PlayField.swift:134:65: warning: main actor-isolated static property 'radius' can not be referenced from a nonisolated context
+    |                                                                 `- warning: main actor-isolated static property 'radius' can not be referenced from a nonisolated context
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Primitives/PlayField.swift:134:84: warning: main actor-isolated static property 'verge' can not be referenced from a nonisolated context
+    |                                                                                    `- warning: main actor-isolated static property 'verge' can not be referenced from a nonisolated context
+/Users/runner/work/fantasy/fantasy/ios/Packages/Design/Sources/Design/Tokens/Motion.swift:66:14: warning: capture of non-Sendable type 'ID.Type' in an isolated closure [#SendableMetatypes]
+   |              `- warning: capture of non-Sendable type 'ID.Type' in an isolated closure [#SendableMetatypes]
+/Users/runner/work/fantasy/fantasy/ios/Packages/Data/Sources/TestLeagues/TestLeague.swift:31:82: warning: converting non-Sendable function value to '@Sendable (URL, FetchReply) -> FetchReply' may introduce data races
+   |                                                                                  `- warning: converting non-Sendable function value to '@Sendable (URL, FetchReply) -> FetchReply' may introduce data races
+/Users/runner/work/fantasy/fantasy/ios/Packages/Data/Sources/TestLeagues/TestLeague.swift:31:82: warning: converting non-Sendable function value to '@Sendable (URL, FetchReply) -> FetchReply' may introduce data races
+   |                                                                                  `- warning: converting non-Sendable function value to '@Sendable (URL, FetchReply) -> FetchReply' may introduce data races
+/Users/runner/work/fantasy/fantasy/ios/App/Gallery/TypePage.swift:19:121: warning: 'appendInterpolation' is deprecated: Localized string interpolation produces an unlocalized, debug description for this type of value. Use a type supported by LocalizedStringKey.StringInterpolation or initialize a LocalizedStringResource instead with an interpolated value that conforms to CustomLocalizedStringResourceConvertible. [#DeprecatedDeclaration]
+   |                                                                                                                         `- warning: 'appendInterpolation' is deprecated: Localized string interpolation produces an unlocalized, debug description for this type of value. Use a type supported by LocalizedStringKey.StringInterpolation or initialize a LocalizedStringResource instead with an interpolated value that conforms to CustomLocalizedStringResourceConvertible. [#DeprecatedDeclaration]
+/Users/runner/work/fantasy/fantasy/ios/App/Model/AppModel.swift:127:17: warning: unstructured throwing task created by 'init(name:priority:operation:)' is not used, which may accidentally ignore errors thrown inside the task [#NoUseUnstructuredThrowingTask]
+    |                 |- warning: unstructured throwing task created by 'init(name:priority:operation:)' is not used, which may accidentally ignore errors thrown inside the task [#NoUseUnstructuredThrowingTask]
+/Users/runner/work/fantasy/fantasy/ios/App/Gallery/TypePage.swift:19:121: warning: 'appendInterpolation' is deprecated: Localized string interpolation produces an unlocalized, debug description for this type of value. Use a type supported by LocalizedStringKey.StringInterpolation or initialize a LocalizedStringResource instead with an interpolated value that conforms to CustomLocalizedStringResourceConvertible. [#DeprecatedDeclaration]
+   |                                                                                                                         `- warning: 'appendInterpolation' is deprecated: Localized string interpolation produces an unlocalized, debug description for this type of value. Use a type supported by LocalizedStringKey.StringInterpolation or initialize a LocalizedStringResource instead with an interpolated value that conforms to CustomLocalizedStringResourceConvertible. [#DeprecatedDeclaration]
+/Users/runner/work/fantasy/fantasy/ios/App/Model/AppModel.swift:127:17: warning: unstructured throwing task created by 'init(name:priority:operation:)' is not used, which may accidentally ignore errors thrown inside the task [#NoUseUnstructuredThrowingTask]
+    |                 |- warning: unstructured throwing task created by 'init(name:priority:operation:)' is not used, which may accidentally ignore errors thrown inside the task [#NoUseUnstructuredThrowingTask]
+** BUILD SUCCEEDED **
+
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.swiftmodule /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.swiftdoc (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.swiftdoc /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.abi.json (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.abi.json /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.swiftsourceinfo (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.swiftsourceinfo /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+AppIntentsSSUTraining (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Info.plist --temp-dir-path /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/ssu --bundle-id com.sujeff.ceeemcee --product-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app --extracted-metadata-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Metadata.appintents --metadata-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee.build/CeeEmCee.DependencyMetadataFileList --source-file /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app/Info.plist --archive-ssu-assets
+2027-01-01 22:46:32.409 appintentsnltrainingprocessor[10341:34174] Parsing options for appintentsnltrainingprocessor
+2027-01-01 22:46:32.409 appintentsnltrainingprocessor[10341:34174] Starting AppIntents SSU YAML Generation
+2027-01-01 22:46:32.410 appintentsnltrainingprocessor[10341:34174] No AppShortcuts found - Skipping.
+
+SwiftDriverJobDiscovery normal arm64 Compiling Audit.swift, Fixture.swift, GalleryTests.swift, LaunchTests.swift, LeagueTests.swift (in target 'UITests' from project 'CeeEmCee')
+
+RegisterExecutionPolicyException /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app
+
+Validate /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-validationUtility /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app -shallow-bundle -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app (in target 'CeeEmCee' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /usr/bin/touch -c /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/CeeEmCee.app
+
+ProcessInfoPlistFile /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Info.plist /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/empty-UITests.plist (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-infoPlistUtility /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/empty-UITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Info.plist
+
+SwiftDriverJobDiscovery normal arm64 Compiling SetupTests.swift, TeamTests.swift, TimingsTests.swift, TradesTests.swift, WeekTests.swift (in target 'UITests' from project 'CeeEmCee')
+
+SwiftDriver\ Compilation UITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-Swift-Compilation -- /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name UITests -Onone @/Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.SwiftFileList -DDEBUG -DTEST_LEAGUES -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -target arm64-apple-ios27.0-simulator -g -module-cache-path /Users/runner/work/fantasy/fantasy/build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/fantasy/fantasy/build/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 6 -I /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks -emit-localized-strings -emit-localized-strings-path /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64 -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/fantasy/fantasy/build/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-9aa026f88bf9ed31cff8761912ac5bd1414ec6ff3c837c3a1760e1fb4ff3fe25.sdkstatcache -output-file-map /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /Users/runner/work/fantasy/fantasy/build/ModuleCache.noindex -sdk-module-cache-path /Users/runner/work/fantasy/fantasy/build/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /Users/runner/work/fantasy/fantasy/build/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/UITests-generated-files.hmap -Xcc -I/Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/UITests-own-target-headers.hmap -Xcc -I/Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/UITests-all-non-framework-target-headers.hmap -Xcc -ivfsoverlay -Xcc /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/CeeEmCee-f75b78cec3bbff3016d46addb27d969a-VFS-iphonesimulator/all-product-headers.yaml -Xcc -iquote -Xcc /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/UITests-project-headers.hmap -Xcc -I/Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests-Swift.h -working-directory /Users/runner/work/fantasy/fantasy/ios -experimental-emit-module-separately -disable-cmo
+
+Ld /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/UITests normal (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios27.0-simulator -bundle -isysroot /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -O0 -Xlinker -no_warn_duplicate_libraries -L/Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks -filelist /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.LinkFileList -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.swiftmodule -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -o /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/UITests
+
+ExtractAppIntentsMetadata (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.webO9x/Metal.xctoolchain --module-name UITests --sdk-root /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk --xcode-version 27B52 --platform-family iOS --deployment-target 27.0 --bundle-identifier com.sujeff.ceeemcee.uitests --output /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest --target-triple arm64-apple-ios27.0-simulator --binary-file /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/UITests --dependency-file /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests_dependency_info.dat --stringsdata-file /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.SwiftFileList --metadata-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/UITests.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/UITests.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/Objects-normal/arm64/UITests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2027-01-01 22:46:37.908 appintentsmetadataprocessor[10887:35466] Starting App Intents metadata extraction
+2027-01-01 22:46:37.918 appintentsmetadataprocessor[10887:35466] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+CopySwiftLibs /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/UITests --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Frameworks --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/PlugIns --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/SystemExtensions --scan-folder /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.webO9x/Metal.xctoolchain --toolchain /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+AppIntentsSSUTraining (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Info.plist --temp-dir-path /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/ssu --bundle-id com.sujeff.ceeemcee.uitests --product-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest --extracted-metadata-path /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Metadata.appintents --metadata-file-list /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/CeeEmCee.build/Debug-iphonesimulator/UITests.build/UITests.DependencyMetadataFileList --source-file /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Info.plist --archive-ssu-assets
+2027-01-01 22:46:38.158 appintentsnltrainingprocessor[10888:35470] Parsing options for appintentsnltrainingprocessor
+2027-01-01 22:46:38.160 appintentsnltrainingprocessor[10888:35470] Starting AppIntents SSU YAML Generation
+2027-01-01 22:46:38.160 appintentsnltrainingprocessor[10888:35470] No AppShortcuts found - Skipping.
+
+MkDir /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /bin/mkdir -p /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app
+
+CopyPlistFile /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/Info.plist /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-copyPlist --validate --convert xml1 --macro-expansion WRAPPEDPRODUCTNAME UITests-Runner --macro-expansion WRAPPEDPRODUCTBUNDLEIDENTIFIER com.sujeff.ceeemcee.uitests.xctrunner --macro-expansion TESTPRODUCTNAME UITests --macro-expansion TESTPRODUCTBUNDLEIDENTIFIER com.sujeff.ceeemcee.uitests --copy-value UIDeviceFamily /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest/Info.plist --outdir /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app -- /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist
+
+CopyAndPreserveArchs /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/UITests-Runner (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/XCTRunner -output /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/UITests-Runner -extract arm64
+
+Copy /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PkgInfo /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app
+
+RegisterExecutionPolicyException /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest
+
+Touch /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest (in target 'UITests' from project 'CeeEmCee')
+    cd /Users/runner/work/fantasy/fantasy/ios
+    /usr/bin/touch -c /Users/runner/work/fantasy/fantasy/build/Build/Products/Debug-iphonesimulator/UITests-Runner.app/PlugIns/UITests.xctest
+
+PruneExplicitPrecompiledModules /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/fantasy/fantasy/build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/runner/work/fantasy/fantasy/build/SDKExplicitPrecompiledModules
+
+** TEST BUILD SUCCEEDED **
+
+
+    t =    41.82s Find the "model" Any
+    t =    43.08s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    43.57s Added attachment named 'player-read-light'
+    t =    43.58s Find the "shows player/4034" StaticText
+    t =    43.84s Find the "shows player/4034" StaticText
+    t =    44.02s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    44.43s Added attachment named 'player-read-light-full'
+    t =    44.43s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    44.65s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    52.98s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367870112.596)
+    t =    53.20s Find the "Your Projection" StaticText
+    t =    53.34s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367870112.596)
+    t =    53.53s Find the "Your Projection" StaticText
+    t =    53.71s Find the "Your Projection" StaticText
+    t =    53.86s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367869152.599)
+    t =    54.03s Find the "your-read" Slider
+    t =    54.22s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367869152.599)
+    t =    54.35s Find the "your-read" Slider
+    t =    54.48s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6390561792.586)
+    t =    54.71s Find the "Points by Week" StaticText
+    t =    54.86s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6390561792.586)
+    t =    54.99s Find the "Points by Week" StaticText
+    t =    55.19s Find the "Points by Week" StaticText
+    t =    55.35s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367863232.574)
+    t =    55.49s Find the "shows player/4034" StaticText
+    t =    55.67s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6390550272.589)
+    t =    55.86s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    56.08s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6390550272.589)
+    t =    56.28s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    56.50s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6390550272.589)
+    t =    56.70s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    56.85s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6390550272.589)
+    t =    57.00s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    57.13s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6390550272.589)
+    t =    57.32s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    57.46s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    57.62s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    57.81s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    57.95s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.10s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.23s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.38s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.53s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.69s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.83s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    58.99s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    59.12s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    59.25s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    59.39s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    59.53s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    59.66s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    59.80s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    59.94s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    60.08s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    60.23s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    60.36s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    60.50s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    60.66s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    60.86s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    61.04s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    61.23s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    61.37s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    61.54s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    61.72s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    61.86s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    62.01s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    62.17s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    62.32s Find the "Beat his projection in 7 of 11 games" StaticText
+    t =    62.46s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    62.61s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367869152.599)
+    t =    62.86s Find the "your-read" Slider
+    t =    63.01s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367869152.599)
+    t =    63.15s Find the "your-read" Slider
+    t =    63.28s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367869152.599)
+    t =    63.41s Find the "your-read" Slider
+    t =    63.55s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367869152.599)
+    t =    63.70s Find the "your-read" Slider
+    t =    63.82s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367869152.599)
+    t =    64.01s Find the "your-read" Slider
+    t =    64.12s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367869152.599)
+    t =    64.25s Find the "your-read" Slider
+    t =    64.37s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367869152.599)
+    t =    64.52s Find the "your-read" Slider
+    t =    64.69s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6390551552.607)
+    t =    64.81s Find the "19.6" StaticText
+    t =    64.93s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6390555552.609)
+    t =    65.06s Find the "18.6" StaticText
+    t =    65.18s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6390547712.611)
+    t =    65.30s Find the "RB4" StaticText
+    t =    65.45s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367858912.648)
+    t =    65.57s Find the "Yours, −25%" StaticText
+    t =    65.72s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367858912.648)
+    t =    65.89s Find the "Yours, −25%" StaticText
+    t =    66.07s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367858912.648)
+    t =    66.26s Find the "Yours, −25%" StaticText
+    t =    66.45s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367858912.648)
+    t =    66.65s Find the "Yours, −25%" StaticText
+    t =    66.92s Find the Any (Descendant with identity binding to AX element pid: 73998, elementOrHash.elementID: 6367858912.648)
+    t =    67.12s Find the "Yours, −25%" StaticText
+    t =    67.30s Find the "Yours, −25%" StaticText
+    t =    67.46s Find the "Yours, −25%" StaticText
+    t =    67.64s Find the "Yours, −25%" StaticText
+    t =    67.79s Find the "Yours, −25%" StaticText
+    t =    67.96s Find the "Yours, −25%" StaticText
+    t =    68.10s Find the "Yours, −25%" StaticText
+    t =    68.26s Find the "Yours, −25%" StaticText
+    t =    68.43s Find the "Yours, −25%" StaticText
+    t =    68.58s Find the "Yours, −25%" StaticText
+    t =    68.75s Find the "Yours, −25%" StaticText
+    t =    68.89s Find the "Yours, −25%" StaticText
+    t =    69.01s Find the "Yours, −25%" StaticText
+    t =    69.15s Find the "Yours, −25%" StaticText
+    t =    69.27s Find the "Yours, −25%" StaticText
+    t =    69.39s Find the "Yours, −25%" StaticText
+    t =    69.54s Find the "Yours, −25%" StaticText
+    t =    69.69s Find the "Yours, −25%" StaticText
+    t =    69.85s Find the "Yours, −25%" StaticText
+    t =    69.99s Find the "Yours, −25%" StaticText
+    t =    70.14s Find the "Yours, −25%" StaticText
+    t =    70.26s Find the "Yours, −25%" StaticText
+    t =    70.41s Find the "Yours, −25%" StaticText
+    t =    70.57s Find the "Yours, −25%" StaticText
+    t =    70.74s Find the "Yours, −25%" StaticText
+    t =    70.91s Find the "Yours, −25%" StaticText
+    t =    71.06s Find the "Yours, −25%" StaticText
+    t =    71.27s Find the "Yours, −25%" StaticText
+    t =    71.43s Find the "Yours, −25%" StaticText
+    t =    71.57s Find the "Yours, −25%" StaticText
+    t =    71.70s Find the "Yours, −25%" StaticText
+    t =    71.86s Find the "Yours, −25%" StaticText
+    t =    72.02s Find the "Yours, −25%" StaticText
+    t =    72.19s Find the "Yours, −25%" StaticText
+    t =    72.39s Find the "Yours, −25%" StaticText
+    t =    72.56s Find the "Yours, −25%" StaticText
+    t =    72.75s Find the "Yours, −25%" StaticText
+    t =    72.90s Find the "Yours, −25%" StaticText
+    t =    73.06s Find the "Yours, −25%" StaticText
+    t =    73.24s Find the "Yours, −25%" StaticText
+    t =    73.40s Find the "Yours, −25%" StaticText
+    t =    73.58s Find the "Yours, −25%" StaticText
+    t =    73.75s Find the "Yours, −25%" StaticText
+    t =    73.92s Find the "Yours, −25%" StaticText
+    t =    74.11s Find the "Yours, −25%" StaticText
+    t =    74.28s Find the "Yours, −25%" StaticText
+    t =    74.42s Find the "Yours, −25%" StaticText
+    t =    74.59s Find the "Yours, −25%" StaticText
+    t =    74.76s Find the "Yours, −25%" StaticText
+    t =    74.94s Find the "Yours, −25%" StaticText
+    t =    75.10s Find the "Yours, −25%" StaticText
+    t =    75.28s Find the "Yours, −25%" StaticText
+    t =    75.46s Find the "Yours, −25%" StaticText
+    t =    75.59s Find the "Yours, −25%" StaticText
+    t =    75.78s Find the "Yours, −25%" StaticText
+    t =    75.92s Find the "Yours, −25%" StaticText
+    t =    76.06s Find the "Yours, −25%" StaticText
+    t =    76.27s Find the "Yours, −25%" StaticText
+    t =    76.46s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    76.64s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    76.78s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    77.05s Get all elements bound by index for: Descendants matching type TextField
+    t =    77.22s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    79.55s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    79.97s Find the Target Application 'com.sujeff.ceeemcee'
+    t =    80.92s Tap "route player/4034" Button
+    t =    80.92s     Wait for com.sujeff.ceeemcee to idle
+    t =    80.93s     Find the "route player/4034" Button
+    t =    81.30s     Check for interrupting elements affecting "route player/4034" Button
+    t =    81.48s     Synthesize event
+    t =    81.84s     Wait for com.sujeff.ceeemcee to idle
+    t =    83.44s Get number of matches for: Elements matching predicate '"open player/4034" IN identifiers'
+    t =    84.33s Find the "open player/4034" Button
+    t =    84.92s Find the "open player/4034" Button
+    t =    85.46s Tap "open player/4034" Button
+    t =    85.47s     Wait for com.sujeff.ceeemcee to idle
+    t =    85.49s     Find the "open player/4034" Button
+    t =    85.95s     Check for interrupting elements affecting "open player/4034" Button
+    t =    86.24s     Synthesize event
+    t =    86.58s     Wait for com.sujeff.ceeemcee to idle
+    t =    86.61s Waiting 10.0s for "yours" StaticText to exist
+    t =    87.66s     Checking `Expect predicate `existsNoRetry == 1` for object "yours" StaticText`
+    t =    87.66s         Checking existence of `"yours" StaticText`
+    t =    88.00s Find the "yours" StaticText
+    t =    88.43s Tear Down
+Test Case '-[UITests.WeekTests testYourRead]' passed (88.778 seconds).
+Test Suite 'WeekTests' passed at 2027-01-01 23:55:06.405.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 836.861 (836.871) seconds
+Test Suite 'UITests.xctest' passed at 2027-01-01 23:55:06.409.
+	 Executed 25 tests, with 0 failures (0 unexpected) in 1617.018 (1617.117) seconds
+Test Suite 'Selected tests' passed at 2027-01-01 23:55:06.410.
+	 Executed 25 tests, with 0 failures (0 unexpected) in 1617.018 (1617.125) seconds
+2027-01-01 23:55:09.021 xcodebuild[3800:262570] [MT] IDETestOperationsObserverDebug: 1645.550 elapsed -- Testing started completed.
+2027-01-01 23:55:09.021 xcodebuild[3800:262570] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 23:55:09.022 xcodebuild[3800:262570] [MT] IDETestOperationsObserverDebug: 1645.550 sec, +1645.550 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/fantasy/fantasy/result-3.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
+
+◇ Suite Requests started.
+◇ Suite Launches started.
+◇ Test "Only our worker is told which app is asking, and nobody who" started.
+◇ Test "A request on its way is shared, and dropped only when nobody waits for it" started.
+◇ Test "One that says too many is left alone for as long as it says" started.
+◇ Test "A kept reply is checked, not read again, and a changed one replaces it" started.
+◇ Test "Thirty-two go out at once to a server, however many are asked for, and each is asked once" started.
+◇ Test "A first launch takes under 2.5 MB, and one an hour later asks only for what moves" started.
+◇ Suite Files started.
+◇ Test "Text comes back as it went in, by any key, in this run and the next" started.
+◇ Test "On a full disk a write that fails leaves what was there" started.
+◇ Test "A digest is SHA-1's, whatever the length" started.
+◇ Test "A file cut short, or another's, is no entry" started.
+✔ Test "Text comes back as it went in, by any key, in this run and the next" passed after 0.034 seconds.
+✔ Test "A digest is SHA-1's, whatever the length" passed after 0.020 seconds.
+✔ Test "A file cut short, or another's, is no entry" passed after 0.020 seconds.
+2027-01-02 00:01:11.251181+0000 xctest[93557:473835] [league] The engine's file wasn't kept: NSError Error Domain=NSCocoaErrorDomain Code=640 "The file couldn’t be saved because there isn’t enough space."
+2027-01-02 00:01:11.251476+0000 xctest[93557:473835] [league] The engine's file wasn't kept: NSError Error Domain=NSCocoaErrorDomain Code=640 "The file couldn’t be saved because there isn’t enough space."
+✔ Test "On a full disk a write that fails leaves what was there" passed after 0.041 seconds.
+✔ Test "One that says too many is left alone for as long as it says" passed after 0.049 seconds.
+✔ Suite Files passed after 0.049 seconds.
+✔ Test "Only our worker is told which app is asking, and nobody who" passed after 0.061 seconds.
+✔ Test "A kept reply is checked, not read again, and a changed one replaces it" passed after 0.078 seconds.
+✔ Test "Thirty-two go out at once to a server, however many are asked for, and each is asked once" passed after 0.115 seconds.
+✔ Test "A request on its way is shared, and dropped only when nobody waits for it" passed after 0.240 seconds.
+✔ Suite Requests passed after 0.241 seconds.
+first launch: 114 requests, 2057075 bytes compressed
+an hour later: 19 requests
+https://api.sleeper.app/lines/available?sports%5B%5D=nfl
+https://api.sleeper.app/schedule/nfl/regular/2026
+https://api.sleeper.app/v1/league/100000000000009901
+https://api.sleeper.app/v1/league/100000000000009901/losers_bracket
+https://api.sleeper.app/v1/league/100000000000009901/losers_bracket
+https://api.sleeper.app/v1/league/100000000000009901/matchups/13
+https://api.sleeper.app/v1/league/100000000000009901/matchups/14
+https://api.sleeper.app/v1/league/100000000000009901/matchups/15
+https://api.sleeper.app/v1/league/100000000000009901/matchups/16
+https://api.sleeper.app/v1/league/100000000000009901/matchups/17
+https://api.sleeper.app/v1/league/100000000000009901/matchups/18
+https://api.sleeper.app/v1/league/100000000000009901/rosters
+https://api.sleeper.app/v1/league/100000000000009901/transactions/13
+https://api.sleeper.app/v1/league/100000000000009901/users
+https://api.sleeper.app/v1/league/100000000000009901/winners_bracket
+https://api.sleeper.app/v1/league/100000000000009901/winners_bracket
+https://api.sleeper.app/v1/players/nfl/trending/add?lookback_hours=24&limit=50
+https://api.sleeper.app/v1/state/nfl
+https://api.sleeper.app/v1/user/100000000000000007/leagues/nfl/2026
+✔ Test "A first launch takes under 2.5 MB, and one an hour later asks only for what moves" passed after 4.289 seconds.
+✔ Suite Launches passed after 4.290 seconds.
+✔ Test run with 10 tests in 3 suites passed after 4.294 seconds.
+2027-01-02 00:01:15.993 xcodebuild[88388:461522] [MT] IDETestOperationsObserverDebug: 29.021 elapsed -- Testing started completed.
+2027-01-02 00:01:15.993 xcodebuild[88388:461522] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-02 00:01:15.993 xcodebuild[88388:461522] [MT] IDETestOperationsObserverDebug: 29.021 sec, +29.021 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/fantasy/fantasy/build-packages/Data/Logs/Test/Test-Data-Package-2027.01.01_23-59-29-+0000.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
